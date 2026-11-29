@@ -1,7 +1,7 @@
 {
   "last_laptop_heartbeat": "2026-11-29T15:45:00Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-11-29T16:04:30Z",
+  "last_run_timestamp": "2026-11-29T17:11:47Z",
   "last_daily_ping_date": "2026-11-29",
   "pending_github_alert": false,
   "last_github_alert_summary": null,
@@ -20,8 +20,8 @@
   },
   "seen_stock": {
     "dubai_phone": {
-      "model": "Sony PlayStation 5 Slim Standard Edition 1TB (Disc, IBS)",
-      "price_egp": 51999,
+      "model": "Sony PlayStation 5 Slim Standard Edition 1TB with Wireless Controller",
+      "price_egp": 51999.0,
       "in_stock": false,
       "last_alerted_key": null,
       "early_stock_alerted_key": null
@@ -34,23 +34,23 @@
       "early_stock_alerted_key": null
     },
     "2b_egypt": {
-      "model": "Sony PlayStation 5 Standard Slim 1TB (Disc, GM655)",
-      "price_egp": 48999,
+      "model": "Sony Playstation 5 Standard Slim  (1 year warranty)",
+      "price_egp": 48999.0,
       "in_stock": false,
       "last_alerted_key": null,
       "early_stock_alerted_key": null
     },
     "dream_2000": {
-      "model": "Sony PlayStation 5 Slim Edition Console 1TB Hard Disk - CD Version",
-      "price_egp": 57999,
+      "model": "Sony PlayStation 5 Slim Edition Console 1TB Hard Disk – CD Version - ibs egypt",
+      "price_egp": 57999.0,
       "in_stock": false,
       "last_alerted_key": null,
       "early_stock_alerted_key": null
     },
     "btech": {
-      "model": "Sony Playstation 5 Slim 1 TB, 1 Controller, White (Sold by B.TECH)",
-      "price_egp": 51999,
-      "in_stock": true,
+      "model": "Sony Playstation 5 Slim 1 TB ,1 Controllers ,White - with DualSense Wireless Controller",
+      "price_egp": 51999.0,
+      "in_stock": false,
       "last_alerted_key": null,
       "early_stock_alerted_key": "btech:51999"
     },
