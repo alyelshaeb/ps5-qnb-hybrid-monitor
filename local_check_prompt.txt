@@ -35,6 +35,7 @@ From `logs/latest_snapshot.txt`, inspect BOTH the direct product page AND the st
 9. Cairo Sales (`cairo_sales`)
 
 Pay special attention to `Alexandria_Branch_Matches:` — if home delivery is Out of Stock, but an Alexandria branch (e.g., Smouha, San Stefano, City Centre, Sidi Gaber, Gleem, Louran, Miami, Roushdy) shows pickup stock, treat it as IN STOCK (Alexandria Branch Pickup)!
+Always pick the **lowest in-stock brand-new 1TB Disc price** between a store's direct page and its search results (for example, prefer B.TECH's direct 51,999 EGP listing over higher third-party sellers, and Amazon's direct 46,959 EGP listing over higher sellers).
 
 ### STEP 4 — Send Telegram Alert (Qualifying / New Dec Offer / Early Stock / Big Price Drop / Pending Cloud Alert)
 Trigger a Telegram alert ONLY if:
@@ -45,6 +46,10 @@ Trigger a Telegram alert ONLY if:
 - E) `pending_github_alert` was `true`.
 
 To send Telegram alerts, read `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` from `.env` and POST via PowerShell `Invoke-RestMethod` to `https://api.telegram.org/bot<TOKEN>/sendMessage`. Never hardcode or print tokens.
+For every **Full Qualifying Deal (Alert A)**, include this 3-step **Quick Buy Checklist** at the bottom of the Telegram message:
+1. Confirm the box says brand-new PS5 Slim Disc (CD) 1TB (not Digital or 825GB).
+2. Pay with your QNB Visa Platinum (QNB First) credit card.
+3. Confirm 0% interest & 0% admin fee at checkout (or send the SMS code to 1177 if required).
 
 ### STEP 5 — Update `state.json`
 Update `state.json` cleanly as valid JSON:

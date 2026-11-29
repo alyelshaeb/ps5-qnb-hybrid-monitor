@@ -245,7 +245,10 @@ foreach ($feed in $rssFeeds) {
             [xml]$rssXml = $xmlRaw
             foreach ($item in ($rssXml.rss.channel.item | Select-Object -First 8)) {
                 $t = "$($item.title)".Trim()
-                if ($t -match "(?i)qnb" -and ($t -match "(?i)december|dec|2026|ديسمبر")) {
+                $hasInstallment = $t -match "(?i)installment|تقسيط|بدون فوائد|triple zero|free installment"
+                $hasDec = ($t -match "(?i)december|dec|ديسمبر") -or ($t -match "2026" -and $hasInstallment)
+                $hasZeroOrStore = $t -match "(?i)0%|zero|بدون فوائد|بدون مصاريف|\b18\b|\b24\b|vodafone|dubai phone|\b2b\b|dream 2000|raya|b\.?tech|amazon|noon|cairo sales|switch plus"
+                if ($t -match "(?i)qnb" -and $hasDec -and $hasInstallment -and $hasZeroOrStore) {
                     $lines.Add("News: $t | $($item.pubDate) | $($item.link)")
                     $newsAdded += 1
                     if ($newsAdded -ge 10) { break }

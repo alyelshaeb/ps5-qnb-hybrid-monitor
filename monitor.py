@@ -627,13 +627,9 @@ def check_qnb_news_announcements(session: requests.Session) -> list[dict[str, st
     )
     findings: list[dict[str, str]] = []
     seen_links: set[str] = set()
-    signal_terms = (
-        "installment",
-        "تقسيط",
-        "0%",
-        "triple zero",
-        "18",
-        "24",
+    installment_terms = ("installment", "تقسيط", "بدون فوائد", "triple zero", "free installment")
+    zero_or_tenure_terms = ("0%", "zero", "بدون فوائد", "بدون مصاريف", "18", "24")
+    store_terms = (
         "vodafone",
         "dubai phone",
         "2b",
@@ -643,6 +639,8 @@ def check_qnb_news_announcements(session: requests.Session) -> list[dict[str, st
         "btech",
         "amazon",
         "noon",
+        "cairo sales",
+        "switch plus",
     )
 
     for feed_url in feeds:
@@ -660,15 +658,20 @@ def check_qnb_news_announcements(session: requests.Session) -> list[dict[str, st
             pub_date = (item.findtext("pubDate") or "").strip()
             lower = title.lower()
             has_qnb = "qnb" in lower
-            has_dec_or_2026 = any(t in lower for t in ("december", "dec", "ديسمبر", "2026"))
-            has_signal = any(t in lower for t in signal_terms)
-            if has_qnb and has_dec_or_2026 and has_signal and link and link not in seen_links:
+            has_installment = any(t in lower for t in installment_terms)
+            has_dec = any(t in lower for t in ("december", "dec", "ديسمبر")) or (
+                "2026" in lower and has_installment
+            )
+            has_zero_or_store = any(t in lower for t in zero_or_tenure_terms) or any(
+                t in lower for t in store_terms
+            )
+            if has_qnb and has_dec and has_installment and has_zero_or_store and link and link not in seen_links:
                 seen_links.add(link)
                 findings.append({"title": title, "link": link, "pub_date": pub_date})
     return findings
 
 
-def is_valid_ps5_slim_disc_1tb(title_and_specs: str) -> bool:
+def is_valid_ps5_slim_disc_1tb(title_and_specs: str, is_verified_direct: bool = False) -> bool:
     """Enforce brand-new PS5 Slim Disc (CD) Edition 1TB (standalone or brand-new 1TB Disc bundle)."""
     lower = title_and_specs.lower()
     has_ps5 = "playstation 5" in lower or "ps5" in lower
@@ -702,6 +705,8 @@ def is_valid_ps5_slim_disc_1tb(title_and_specs: str) -> bool:
         "voucher only",
     )
     has_rejected = any(term in lower for term in rejected_terms)
+    if is_verified_direct:
+        return has_ps5 and not has_rejected
     return has_ps5 and has_slim and has_1tb and has_disc and not has_rejected
 
 
@@ -835,6 +840,7 @@ def inspect_product_url(
     store_name: str,
     url: str,
     slow_site: bool = False,
+    is_verified_direct: bool = False,
 ) -> dict[str, Any]:
     """Inspect a single product URL for valid PS5 Slim Disc 1TB model, price, and stock."""
     page_text, soup = fetch_document(session, browser, url, slow_site=slow_site)
@@ -870,7 +876,7 @@ def inspect_product_url(
 
     ld_desc = " ".join(f"{p.get('name', '')} {p.get('description', '')}" for p in products)
     identity_blob = f"{title} {h1_text} {ld_desc}".strip() or page_text[:1500]
-    valid_model = is_valid_ps5_slim_disc_1tb(identity_blob)
+    valid_model = is_valid_ps5_slim_disc_1tb(identity_blob, is_verified_direct=is_verified_direct)
     if price_egp is not None and price_egp < 30000:
         valid_model = False
 
@@ -941,7 +947,15 @@ def check_stores(session: requests.Session, browser: BrowserFetcher) -> dict[str
         if direct_url:
             exclude.add(direct_url)
             inspected.append(
-                inspect_product_url(session, browser, store_key, cfg["name"], direct_url, slow_site=slow_site)
+                inspect_product_url(
+                    session,
+                    browser,
+                    store_key,
+                    cfg["name"],
+                    direct_url,
+                    slow_site=slow_site,
+                    is_verified_direct=True,
+                )
             )
 
         search_reachable = False
@@ -1171,6 +1185,11 @@ def main() -> int:
                             f"<b>Offer Expiry:</b> {offer['expiry']} ({html.escape(offer['activation'])})",
                             f"<b>Product URL:</b> {st['url']}",
                             f"<b>QNB Offer URL:</b> {offer['url']}",
+                            "",
+                            "<b>Quick Buy Checklist:</b>",
+                            "1. Confirm the box says brand-new PS5 Slim Disc (CD) 1TB (not Digital or 825GB).",
+                            "2. Pay with your QNB Visa Platinum (QNB First) credit card.",
+                            "3. Confirm 0% interest &amp; 0% admin fee at checkout (or send the SMS code to 1177 if required).",
                         ]
                     )
                 )
