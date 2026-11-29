@@ -10,6 +10,7 @@ $LogDir = Join-Path $RepoRoot "logs"
 $LogFile = Join-Path $LogDir "local_check.log"
 $PromptFile = Join-Path $RepoRoot "local_check_prompt.txt"
 $StateFile = Join-Path $RepoRoot "state.json"
+$EnvFile = Join-Path $RepoRoot ".env"
 
 if (-not (Test-Path $LogDir)) {
     New-Item -ItemType Directory -Path $LogDir -Force | Out-Null
@@ -77,6 +78,66 @@ function Resolve-Tool {
     return $null
 }
 
+function Send-DailyCheckInIfDue {
+    param([object]$StateObj)
+    if (-not (Test-Path $EnvFile)) {
+        return $false
+    }
+    $cairoNow = (Get-Date).ToUniversalTime().AddHours(2)
+    $cairoToday = $cairoNow.ToString("yyyy-MM-dd")
+    if ($StateObj.last_daily_ping_date -eq $cairoToday -or $cairoNow.Hour -lt 9) {
+        return $false
+    }
+
+    $envMap = @{}
+    Get-Content $EnvFile -Encoding UTF8 | ForEach-Object {
+        if ($_ -match '^([^=]+)=(.*)$') {
+            $envMap[$matches[1].Trim()] = $matches[2].Trim()
+        }
+    }
+    $token = $envMap["TELEGRAM_BOT_TOKEN"]
+    $chatId = $envMap["TELEGRAM_CHAT_ID"]
+    if (-not $token -or -not $chatId) {
+        return $false
+    }
+
+    $inStockList = @()
+    if ($StateObj.seen_stock) {
+        foreach ($prop in $StateObj.seen_stock.PSObject.Properties) {
+            $st = $prop.Value
+            if ($st.in_stock -eq $true -and $st.price_egp) {
+                $priceFmt = ([double]$st.price_egp).ToString("N0")
+                $inStockList += "$($prop.Name) ($priceFmt EGP)"
+            }
+        }
+    }
+    $stockSummary = if ($inStockList.Count -gt 0) { $inStockList -join ", " } else { "None" }
+
+    $msg = "<b>Daily Check-In: PS5 &amp; QNB Watcher is Running</b>`n" +
+           "Checked all 6 stores and QNB Egypt from your laptop.`n" +
+           "No qualifying 18/24-month zero-fee deal under 3,000 EGP/month yet.`n" +
+           "<b>In stock right now (pending QNB 18/24M offer):</b> $stockSummary"
+
+    $body = @{
+        chat_id                  = $chatId
+        text                     = $msg
+        parse_mode               = "HTML"
+        disable_web_page_preview = $true
+    } | ConvertTo-Json -Compress
+
+    try {
+        $resp = Invoke-RestMethod -Uri "https://api.telegram.org/bot$token/sendMessage" -Method Post -ContentType "application/json" -Body $body -TimeoutSec 15
+        if ($resp.ok -eq $true) {
+            $StateObj | Add-Member -NotePropertyName "last_daily_ping_date" -NotePropertyValue $cairoToday -Force
+            Write-Log "Sent daily 9:00 AM Cairo check-in message to Telegram."
+            return $true
+        }
+    } catch {
+        Write-Log "WARNING: Failed to send daily check-in message: $_"
+    }
+    return $false
+}
+
 $GitExe = Resolve-Tool -CommandName "git" -FallbackPaths @(
     "$env:LOCALAPPDATA\Programs\MinGit\cmd\git.exe",
     "C:\Program Files\Git\cmd\git.exe",
@@ -139,13 +200,14 @@ try {
         exit $agyExit
     }
 
-    Write-Log "Step 3: Ensuring fresh laptop heartbeat in state.json..."
+    Write-Log "Step 3: Ensuring fresh laptop heartbeat & daily check-in in state.json..."
     if (Test-Path $StateFile) {
         $StateObj = Get-Content -Path $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
         $UtcNow = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-        $StateObj.last_laptop_heartbeat = $UtcNow
-        $StateObj.last_run_source = "laptop"
-        $StateObj.last_run_timestamp = $UtcNow
+        $StateObj | Add-Member -NotePropertyName "last_laptop_heartbeat" -NotePropertyValue $UtcNow -Force
+        $StateObj | Add-Member -NotePropertyName "last_run_source" -NotePropertyValue "laptop" -Force
+        $StateObj | Add-Member -NotePropertyName "last_run_timestamp" -NotePropertyValue $UtcNow -Force
+        $null = Send-DailyCheckInIfDue -StateObj $StateObj
         $StateObj | ConvertTo-Json -Depth 10 | Set-Content -Path $StateFile -Encoding UTF8
     }
 

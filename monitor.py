@@ -19,10 +19,17 @@ from bs4 import BeautifulSoup
 from dotenv import load_dotenv
 from pypdf import PdfReader
 
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
+
 REPO_ROOT = Path(__file__).resolve().parent
 STATE_FILE = REPO_ROOT / "state.json"
 HEARTBEAT_MAX_AGE = timedelta(minutes=70)
 MAX_MONTHLY_EGP = 3000.0
+EARLY_STOCK_MAX_EGP = 54000.0
+CAIRO_TZ = timezone(timedelta(hours=2))
 
 QNB_PAGE_URL = "https://www.qnb.com.eg/sites/qnb/qnbegypt/page/en/enfreeinstall.html"
 QNB_SUMMARY_PDF_URL = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfreeinstallment"
@@ -60,6 +67,7 @@ TARGET_STORES = {
         "urls": [
             "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)"
         ],
+        "is_category": False,
     },
     "vodafone_egypt": {
         "name": "Vodafone Egypt E-Shop",
@@ -67,30 +75,132 @@ TARGET_STORES = {
             "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty",
             "https://eshop.vodafone.com.eg/en/list?categoryUrls=%2Fgaming",
         ],
+        "is_category": False,
     },
     "2b_egypt": {
         "name": "2B Egypt",
         "urls": ["https://2b.com.eg/en/sony-playstation-5-standard-slim.html"],
+        "is_category": False,
     },
     "dream_2000": {
         "name": "Dream 2000",
         "urls": [
             "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version"
         ],
+        "is_category": False,
+    },
+    "btech": {
+        "name": "B.TECH",
+        "urls": [
+            "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white"
+        ],
+        "is_category": False,
+    },
+    "raya": {
+        "name": "Raya Shop",
+        "urls": ["https://www.rayashop.com/en/game-consoles"],
+        "is_category": True,
     },
 }
 
+BROWSER_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/131.0.0.0 Safari/537.36"
+)
+
 BROWSER_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/131.0.0.0 Safari/537.36"
-    ),
+    "User-Agent": BROWSER_UA,
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/pdf,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.9",
     "Cache-Control": "no-cache",
     "Pragma": "no-cache",
 }
+
+
+class BrowserFetcher:
+    """Lazy headless Chromium helper used when plain HTTP requests are blocked or JS-rendered."""
+
+    def __init__(self) -> None:
+        self._pw = None
+        self._browser = None
+        self._context = None
+        self._unavailable = False
+
+    def _ensure_context(self):
+        if self._unavailable:
+            return None
+        if self._context is not None:
+            return self._context
+        if sync_playwright is None:
+            self._unavailable = True
+            return None
+        try:
+            self._pw = sync_playwright().start()
+            self._browser = self._pw.chromium.launch(
+                headless=True,
+                args=["--disable-blink-features=AutomationControlled"],
+            )
+            self._context = self._browser.new_context(
+                user_agent=BROWSER_UA,
+                viewport={"width": 1366, "height": 900},
+                locale="en-US",
+                timezone_id="Africa/Cairo",
+            )
+            return self._context
+        except Exception as exc:
+            print(f"[WARN] Playwright browser unavailable: {exc}")
+            self._unavailable = True
+            return None
+
+    def fetch_html(self, url: str) -> str | None:
+        """Render a web page in headless Chromium and return HTML content."""
+        ctx = self._ensure_context()
+        if ctx is None:
+            return None
+        page = ctx.new_page()
+        try:
+            page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            page.wait_for_timeout(3000)
+            content = page.content()
+            lower = content.lower()
+            if "verify you are human" in lower or "cf-turnstile" in lower:
+                print(f"[WARN] Bot challenge detected on {url}; skipping.")
+                return None
+            return content
+        except Exception as exc:
+            print(f"[WARN] Browser HTML fetch failed for {url}: {exc}")
+            return None
+        finally:
+            page.close()
+
+    def fetch_bytes(self, url: str) -> tuple[bytes, str] | None:
+        """Fetch raw bytes (e.g., PDF documents) via Playwright's browser request context."""
+        ctx = self._ensure_context()
+        if ctx is None:
+            return None
+        try:
+            resp = ctx.request.get(url, timeout=30000)
+            if not resp.ok:
+                print(f"[WARN] Browser request failed for {url}: HTTP {resp.status}")
+                return None
+            ctype = resp.headers.get("content-type", "")
+            return resp.body(), ctype
+        except Exception as exc:
+            print(f"[WARN] Browser bytes fetch failed for {url}: {exc}")
+            return None
+
+    def close(self) -> None:
+        """Shut down Playwright browser resources cleanly."""
+        for obj in (self._context, self._browser, self._pw):
+            if obj is not None:
+                try:
+                    obj.close() if obj is not self._pw else obj.stop()
+                except Exception:
+                    pass
+        self._context = None
+        self._browser = None
+        self._pw = None
 
 
 def utc_now() -> datetime:
@@ -122,6 +232,7 @@ def load_state() -> dict[str, Any]:
             "last_laptop_heartbeat": None,
             "last_run_source": "github",
             "last_run_timestamp": None,
+            "last_daily_ping_date": None,
             "pending_github_alert": False,
             "last_github_alert_summary": None,
             "seen_offers": {
@@ -133,6 +244,7 @@ def load_state() -> dict[str, Any]:
         }
     with STATE_FILE.open("r", encoding="utf-8") as fh:
         data = json.load(fh)
+    data.setdefault("last_daily_ping_date", None)
     data.setdefault("seen_offers", {})
     data["seen_offers"].setdefault("qnb_dec_2026_18_24m", [])
     data["seen_offers"].setdefault("qnb_nov_2026_18_24m", [])
@@ -155,17 +267,6 @@ def build_session() -> requests.Session:
     return session
 
 
-def fetch_response(session: requests.Session, url: str) -> requests.Response | None:
-    """Fetch a URL safely, returning None on network or HTTP errors."""
-    try:
-        resp = session.get(url, timeout=20, allow_redirects=True)
-        resp.raise_for_status()
-        return resp
-    except requests.RequestException as exc:
-        print(f"[WARN] Failed to fetch {url}: {exc}")
-        return None
-
-
 def extract_pdf_text(content: bytes) -> str:
     """Extract text from PDF bytes."""
     reader = PdfReader(io.BytesIO(content))
@@ -173,16 +274,45 @@ def extract_pdf_text(content: bytes) -> str:
     return "\n".join(pages)
 
 
-def response_to_text(resp: requests.Response) -> tuple[str, BeautifulSoup | None]:
-    """Return normalized text (and BeautifulSoup for HTML) from an HTTP response."""
-    ctype = resp.headers.get("Content-Type", "").lower()
-    if "pdf" in ctype or resp.content[:4] == b"%PDF":
-        try:
+def fetch_document(
+    session: requests.Session,
+    browser: BrowserFetcher,
+    url: str,
+    prefer_browser_if_html_empty: bool = True,
+) -> tuple[str, BeautifulSoup | None]:
+    """Fetch HTML or PDF via requests first, falling back to Playwright Chromium if blocked or empty."""
+    try:
+        resp = session.get(url, timeout=20, allow_redirects=True)
+        resp.raise_for_status()
+        ctype = resp.headers.get("Content-Type", "").lower()
+        if "pdf" in ctype or resp.content[:4] == b"%PDF":
             return extract_pdf_text(resp.content), None
-        except Exception as exc:
-            print(f"[WARN] PDF parse failed for {resp.url}: {exc}")
+        soup = BeautifulSoup(resp.text, "html.parser")
+        text = soup.get_text(" ", strip=True)
+        if not prefer_browser_if_html_empty or len(text) >= 800:
+            return text, soup
+        print(f"[INFO] Short response ({len(text)} chars) for {url}; retrying in headless browser.")
+    except Exception as exc:
+        print(f"[INFO] HTTP fetch failed for {url} ({exc}); trying headless browser.")
+
+    if "/document/" in url.lower() or url.lower().endswith(".pdf"):
+        fetched = browser.fetch_bytes(url)
+        if fetched is None:
             return "", None
-    soup = BeautifulSoup(resp.text, "html.parser")
+        raw, ctype = fetched
+        if "pdf" in ctype.lower() or raw[:4] == b"%PDF":
+            try:
+                return extract_pdf_text(raw), None
+            except Exception as exc:
+                print(f"[WARN] Browser PDF parse failed for {url}: {exc}")
+                return "", None
+        soup = BeautifulSoup(raw.decode("utf-8", errors="ignore"), "html.parser")
+        return soup.get_text(" ", strip=True), soup
+
+    html_doc = browser.fetch_html(url)
+    if not html_doc:
+        return "", None
+    soup = BeautifulSoup(html_doc, "html.parser")
     return soup.get_text(" ", strip=True), soup
 
 
@@ -278,7 +408,7 @@ def parse_qnb_offer_text(text: str, merchant_key: str, merchant_name: str, url: 
     }
 
 
-def check_qnb_offers(session: requests.Session, now: datetime) -> dict[str, Any]:
+def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: datetime) -> dict[str, Any]:
     """Check QNB Free Installment pages & PDFs for December 2026 and active 18/24M offers."""
     dec_qualifying: list[dict[str, Any]] = []
     active_by_store: dict[str, dict[str, Any]] = {}
@@ -286,44 +416,39 @@ def check_qnb_offers(session: requests.Session, now: datetime) -> dict[str, Any]
     checked_urls: set[str] = set()
     candidates = dict(QNB_MERCHANTS)
 
-    # Also discover new electronics PDF links on the main QNB Free Installment page.
-    main_resp = fetch_response(session, QNB_PAGE_URL)
-    if main_resp is not None:
-        _, soup = response_to_text(main_resp)
-        if soup is not None:
-            for anchor in soup.find_all("a", href=True):
-                href = urljoin(QNB_PAGE_URL, anchor["href"])
-                label = anchor.get_text(" ", strip=True)
-                lower_href = href.lower()
-                if "/document/en/" in lower_href and any(
-                    kw in (label + " " + lower_href).lower()
-                    for kw in (
-                        "vodaf",
-                        "dubai",
-                        "dream",
-                        "2b",
-                        "raya",
-                        "btech",
-                        "switch",
-                        "mobilaty",
-                        "tradeline",
-                        "etisal",
-                        "cairo",
-                        "araby",
-                        "amazon",
-                        "noon",
-                    )
-                ):
-                    slug = re.sub(r"[^a-z0-9]+", "_", lower_href.rsplit("/", 1)[-1]).strip("_")
-                    if slug not in candidates and href not in {
-                        v["pdf_url"] for v in candidates.values()
-                    }:
-                        candidates[slug] = {"name": label or slug, "pdf_url": href}
+    _, soup = fetch_document(session, browser, QNB_PAGE_URL)
+    if soup is not None:
+        for anchor in soup.find_all("a", href=True):
+            href = urljoin(QNB_PAGE_URL, anchor["href"])
+            label = anchor.get_text(" ", strip=True)
+            lower_href = href.lower()
+            if "/document/en/" in lower_href and any(
+                kw in (label + " " + lower_href).lower()
+                for kw in (
+                    "vodaf",
+                    "dubai",
+                    "dream",
+                    "2b",
+                    "raya",
+                    "btech",
+                    "switch",
+                    "mobilaty",
+                    "tradeline",
+                    "etisal",
+                    "cairo",
+                    "araby",
+                    "amazon",
+                    "noon",
+                )
+            ):
+                slug = re.sub(r"[^a-z0-9]+", "_", lower_href.rsplit("/", 1)[-1]).strip("_")
+                if slug not in candidates and href not in {
+                    v["pdf_url"] for v in candidates.values()
+                }:
+                    candidates[slug] = {"name": label or slug, "pdf_url": href}
 
-    # Fetch summary PDF as well for logging/completeness.
-    summary_resp = fetch_response(session, QNB_SUMMARY_PDF_URL)
-    if summary_resp is not None:
-        summary_text, _ = response_to_text(summary_resp)
+    summary_text, _ = fetch_document(session, browser, QNB_SUMMARY_PDF_URL)
+    if summary_text:
         print(f"[INFO] Fetched QNB summary document ({len(summary_text)} chars).")
 
     today_date = now.date()
@@ -332,10 +457,7 @@ def check_qnb_offers(session: requests.Session, now: datetime) -> dict[str, Any]
         if url in checked_urls:
             continue
         checked_urls.add(url)
-        resp = fetch_response(session, url)
-        if resp is None:
-            continue
-        text, _ = response_to_text(resp)
+        text, _ = fetch_document(session, browser, url, prefer_browser_if_html_empty=False)
         if not text:
             continue
         parsed = parse_qnb_offer_text(text, key, info["name"], url)
@@ -361,7 +483,7 @@ def is_valid_ps5_slim_disc_1tb(title_and_specs: str) -> bool:
     lower = title_and_specs.lower()
     has_ps5 = "playstation 5" in lower or "ps5" in lower
     has_slim = "slim" in lower
-    has_1tb = bool(re.search(r"\b1\s*tb\b", lower))
+    has_1tb = bool(re.search(r"\b1\s*(?:tb|terabyte)\b", lower))
     has_disc = any(word in lower for word in ("disc", "disk", "cd", "standard"))
 
     rejected_terms = (
@@ -427,7 +549,11 @@ def extract_price_egp(soup: BeautifulSoup, page_text: str, products: list[dict[s
             except ValueError:
                 pass
 
-    matches = re.findall(r"(?:egp|le)\s*([0-9]{2},[0-9]{3}(?:\.[0-9]{1,2})?)|([0-9]{2},[0-9]{3}(?:\.[0-9]{1,2})?)\s*(?:egp|le)", page_text, flags=re.IGNORECASE)
+    matches = re.findall(
+        r"(?:egp|le)\s*([0-9]{2},[0-9]{3}(?:\.[0-9]{1,2})?)|([0-9]{2},[0-9]{3}(?:\.[0-9]{1,2})?)\s*(?:egp|le)",
+        page_text,
+        flags=re.IGNORECASE,
+    )
     for m1, m2 in matches:
         raw = m1 or m2
         try:
@@ -452,7 +578,6 @@ def detect_in_stock(store_key: str, soup: BeautifulSoup, page_text: str, product
         "no stores available",
     )
     if any(phrase in lower for phrase in out_of_stock_phrases):
-        # For 2B Egypt, check if an Alexandria branch is explicitly listed in stock.
         if store_key == "2b_egypt" and "alexandria" in lower and "portsaid" not in lower:
             return True
         return False
@@ -473,13 +598,13 @@ def detect_in_stock(store_key: str, soup: BeautifulSoup, page_text: str, product
     return bool(add_to_cart)
 
 
-def check_stores(session: requests.Session) -> dict[str, dict[str, Any]]:
+def check_stores(session: requests.Session, browser: BrowserFetcher) -> dict[str, dict[str, Any]]:
     """Inspect target Egyptian electronics stores for live PS5 Slim Disc 1TB stock & price."""
     results: dict[str, dict[str, Any]] = {}
     for store_key, cfg in TARGET_STORES.items():
         url = cfg["urls"][0]
-        resp = fetch_response(session, url)
-        if resp is None:
+        page_text, soup = fetch_document(session, browser, url)
+        if soup is None or not page_text:
             results[store_key] = {
                 "store_name": cfg["name"],
                 "url": url,
@@ -490,17 +615,36 @@ def check_stores(session: requests.Session) -> dict[str, dict[str, Any]]:
             }
             continue
 
-        page_text, soup = response_to_text(resp)
-        if soup is None:
-            results[store_key] = {
-                "store_name": cfg["name"],
-                "url": url,
-                "reachable": True,
-                "valid_model": False,
-                "in_stock": False,
-                "price_egp": None,
-            }
-            continue
+        if cfg.get("is_category"):
+            # Inspect individual product titles/links on category pages (e.g., Raya Shop).
+            candidate_links = [
+                a for a in soup.find_all("a", href=True)
+                if is_valid_ps5_slim_disc_1tb(a.get_text(" ", strip=True))
+            ]
+            if not candidate_links:
+                results[store_key] = {
+                    "store_name": cfg["name"],
+                    "url": url,
+                    "reachable": True,
+                    "model": "No PS5 Slim Disc 1TB listed",
+                    "valid_model": False,
+                    "in_stock": False,
+                    "price_egp": None,
+                }
+                continue
+            target_url = urljoin(url, candidate_links[0]["href"])
+            page_text, soup = fetch_document(session, browser, target_url)
+            if soup is None or not page_text:
+                results[store_key] = {
+                    "store_name": cfg["name"],
+                    "url": target_url,
+                    "reachable": False,
+                    "valid_model": False,
+                    "in_stock": False,
+                    "price_egp": None,
+                }
+                continue
+            url = target_url
 
         title = soup.title.get_text(" ", strip=True) if soup.title else ""
         h1 = soup.find("h1")
@@ -508,8 +652,21 @@ def check_stores(session: requests.Session) -> dict[str, dict[str, Any]]:
         model_label = h1_text or title or cfg["name"]
 
         products = extract_json_ld_products(soup)
-        valid_model = is_valid_ps5_slim_disc_1tb(f"{title} {h1_text} {page_text[:4000]}")
+        # Re-render in Playwright if plain HTTP missed the price on a JS-heavy product page.
         price_egp = extract_price_egp(soup, page_text, products)
+        if price_egp is None:
+            html_doc = browser.fetch_html(url)
+            if html_doc:
+                soup = BeautifulSoup(html_doc, "html.parser")
+                page_text = soup.get_text(" ", strip=True)
+                title = soup.title.get_text(" ", strip=True) if soup.title else title
+                h1 = soup.find("h1")
+                h1_text = h1.get_text(" ", strip=True) if h1 else h1_text
+                model_label = h1_text or title or cfg["name"]
+                products = extract_json_ld_products(soup)
+                price_egp = extract_price_egp(soup, page_text, products)
+
+        valid_model = is_valid_ps5_slim_disc_1tb(f"{title} {h1_text} {page_text[:4000]}")
         in_stock = detect_in_stock(store_key, soup, page_text, products) if valid_model else False
 
         results[store_key] = {
@@ -536,6 +693,43 @@ def choose_qualifying_tenure(price_egp: float | None, tenures: list[int]) -> tup
     return None
 
 
+def maybe_send_daily_checkin(
+    state: dict[str, Any],
+    stores: dict[str, dict[str, Any]],
+    now: datetime,
+    alerts_sent_today: bool,
+) -> None:
+    """Send one short plain-English morning check-in on Telegram after 9:00 AM Cairo time."""
+    cairo_now = now.astimezone(CAIRO_TZ)
+    cairo_today = cairo_now.strftime("%Y-%m-%d")
+    if state.get("last_daily_ping_date") == cairo_today:
+        return
+    if cairo_now.hour < 9:
+        return
+
+    if alerts_sent_today:
+        state["last_daily_ping_date"] = cairo_today
+        return
+
+    in_stock_names = [
+        f"{st['store_name']} ({st['price_egp']:,.0f} EGP)"
+        for st in stores.values()
+        if st.get("valid_model") and st.get("in_stock") and st.get("price_egp") is not None
+    ]
+    stock_line = ", ".join(in_stock_names) if in_stock_names else "None"
+    msg = "\n".join(
+        [
+            "<b>Daily Check-In: PS5 &amp; QNB Watcher is Running</b>",
+            f"Checked all {len(stores)} stores and QNB Egypt.",
+            "No qualifying 18/24-month zero-fee deal under 3,000 EGP/month yet.",
+            f"<b>In stock right now (pending QNB 18/24M offer):</b> {html.escape(stock_line)}",
+        ]
+    )
+    if send_telegram_message(msg):
+        state["last_daily_ping_date"] = cairo_today
+        print("[INFO] Sent daily 9:00 AM Cairo check-in message.")
+
+
 def main() -> int:
     """Run the cloud fallback check unless the laptop heartbeat is recent."""
     load_dotenv(REPO_ROOT / ".env")
@@ -558,11 +752,16 @@ def main() -> int:
         return 0
 
     session = build_session()
-    qnb = check_qnb_offers(session, now)
-    stores = check_stores(session)
+    browser = BrowserFetcher()
+    try:
+        qnb = check_qnb_offers(session, browser, now)
+        stores = check_stores(session, browser)
+    finally:
+        browser.close()
 
     alerts_to_send: list[str] = []
     alert_summaries: list[str] = []
+    real_deal_alerted = False
 
     seen_dec = set(state["seen_offers"].get("qnb_dec_2026_18_24m", []))
     for offer in qnb["dec_2026_qualifying"]:
@@ -583,6 +782,7 @@ def main() -> int:
                 )
             )
             alert_summaries.append(f"New Dec 2026 QNB offer at {offer['merchant_name']} ({tenures_str})")
+            real_deal_alerted = True
 
     state["seen_offers"]["qnb_dec_2026_18_24m"] = sorted(seen_dec)
 
@@ -590,6 +790,7 @@ def main() -> int:
     for store_key, st in stores.items():
         prev_entry = state["seen_stock"].get(store_key, {})
         last_alerted_key = prev_entry.get("last_alerted_key")
+        early_alerted_key = prev_entry.get("early_stock_alerted_key")
 
         offer = active_by_store.get(store_key)
         qualifying = None
@@ -619,22 +820,53 @@ def main() -> int:
                 alert_summaries.append(
                     f"{st['store_name']} in stock at {st['price_egp']:,.0f} EGP ({monthly:,.2f} EGP/mo x {tenure}M)"
                 )
+                real_deal_alerted = True
+        elif (
+            st["valid_model"]
+            and st["in_stock"]
+            and st["price_egp"] is not None
+            and st["price_egp"] < EARLY_STOCK_MAX_EGP
+        ):
+            early_key = f"{store_key}:{int(st['price_egp'])}"
+            if early_key != early_alerted_key:
+                early_alerted_key = early_key
+                est_18 = st["price_egp"] / 18.0
+                est_24 = st["price_egp"] / 24.0
+                alerts_to_send.append(
+                    "\n".join(
+                        [
+                            "<b>EARLY STOCK HEADS-UP (Pending QNB 18/24M Offer)</b>",
+                            f"<b>Store:</b> {html.escape(st['store_name'])}",
+                            f"<b>Model:</b> {html.escape(st['model'])}",
+                            f"<b>Price:</b> {st['price_egp']:,.0f} EGP (under 54,000 EGP)",
+                            f"<b>If QNB adds 18M/24M:</b> {est_18:,.0f} EGP/mo (18M) or {est_24:,.0f} EGP/mo (24M)",
+                            f"<b>Product URL:</b> {st['url']}",
+                        ]
+                    )
+                )
+                alert_summaries.append(
+                    f"Early stock at {st['store_name']} ({st['price_egp']:,.0f} EGP, waiting for QNB 18/24M)"
+                )
 
         state["seen_stock"][store_key] = {
             "model": st.get("model") or prev_entry.get("model"),
             "price_egp": st["price_egp"] if st["price_egp"] is not None else prev_entry.get("price_egp"),
             "in_stock": bool(st["in_stock"]),
             "last_alerted_key": last_alerted_key,
+            "early_stock_alerted_key": early_alerted_key,
         }
 
     if alerts_to_send:
         combined = "\n\n---\n\n".join(alerts_to_send)
         sent = send_telegram_message(combined)
-        state["pending_github_alert"] = True
-        state["last_github_alert_summary"] = "; ".join(alert_summaries)
+        if real_deal_alerted:
+            state["pending_github_alert"] = True
+            state["last_github_alert_summary"] = "; ".join(alert_summaries)
         print(f"[ALERT] Triggered {len(alerts_to_send)} alert(s) (telegram_sent={sent}).")
     else:
         print("[INFO] No new qualifying PS5 Slim Disc 1TB stock or December QNB Triple Zero offers found.")
+
+    maybe_send_daily_checkin(state, stores, now, alerts_sent_today=bool(alerts_to_send))
 
     state["last_run_source"] = "github"
     state["last_run_timestamp"] = format_utc(now)
