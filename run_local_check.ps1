@@ -15,12 +15,49 @@ if (-not (Test-Path $LogDir)) {
     New-Item -ItemType Directory -Path $LogDir -Force | Out-Null
 }
 
+# Ensure child processes can resolve git, gh, and agy even in non-interactive scheduled tasks.
+$ExtraPaths = @(
+    "$env:LOCALAPPDATA\Programs\MinGit\cmd",
+    "$env:LOCALAPPDATA\Programs\gh\bin",
+    "$env:LOCALAPPDATA\agy\bin"
+) | Where-Object { $_ -and (Test-Path $_) }
+if ($ExtraPaths.Count -gt 0) {
+    $env:PATH = (($ExtraPaths -join ";") + ";" + $env:PATH)
+}
+
 function Write-Log {
     param([string]$Message)
     $ts = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
     $line = "[$ts] [$TriggerReason] $Message"
     Add-Content -Path $LogFile -Value $line -Encoding UTF8
     Write-Output $line
+}
+
+function Invoke-Native {
+    param(
+        [string]$FilePath,
+        [string[]]$Arguments,
+        [string]$LogPrefix
+    )
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = & $FilePath @Arguments 2>&1
+        $exitCode = $LASTEXITCODE
+        foreach ($item in $output) {
+            $text = if ($item -is [System.Management.Automation.ErrorRecord]) {
+                $item.ToString()
+            } else {
+                [string]$item
+            }
+            if ($text -and $text.Trim().Length -gt 0) {
+                Write-Log "${LogPrefix}: $text"
+            }
+        }
+        return $exitCode
+    } finally {
+        $ErrorActionPreference = $prevPref
+    }
 }
 
 function Resolve-Tool {
@@ -77,9 +114,9 @@ if ($TriggerReason -eq "OnUnlock") {
 Push-Location $RepoRoot
 try {
     Write-Log "Step 1: Syncing latest state.json from GitHub..."
-    & $GitExe pull --rebase --autostash origin main 2>&1 | ForEach-Object { Write-Log "git pull: $_" }
-    if ($LASTEXITCODE -ne 0) {
-        Write-Log "WARNING: git pull returned exit code $LASTEXITCODE; continuing with local state."
+    $pullExit = Invoke-Native -FilePath $GitExe -Arguments @("pull", "--rebase", "--autostash", "origin", "main") -LogPrefix "git pull"
+    if ($pullExit -ne 0) {
+        Write-Log "WARNING: git pull returned exit code $pullExit; continuing with local state."
     }
 
     if (-not $AgyExe) {
@@ -96,11 +133,10 @@ try {
     $PromptContent = Get-Content -Path $PromptFile -Raw -Encoding UTF8
     $FullPrompt = "[Trigger: $TriggerReason] Please execute the full live verification immediately.`n`n$PromptContent"
 
-    & $AgyExe -p $FullPrompt 2>&1 | ForEach-Object { Write-Log "agy: $_" }
-    $AgyExit = $LASTEXITCODE
-    if ($AgyExit -ne 0) {
-        Write-Log "ERROR: agy exited with code $AgyExit; skipping heartbeat push so GitHub Actions stays active."
-        exit $AgyExit
+    $agyExit = Invoke-Native -FilePath $AgyExe -Arguments @("--mode", "auto", "--print-timeout", "10m", "-p", $FullPrompt) -LogPrefix "agy"
+    if ($agyExit -ne 0) {
+        Write-Log "ERROR: agy exited with code $agyExit; skipping heartbeat push so GitHub Actions stays active."
+        exit $agyExit
     }
 
     Write-Log "Step 3: Ensuring fresh laptop heartbeat in state.json..."
@@ -113,18 +149,18 @@ try {
         $StateObj | ConvertTo-Json -Depth 10 | Set-Content -Path $StateFile -Encoding UTF8
     }
 
-    & $GitExe add state.json
-    $DiffCheck = & $GitExe diff --cached --name-only
-    if ($DiffCheck) {
-        & $GitExe commit -m "heartbeat: laptop check ($TriggerReason)" 2>&1 | ForEach-Object { Write-Log "git commit: $_" }
-        & $GitExe push origin main 2>&1 | ForEach-Object { Write-Log "git push: $_" }
-        if ($LASTEXITCODE -ne 0) {
+    $null = Invoke-Native -FilePath $GitExe -Arguments @("add", "state.json") -LogPrefix "git add"
+    $diffExit = Invoke-Native -FilePath $GitExe -Arguments @("diff", "--cached", "--quiet") -LogPrefix "git diff"
+    if ($diffExit -ne 0) {
+        $null = Invoke-Native -FilePath $GitExe -Arguments @("commit", "-m", "heartbeat: laptop check ($TriggerReason)") -LogPrefix "git commit"
+        $pushExit = Invoke-Native -FilePath $GitExe -Arguments @("push", "origin", "main") -LogPrefix "git push"
+        if ($pushExit -ne 0) {
             Write-Log "Push rejected; pulling with rebase and retrying once..."
-            & $GitExe pull --rebase --autostash origin main 2>&1 | ForEach-Object { Write-Log "git pull retry: $_" }
-            & $GitExe push origin main 2>&1 | ForEach-Object { Write-Log "git push retry: $_" }
-            if ($LASTEXITCODE -ne 0) {
+            $null = Invoke-Native -FilePath $GitExe -Arguments @("pull", "--rebase", "--autostash", "origin", "main") -LogPrefix "git pull retry"
+            $pushRetryExit = Invoke-Native -FilePath $GitExe -Arguments @("push", "origin", "main") -LogPrefix "git push retry"
+            if ($pushRetryExit -ne 0) {
                 Write-Log "ERROR: git push failed after retry."
-                exit $LASTEXITCODE
+                exit $pushRetryExit
             }
         }
         Write-Log "Heartbeat pushed to GitHub; cloud fallback paused for 70 minutes."
