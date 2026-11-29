@@ -73,6 +73,10 @@ Register-ScheduledTask `
     -Description "Listens for status/check/help Telegram commands for the PS5 & QNB monitor." `
     -Force | Out-Null
 
+try {
+    Start-ScheduledTask -TaskName "PS5_Monitor_TelegramBot" -ErrorAction SilentlyContinue
+} catch {}
+
 Write-Output "Registered PS5_Monitor_Hourly, PS5_Monitor_OnUnlock, and PS5_Monitor_TelegramBot successfully."
 Get-ScheduledTask -TaskName "PS5_Monitor_*" | Select-Object TaskName, State | Format-Table -AutoSize
 Get-ScheduledTask -TaskName "PS5_Monitor_*" | Get-ScheduledTaskInfo | Select-Object TaskName, NextRunTime, LastRunTime, LastTaskResult | Format-Table -AutoSize
