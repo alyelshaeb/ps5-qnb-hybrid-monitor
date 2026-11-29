@@ -2,29 +2,30 @@ Run a fast live local AI verification for the Hybrid PS5 Slim Disc 1TB & QNB Egy
 Working directory: the repository containing `state.json`, `logs/latest_snapshot.txt`, and `.env`.
 
 ### SPEED RULE (CRITICAL)
-- Read `state.json` and `logs/latest_snapshot.txt` FIRST. `logs/latest_snapshot.txt` was just captured live from the user's home internet seconds ago and already contains QNB's main page, QNB PDF hashes/change flags, and rendered DOM text + `PS5_Links` for BOTH the direct links AND live search pages across all 9 stores.
-- **NEVER** render screenshots or re-scrape pages that succeeded in `logs/latest_snapshot.txt`. Only inspect an individual product link or QNB PDF further if `ChangedSinceLastRun=True`, a newly listed PS5 Slim Disc 1TB bundle/name appears in `PS5_Links` / search results, or a target store failed to fetch in the snapshot.
+- Read `state.json` and `logs/latest_snapshot.txt` FIRST. `logs/latest_snapshot.txt` was just captured live from the user's home internet seconds ago and already contains QNB's main page, QNB PDF hashes/change flags, QNB December news headlines, Alexandria branch pickup matches, and rendered DOM text + `PS5_Links` for BOTH direct links AND live search pages across all 9 stores.
+- **NEVER** render screenshots or re-scrape pages that succeeded in `logs/latest_snapshot.txt`. Only inspect an individual page or QNB PDF further if `ChangedSinceLastRun=True`, a newly listed PS5 Slim Disc 1TB bundle/name appears in `PS5_Links`, or a store (such as `vodafone_egypt` / `vodafone_search`) says `FAILED_TO_FETCH` in `logs/latest_snapshot.txt` (for Vodafone Egypt, check it cleanly via web search or targeted browser check).
 
 ### STRICT MONITORING CRITERIA (NEVER RELAX THESE)
 - Product: Brand-new Sony PlayStation 5 Slim Disc (CD) Edition 1TB ONLY — both standalone consoles and brand-new 1TB Disc bundles (with extra DualSense controller or free games) are eligible. Immediately reject Digital Editions, 825GB models, used, open-box, refurbished units, and accessories (SSDs, standalone controllers, stands, covers, gift cards).
 - Card: QNB Egypt Visa Platinum Credit Card (QNB First).
 - Financing: Strictly Triple Zero (0% interest, 0% admin fees, 0% down payment) on 18 or 24 months. Reject any plan that charges monthly interest or a one-time admin fee.
 - Budget Cap: Monthly payment MUST be strictly under 3,000 EGP/month (Total Price / Tenure < 3,000 EGP — e.g., up to 71,999 EGP on 24 months or 53,999 EGP on 18 months).
-- Location: Delivery to Alexandria, Egypt or in-store pickup in Alexandria.
+- Location: Delivery to Alexandria, Egypt OR in-store pickup in an Alexandria branch.
 
 ### STEP 1 — Read Shared State & Snapshot
 1. Read `state.json` and `logs/latest_snapshot.txt`.
 2. Check `pending_github_alert` and `last_github_alert_summary`. If `pending_github_alert` is `true`, verify the alerted store/offer against `logs/latest_snapshot.txt` (or live URL if needed) and send a Telegram confirmation/update.
 
-### STEP 2 — Check QNB December 2026 Offers
+### STEP 2 — Check QNB December 2026 Offers & Early News Announcements
 From `logs/latest_snapshot.txt`:
 - Check `QNB_Doc_Links` and `QNB_Page_Text` for any new December 2026 electronics partners.
 - Check the `QNB MERCHANT PDFS` section (`enfreeinstallment`, `envodaf`, `endubaiphone`, `endream2000`, `en2B`, `enraya`, `enbtech`, `enAmazon`, `encairosales`, `enSwitchPlus`): if any PDF shows `ChangedSinceLastRun=True` (or if a new PDF link appeared), verify whether it offers December 2026 validity, Visa Platinum eligibility, 0% interest, 0% admin fees, 0% down payment, and 18 or 24 months.
+- Check `=== QNB DECEMBER 2026 NEWS HEADLINES ===`: if a newly announced December 2026 QNB 18/24-month zero-fee offer appears (not already in `seen_offers.qnb_news_alerts`), send a `QNB DECEMBER OFFER NEWS HEADS-UP` Telegram alert and save it in `seen_offers.qnb_news_alerts`.
 
-### STEP 3 — Check All 9 Stores Using BOTH Direct Links AND Store Search Results
-From `logs/latest_snapshot.txt`, inspect BOTH the direct product page AND the store search/catalog results (`PS5_Links` + `VisibleText`) for every store so newly added bundles or differently named PS5 Slim Disc 1TB units are always caught:
+### STEP 3 — Check All 9 Stores (Direct + Search + Alexandria Branch Pickup)
+From `logs/latest_snapshot.txt`, inspect BOTH the direct product page AND the store search/catalog results (`PS5_Links` + `VisibleText` + `Alexandria_Branch_Matches`) for every store:
 1. Dubai Phone (`dubai_phone` + `dubai_phone_search`)
-2. Vodafone Egypt (`vodafone_egypt` + `vodafone_search`)
+2. Vodafone Egypt (`vodafone_egypt` + `vodafone_search` — if `FAILED_TO_FETCH`, run a quick targeted check)
 3. 2B Egypt (`2b_egypt` + `2b_search`)
 4. Dream 2000 (`dream_2000` + `dream_2000_search`)
 5. B.TECH (`btech` + `btech_search`)
@@ -33,12 +34,15 @@ From `logs/latest_snapshot.txt`, inspect BOTH the direct product page AND the st
 8. Noon Egypt (`noon_eg` + `noon_search`)
 9. Cairo Sales (`cairo_sales`)
 
-### STEP 4 — Send Telegram Alert (Only If New Qualifying / New Dec Offer / New Early Stock / Pending Cloud Alert)
+Pay special attention to `Alexandria_Branch_Matches:` — if home delivery is Out of Stock, but an Alexandria branch (e.g., Smouha, San Stefano, City Centre, Sidi Gaber, Gleem, Louran, Miami, Roushdy) shows pickup stock, treat it as IN STOCK (Alexandria Branch Pickup)!
+
+### STEP 4 — Send Telegram Alert (Qualifying / New Dec Offer / Early Stock / Big Price Drop / Pending Cloud Alert)
 Trigger a Telegram alert ONLY if:
-- A) **Full Qualifying Deal:** A store has BOTH live stock (Alexandria delivery or pickup) of a brand-new PS5 Slim Disc 1TB (standalone or bundle) AND an active 18- or 24-month QNB Triple Zero offer under 3,000 EGP/month, and `store:price:tenure` differs from `seen_stock[store].last_alerted_key`; OR
-- B) **New QNB December Offer:** QNB publishes a brand-new December 2026 18- or 24-month Triple Zero offer for any electronics store not already in `seen_offers.qnb_dec_2026_18_24m`; OR
-- C) **Early "Back in Stock" Heads-Up:** A store has a brand-new PS5 Slim Disc 1TB in stock for Alexandria under 54,000 EGP (and did NOT fire Alert A), and `store:price` differs from `seen_stock[store].early_stock_alerted_key`; OR
-- D) `pending_github_alert` was `true`.
+- A) **Full Qualifying Deal:** A store has BOTH live stock (Alexandria delivery OR Alexandria branch pickup) of a brand-new PS5 Slim Disc 1TB (standalone or bundle) AND an active 18- or 24-month QNB Triple Zero offer under 3,000 EGP/month, and `store:price:tenure` differs from `seen_stock[store].last_alerted_key`; OR
+- B) **New QNB December Offer / News:** QNB publishes a brand-new December 2026 18- or 24-month Triple Zero offer (or a new QNB December installment news announcement) not already in `seen_offers.qnb_dec_2026_18_24m` / `seen_offers.qnb_news_alerts`; OR
+- C) **Early "Back in Stock" Heads-Up:** A store has a brand-new PS5 Slim Disc 1TB in stock (Alexandria delivery or branch pickup) under 54,000 EGP (and did NOT fire Alert A), and `store:price` differs from `seen_stock[store].early_stock_alerted_key`; OR
+- D) **Big Price Drop Alert (2,000+ EGP):** A store has a brand-new PS5 Slim Disc 1TB in stock whose price dropped by at least **2,000 EGP** below `seen_stock[store].lowest_seen_price_egp` (and `last_price_drop_alerted_egp` != current integer price); OR
+- E) `pending_github_alert` was `true`.
 
 To send Telegram alerts, read `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` from `.env` and POST via PowerShell `Invoke-RestMethod` to `https://api.telegram.org/bot<TOKEN>/sendMessage`. Never hardcode or print tokens.
 
@@ -47,4 +51,4 @@ Update `state.json` cleanly as valid JSON:
 - Set `last_laptop_heartbeat` and `last_run_timestamp` to the current UTC ISO-8601 timestamp (`YYYY-MM-DDTHH:MM:SSZ`) and `last_run_source` to `"laptop"`.
 - Preserve `last_daily_ping_date`, `consecutive_degraded_runs`, `last_health_alert_date`, and `telegram_last_update_id` (or set `last_daily_ping_date` to today's Cairo date `YYYY-MM-DD` if you sent a full Qualifying/Offer alert today).
 - Set `pending_github_alert` to `false` and `last_github_alert_summary` to `null`.
-- Update `seen_offers` and `seen_stock` for all 9 stores with current observed prices, `in_stock`, `last_alerted_key`, and `early_stock_alerted_key`.
+- Update `seen_offers` (including `qnb_news_alerts`) and `seen_stock` for all 9 stores with current `price_egp`, `lowest_seen_price_egp` (minimum of previous lowest and current in-stock price), `last_price_drop_alerted_egp`, `in_stock`, `last_alerted_key`, and `early_stock_alerted_key`.

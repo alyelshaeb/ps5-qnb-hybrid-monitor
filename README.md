@@ -2,31 +2,31 @@
 
 24/7 hybrid monitoring system combining **Google Antigravity** (live AI browser check when your laptop is on) and **GitHub Actions** (hourly Playwright Chromium cloud fallback when your laptop is asleep/off), coordinated via `state.json` and **Telegram** alerts.
 
-## Monitored Stores (9 Direct + QNB Installments)
+## Monitored Stores (Both Direct Pages & Live Store Search)
 1. **Dubai Phone**
-2. **Vodafone Egypt Online Store** (extra load time + bundles)
+2. **Vodafone Egypt Online Store**
 3. **2B Egypt**
 4. **Dream 2000**
-5. **B.TECH** (standalone + bundles)
+5. **B.TECH**
 6. **Raya Shop**
 7. **Amazon Egypt**
-8. **Noon Egypt** (standalone + bundles)
+8. **Noon Egypt**
 9. **Cairo Sales**
-10. **QNB Egypt Free Installments** (automatically tracks new December 2026 18/24-month electronics partners)
+10. **QNB Egypt Free Installments + Early News Watcher** (tracks official pages/PDFs plus early December 2026 news announcements)
 
 ## Monitoring Criteria (Strict)
-- **Product:** Brand-new Sony PlayStation 5 Slim Disc (CD) Edition 1TB ONLY (standalone consoles and brand-new 1TB Disc bundles with extra controller or free games; no Digital, 825GB, used, or refurbished).
+- **Product:** Brand-new Sony PlayStation 5 Slim Disc (CD) Edition 1TB ONLY (standalone consoles and brand-new 1TB Disc bundles with extra controller or free games; no Digital, 825GB, used, refurbished, or accessories).
 - **Card:** QNB Egypt Visa Platinum Credit Card (QNB First).
 - **Financing:** Strictly Triple Zero (0% interest, 0% admin fees, 0% down payment) on 18 or 24 months.
 - **Budget Cap:** Monthly payment strictly under 3,000 EGP/month (`Total Price / Tenure < 3,000`).
-- **Location:** Delivery to Alexandria, Egypt or in-store pickup in Alexandria.
+- **Location:** Delivery to Alexandria, Egypt or **in-store pickup at any Alexandria branch**.
 
-## Telegram Commands & Safety Features
+## Telegram Commands & Extra Alerts
 - Message your bot **`status`** anytime for the latest stock & prices across all 9 stores.
 - Message **`check`** to run a fresh live check right away.
 - Message **`help`** to see available commands.
-- **Daily Check-In:** One short message every morning around 9:00 AM Cairo time.
-- **Health Watchdog:** Automatic Telegram heads-up if checks stall or fail repeatedly.
+- **Big Price Drop Alerts:** Instant Telegram alert if any in-stock store drops its price by **2,000 EGP or more**.
+- **Daily Check-In & Health Watchdog:** One short check-in every morning around 9:00 AM Cairo time, plus automatic health alerts if checks stall or fail repeatedly.
 
 ## Setup
 1. **Install Antigravity CLI (`agy`)**:

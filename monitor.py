@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,36 @@ HEARTBEAT_MAX_AGE = timedelta(minutes=70)
 HEALTH_GAP_MAX = timedelta(hours=4)
 MAX_MONTHLY_EGP = 3000.0
 EARLY_STOCK_MAX_EGP = 54000.0
+PRICE_DROP_THRESHOLD_EGP = 2000.0
 CAIRO_TZ = timezone(timedelta(hours=2))
+
+ALEXANDRIA_BRANCH_KEYWORDS = (
+    "alexandria",
+    "smouha",
+    "semouha",
+    "san stefano",
+    "sanstefano",
+    "city centre alexandria",
+    "city center alexandria",
+    "gleem",
+    "louran",
+    "stanley",
+    "sidi gaber",
+    "miami",
+    "roushdy",
+    "kafr abdo",
+    "mandara",
+    "agamy",
+    "الإسكندرية",
+    "الاسكندرية",
+    "سموحة",
+    "سان ستيفانو",
+    "سيدي جابر",
+    "ميامي",
+    "رشدي",
+    "لوران",
+    "جليم",
+)
 
 QNB_PAGE_URL = "https://www.qnb.com.eg/sites/qnb/qnbegypt/page/en/enfreeinstall.html"
 QNB_SUMMARY_PDF_URL = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfreeinstallment"
@@ -167,7 +197,10 @@ class BrowserFetcher:
             self._pw = sync_playwright().start()
             self._browser = self._pw.chromium.launch(
                 headless=True,
-                args=["--disable-blink-features=AutomationControlled"],
+                args=[
+                    "--disable-blink-features=AutomationControlled",
+                    "--disable-http2",
+                ],
             )
             self._context = self._browser.new_context(
                 user_agent=BROWSER_UA,
@@ -272,6 +305,7 @@ def load_state() -> dict[str, Any]:
                 "qnb_dec_2026_18_24m": [],
                 "qnb_nov_2026_18_24m": [],
                 "qnb_dec_2026_non_qualifying": [],
+                "qnb_news_alerts": [],
             },
             "seen_stock": {},
         }
@@ -285,6 +319,7 @@ def load_state() -> dict[str, Any]:
     data["seen_offers"].setdefault("qnb_dec_2026_18_24m", [])
     data["seen_offers"].setdefault("qnb_nov_2026_18_24m", [])
     data["seen_offers"].setdefault("qnb_dec_2026_non_qualifying", [])
+    data["seen_offers"].setdefault("qnb_news_alerts", [])
     data.setdefault("seen_stock", {})
     return data
 
@@ -584,6 +619,55 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
     }
 
 
+def check_qnb_news_announcements(session: requests.Session) -> list[dict[str, str]]:
+    """Watch Google News RSS feeds for early QNB Egypt December 2026 installment announcements."""
+    feeds = (
+        "https://news.google.com/rss/search?q=QNB+Egypt+installment+December+2026+OR+0%25&hl=en-EG&gl=EG&ceid=EG:en",
+        "https://news.google.com/rss/search?q=%D8%AA%D9%82%D8%B3%D9%8A%D8%B7+QNB+%D8%AF%D9%8A%D8%B3%D9%85%D8%A8%D8%B1+2026&hl=ar&gl=EG&ceid=EG:ar",
+    )
+    findings: list[dict[str, str]] = []
+    seen_links: set[str] = set()
+    signal_terms = (
+        "installment",
+        "تقسيط",
+        "0%",
+        "triple zero",
+        "18",
+        "24",
+        "vodafone",
+        "dubai phone",
+        "2b",
+        "dream 2000",
+        "raya",
+        "b.tech",
+        "btech",
+        "amazon",
+        "noon",
+    )
+
+    for feed_url in feeds:
+        try:
+            resp = session.get(feed_url, timeout=15)
+            resp.raise_for_status()
+            root = ET.fromstring(resp.content)
+        except Exception as exc:
+            print(f"[INFO] News RSS fetch skipped for {feed_url}: {exc}")
+            continue
+
+        for item in root.findall(".//item")[:15]:
+            title = (item.findtext("title") or "").strip()
+            link = (item.findtext("link") or "").strip()
+            pub_date = (item.findtext("pubDate") or "").strip()
+            lower = title.lower()
+            has_qnb = "qnb" in lower
+            has_dec_or_2026 = any(t in lower for t in ("december", "dec", "ديسمبر", "2026"))
+            has_signal = any(t in lower for t in signal_terms)
+            if has_qnb and has_dec_or_2026 and has_signal and link and link not in seen_links:
+                seen_links.add(link)
+                findings.append({"title": title, "link": link, "pub_date": pub_date})
+    return findings
+
+
 def is_valid_ps5_slim_disc_1tb(title_and_specs: str) -> bool:
     """Enforce brand-new PS5 Slim Disc (CD) Edition 1TB (standalone or brand-new 1TB Disc bundle)."""
     lower = title_and_specs.lower()
@@ -720,6 +804,30 @@ def detect_in_stock(store_key: str, soup: BeautifulSoup, page_text: str, product
     return bool(add_to_cart)
 
 
+def detect_alexandria_branch_pickup(page_text: str) -> bool:
+    """Detect whether text indicates an Alexandria store branch has pickup stock."""
+    lower = re.sub(r"\s+", " ", page_text.lower())
+    negations = (
+        "no stores available",
+        "not available in alexandria",
+        "out of stock in alexandria",
+        "store pickup unavailable",
+        "pickup is not available",
+        "unavailable for store pickup",
+    )
+    for kw in ALEXANDRIA_BRANCH_KEYWORDS:
+        idx = lower.find(kw)
+        while idx != -1:
+            window = lower[max(0, idx - 100):min(len(lower), idx + 140)]
+            if (
+                any(pos in window for pos in ("in stock", "available", "pickup", "pick up", "branch", "store", "reserve", "متاح", "استلام"))
+                and not any(neg in window for neg in negations)
+            ):
+                return True
+            idx = lower.find(kw, idx + len(kw))
+    return False
+
+
 def inspect_product_url(
     session: requests.Session,
     browser: BrowserFetcher,
@@ -737,6 +845,7 @@ def inspect_product_url(
             "reachable": False,
             "valid_model": False,
             "in_stock": False,
+            "stock_channel": "Out of stock",
             "price_egp": None,
         }
 
@@ -764,7 +873,15 @@ def inspect_product_url(
     valid_model = is_valid_ps5_slim_disc_1tb(identity_blob)
     if price_egp is not None and price_egp < 30000:
         valid_model = False
-    in_stock = detect_in_stock(store_key, soup, page_text, products) if valid_model else False
+
+    online_in_stock = detect_in_stock(store_key, soup, page_text, products) if valid_model else False
+    branch_pickup = detect_alexandria_branch_pickup(page_text) if (valid_model and not online_in_stock) else False
+    in_stock = online_in_stock or branch_pickup
+    stock_channel = (
+        "Online / Alexandria Delivery"
+        if online_in_stock
+        else ("Alexandria Branch Pickup" if branch_pickup else "Out of stock")
+    )
 
     return {
         "store_name": store_name,
@@ -773,6 +890,7 @@ def inspect_product_url(
         "model": model_label,
         "valid_model": valid_model,
         "in_stock": in_stock,
+        "stock_channel": stock_channel,
         "price_egp": price_egp,
     }
 
@@ -971,6 +1089,7 @@ def main() -> int:
     browser = BrowserFetcher()
     try:
         qnb = check_qnb_offers(session, browser, now)
+        qnb_news = check_qnb_news_announcements(session)
         stores = check_stores(session, browser)
     finally:
         browser.close()
@@ -978,6 +1097,24 @@ def main() -> int:
     alerts_to_send: list[str] = []
     alert_summaries: list[str] = []
     real_deal_alerted = False
+
+    seen_news = set(state["seen_offers"].get("qnb_news_alerts", []))
+    for article in qnb_news:
+        news_key = article["link"] or article["title"].lower()
+        if news_key not in seen_news:
+            seen_news.add(news_key)
+            alerts_to_send.append(
+                "\n".join(
+                    [
+                        "<b>QNB DECEMBER OFFER NEWS HEADS-UP</b>",
+                        f"<b>Headline:</b> {html.escape(article['title'])}",
+                        f"<b>Published:</b> {html.escape(article['pub_date'] or 'Recent')}",
+                        f"<b>Link:</b> {article['link']}",
+                    ]
+                )
+            )
+            alert_summaries.append(f"QNB news: {article['title'][:80]}")
+    state["seen_offers"]["qnb_news_alerts"] = sorted(seen_news)
 
     seen_dec = set(state["seen_offers"].get("qnb_dec_2026_18_24m", []))
     for offer in qnb["dec_2026_qualifying"]:
@@ -1007,6 +1144,9 @@ def main() -> int:
         prev_entry = state["seen_stock"].get(store_key, {})
         last_alerted_key = prev_entry.get("last_alerted_key")
         early_alerted_key = prev_entry.get("early_stock_alerted_key")
+        prev_lowest = prev_entry.get("lowest_seen_price_egp")
+        last_drop_alerted = prev_entry.get("last_price_drop_alerted_egp")
+        channel = st.get("stock_channel") or "Online / Alexandria Delivery"
 
         offer = active_by_store.get(store_key)
         qualifying = None
@@ -1023,6 +1163,7 @@ def main() -> int:
                         [
                             "<b>PS5 SLIM DISC 1TB IN STOCK + QNB TRIPLE ZERO</b>",
                             f"<b>Store:</b> {html.escape(st['store_name'])}",
+                            f"<b>Availability:</b> {html.escape(channel)}",
                             f"<b>Model:</b> {html.escape(st['model'])}",
                             f"<b>Price:</b> {st['price_egp']:,.0f} EGP",
                             f"<b>QNB Tenure:</b> {tenure} months (0% Interest, 0% Admin Fee, 0% Down)",
@@ -1053,6 +1194,7 @@ def main() -> int:
                         [
                             "<b>EARLY STOCK HEADS-UP (Pending QNB 18/24M Offer)</b>",
                             f"<b>Store:</b> {html.escape(st['store_name'])}",
+                            f"<b>Availability:</b> {html.escape(channel)}",
                             f"<b>Model:</b> {html.escape(st['model'])}",
                             f"<b>Price:</b> {st['price_egp']:,.0f} EGP (under 54,000 EGP)",
                             f"<b>If QNB adds 18M/24M:</b> {est_18:,.0f} EGP/mo (18M) or {est_24:,.0f} EGP/mo (24M)",
@@ -1064,9 +1206,45 @@ def main() -> int:
                     f"Early stock at {st['store_name']} ({st['price_egp']:,.0f} EGP, waiting for QNB 18/24M)"
                 )
 
+        current_price = st["price_egp"]
+        if (
+            st["valid_model"]
+            and st["in_stock"]
+            and current_price is not None
+            and current_price >= 30000
+        ):
+            if (
+                prev_lowest is not None
+                and (float(prev_lowest) - float(current_price)) >= PRICE_DROP_THRESHOLD_EGP
+                and last_drop_alerted != int(current_price)
+            ):
+                savings = float(prev_lowest) - float(current_price)
+                last_drop_alerted = int(current_price)
+                alerts_to_send.append(
+                    "\n".join(
+                        [
+                            f"<b>BIG PRICE DROP ALERT (-{savings:,.0f} EGP)</b>",
+                            f"<b>Store:</b> {html.escape(st['store_name'])}",
+                            f"<b>Availability:</b> {html.escape(channel)}",
+                            f"<b>Model:</b> {html.escape(st['model'])}",
+                            f"<b>Previous Lowest:</b> {float(prev_lowest):,.0f} EGP",
+                            f"<b>New Price:</b> {current_price:,.0f} EGP",
+                            f"<b>Product URL:</b> {st['url']}",
+                        ]
+                    )
+                )
+                alert_summaries.append(
+                    f"Price drop at {st['store_name']}: {current_price:,.0f} EGP (-{savings:,.0f} EGP)"
+                )
+            new_lowest = min(float(prev_lowest), float(current_price)) if prev_lowest is not None else float(current_price)
+        else:
+            new_lowest = prev_lowest
+
         state["seen_stock"][store_key] = {
             "model": st.get("model") or prev_entry.get("model"),
-            "price_egp": st["price_egp"] if st["price_egp"] is not None else prev_entry.get("price_egp"),
+            "price_egp": current_price if current_price is not None else prev_entry.get("price_egp"),
+            "lowest_seen_price_egp": new_lowest,
+            "last_price_drop_alerted_egp": last_drop_alerted,
             "in_stock": bool(st["in_stock"]),
             "last_alerted_key": last_alerted_key,
             "early_stock_alerted_key": early_alerted_key,
