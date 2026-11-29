@@ -65,11 +65,44 @@ function Extract-Metadata {
     }
 }
 
+function Extract-Ps5Links {
+    param(
+        [string]$Html,
+        [string]$BaseUrl
+    )
+    if (-not $Html) { return @() }
+    $baseUri = [Uri]$BaseUrl
+    $links = New-Object System.Collections.Generic.List[string]
+    $seen = New-Object System.Collections.Generic.HashSet[string]
+    $matches = [regex]::Matches($Html, '(?is)<a\b[^>]*href=["'']([^"'']+)["''][^>]*>(.*?)</a>')
+    foreach ($m in $matches) {
+        $hrefRaw = [System.Net.WebUtility]::HtmlDecode($m.Groups[1].Value.Trim())
+        $inner = [regex]::Replace($m.Groups[2].Value, "(?s)<[^>]+>", " ")
+        $inner = [System.Net.WebUtility]::HtmlDecode($inner)
+        $inner = [regex]::Replace($inner, "\s+", " ").Trim()
+        $combined = "$hrefRaw $inner".ToLower()
+        if ($combined -match "playstation|ps5") {
+            if ($hrefRaw -match '^(javascript:|#)') { continue }
+            try {
+                $abs = (New-Object Uri($baseUri, $hrefRaw)).AbsoluteUri
+            } catch {
+                continue
+            }
+            if ($seen.Add($abs)) {
+                $label = if ($inner.Length -gt 90) { $inner.Substring(0, 90) } else { $inner }
+                $links.Add("$label => $abs")
+                if ($links.Count -ge 20) { break }
+            }
+        }
+    }
+    return $links
+}
+
 function Get-RenderedDom {
     param(
         [string]$Url,
-        [int]$TimeoutMs = 25000,
-        [int]$BudgetMs = 8000,
+        [int]$TimeoutMs = 20000,
+        [int]$BudgetMs = 7000,
         [string]$BrowserPath = $PrimaryBrowser
     )
     if (-not $BrowserPath) {
@@ -165,22 +198,28 @@ foreach ($k in $qnbDocs.Keys) {
 $newHashes | ConvertTo-Json | Set-Content -Path $HashFile -Encoding UTF8
 $lines.Add("")
 
-# 3. Store Pages via Headless Browser DOM Dump (9 stores + bundle pages)
+# 3. Store Pages: BOTH direct product links AND live store search/catalog pages for all 9 stores
 $stores = [ordered]@{
-    "dubai_phone"      = @{ Url = "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)"; Timeout = 25000; Budget = 8000 }
-    "vodafone_egypt"   = @{ Url = "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty"; Timeout = 45000; Budget = 15000 }
-    "vodafone_bundles" = @{ Url = "https://eshop.vodafone.com.eg/en/list?categoryUrls=%2Fgaming"; Timeout = 45000; Budget = 15000 }
-    "2b_egypt"         = @{ Url = "https://2b.com.eg/en/sony-playstation-5-standard-slim.html"; Timeout = 25000; Budget = 8000 }
-    "dream_2000"       = @{ Url = "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version"; Timeout = 25000; Budget = 8000 }
-    "btech"            = @{ Url = "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white"; Timeout = 25000; Budget = 8000 }
-    "btech_bundles"    = @{ Url = "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB"; Timeout = 25000; Budget = 8000 }
-    "raya"             = @{ Url = "https://www.rayashop.com/en/game-consoles"; Timeout = 25000; Budget = 8000 }
-    "amazon_eg"        = @{ Url = "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ"; Timeout = 25000; Budget = 8000 }
-    "noon_eg"          = @{ Url = "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Disc+1TB"; Timeout = 30000; Budget = 10000 }
-    "cairo_sales"      = @{ Url = "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc"; Timeout = 25000; Budget = 8000 }
+    "dubai_phone"        = @{ Url = "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)"; Timeout = 20000; Budget = 7000; IsSearch = $false }
+    "dubai_phone_search" = @{ Url = "https://www.dubaiphone.net/en/shop?search=playstation+5"; Timeout = 20000; Budget = 7000; IsSearch = $true }
+    "vodafone_egypt"     = @{ Url = "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty"; Timeout = 35000; Budget = 12000; IsSearch = $false }
+    "vodafone_search"    = @{ Url = "https://eshop.vodafone.com.eg/en/list?categoryUrls=%2Fgaming"; Timeout = 35000; Budget = 12000; IsSearch = $true }
+    "2b_egypt"           = @{ Url = "https://2b.com.eg/en/sony-playstation-5-standard-slim.html"; Timeout = 20000; Budget = 7000; IsSearch = $false }
+    "2b_search"          = @{ Url = "https://2b.com.eg/en/catalogsearch/result/?q=playstation+5+slim"; Timeout = 20000; Budget = 7000; IsSearch = $true }
+    "dream_2000"         = @{ Url = "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version"; Timeout = 20000; Budget = 7000; IsSearch = $false }
+    "dream_2000_search"  = @{ Url = "https://dream2000.com/en/search?q=playstation+5"; Timeout = 20000; Budget = 7000; IsSearch = $true }
+    "btech"              = @{ Url = "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white"; Timeout = 20000; Budget = 7000; IsSearch = $false }
+    "btech_search"       = @{ Url = "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB"; Timeout = 20000; Budget = 7000; IsSearch = $true }
+    "raya"               = @{ Url = "https://www.rayashop.com/en/game-consoles"; Timeout = 20000; Budget = 7000; IsSearch = $true }
+    "raya_search"        = @{ Url = "https://www.rayashop.com/en/search?q=PlayStation+5"; Timeout = 20000; Budget = 7000; IsSearch = $true }
+    "amazon_eg"          = @{ Url = "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ"; Timeout = 20000; Budget = 7000; IsSearch = $false }
+    "amazon_search"      = @{ Url = "https://www.amazon.eg/s?k=PlayStation+5+Slim+Disc+1TB&language=en"; Timeout = 20000; Budget = 7000; IsSearch = $true }
+    "noon_eg"            = @{ Url = "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab"; Timeout = 25000; Budget = 9000; IsSearch = $false }
+    "noon_search"        = @{ Url = "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Disc+1TB"; Timeout = 25000; Budget = 9000; IsSearch = $true }
+    "cairo_sales"        = @{ Url = "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc"; Timeout = 20000; Budget = 7000; IsSearch = $true }
 }
 
-$lines.Add("=== TARGET STORE LIVE PAGES ===")
+$lines.Add("=== TARGET STORE LIVE PAGES (DIRECT + SEARCH) ===")
 foreach ($storeKey in $stores.Keys) {
     $cfg = $stores[$storeKey]
     $storeUrl = $cfg.Url
@@ -196,6 +235,12 @@ foreach ($storeKey in $stores.Keys) {
         $meta = Extract-Metadata -Html $html
         $lines.Add("Title: $($meta.Title)")
         if ($meta.JsonLd) { $lines.Add("JsonLd: $($meta.JsonLd)") }
+        if ($cfg.IsSearch) {
+            $ps5Links = Extract-Ps5Links -Html $html -BaseUrl $storeUrl
+            if ($ps5Links.Count -gt 0) {
+                $lines.Add("PS5_Links: " + ($ps5Links -join " | "))
+            }
+        }
         $lines.Add("VisibleText: " + (Clean-HtmlText -Html $html -MaxChars 3500))
     } else {
         $lines.Add("Status: FAILED_TO_FETCH")

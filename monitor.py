@@ -77,72 +77,56 @@ QNB_MERCHANTS = {
 TARGET_STORES = {
     "dubai_phone": {
         "name": "Dubai Phone",
-        "urls": [
-            "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)"
-        ],
-        "is_category": False,
+        "direct_url": "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)",
+        "search_url": "https://www.dubaiphone.net/en/shop?search=playstation+5",
         "slow_site": False,
     },
     "vodafone_egypt": {
         "name": "Vodafone Egypt E-Shop",
-        "urls": [
-            "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty",
-            "https://eshop.vodafone.com.eg/en/list?categoryUrls=%2Fgaming",
-        ],
-        "is_category": False,
+        "direct_url": "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty",
+        "search_url": "https://eshop.vodafone.com.eg/en/list?categoryUrls=%2Fgaming",
         "slow_site": True,
     },
     "2b_egypt": {
         "name": "2B Egypt",
-        "urls": ["https://2b.com.eg/en/sony-playstation-5-standard-slim.html"],
-        "is_category": False,
+        "direct_url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
+        "search_url": "https://2b.com.eg/en/catalogsearch/result/?q=playstation+5+slim",
         "slow_site": False,
     },
     "dream_2000": {
         "name": "Dream 2000",
-        "urls": [
-            "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version"
-        ],
-        "is_category": False,
+        "direct_url": "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
+        "search_url": "https://dream2000.com/en/search?q=playstation+5",
         "slow_site": False,
     },
     "btech": {
         "name": "B.TECH",
-        "urls": [
-            "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
-            "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB",
-        ],
-        "is_category": False,
+        "direct_url": "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
+        "search_url": "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB",
         "slow_site": False,
     },
     "raya": {
         "name": "Raya Shop",
-        "urls": ["https://www.rayashop.com/en/game-consoles"],
-        "is_category": True,
+        "direct_url": None,
+        "search_url": "https://www.rayashop.com/en/game-consoles",
         "slow_site": False,
     },
     "amazon_eg": {
         "name": "Amazon Egypt",
-        "urls": [
-            "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ"
-        ],
-        "is_category": False,
+        "direct_url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
+        "search_url": "https://www.amazon.eg/s?k=PlayStation+5+Slim+Disc+1TB&language=en",
         "slow_site": False,
     },
     "noon_eg": {
         "name": "Noon Egypt",
-        "urls": [
-            "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Disc+1TB"
-        ],
-        "is_category": True,
+        "direct_url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
+        "search_url": "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Disc+1TB",
         "slow_site": False,
     },
     "cairo_sales": {
         "name": "Cairo Sales",
-        "urls": [
-            "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc"
-        ],
-        "is_category": True,
+        "direct_url": None,
+        "search_url": "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc",
         "slow_site": False,
     },
 }
@@ -619,6 +603,19 @@ def is_valid_ps5_slim_disc_1tb(title_and_specs: str) -> bool:
         "ps5 pro",
         "playstation 5 pro",
         "ps4",
+        "portable ssd",
+        "external ssd",
+        "sandisk",
+        "headset",
+        "charging station",
+        "charging dock only",
+        "faceplate",
+        "console cover",
+        "carrying bag",
+        "controller for playstation",
+        "wireless controller for",
+        "gift card",
+        "voucher only",
     )
     has_rejected = any(term in lower for term in rejected_terms)
     return has_ps5 and has_slim and has_1tb and has_disc and not has_rejected
@@ -723,89 +720,152 @@ def detect_in_stock(store_key: str, soup: BeautifulSoup, page_text: str, product
     return bool(add_to_cart)
 
 
+def inspect_product_url(
+    session: requests.Session,
+    browser: BrowserFetcher,
+    store_key: str,
+    store_name: str,
+    url: str,
+    slow_site: bool = False,
+) -> dict[str, Any]:
+    """Inspect a single product URL for valid PS5 Slim Disc 1TB model, price, and stock."""
+    page_text, soup = fetch_document(session, browser, url, slow_site=slow_site)
+    if soup is None or not page_text:
+        return {
+            "store_name": store_name,
+            "url": url,
+            "reachable": False,
+            "valid_model": False,
+            "in_stock": False,
+            "price_egp": None,
+        }
+
+    title = soup.title.get_text(" ", strip=True) if soup.title else ""
+    h1 = soup.find("h1")
+    h1_text = h1.get_text(" ", strip=True) if h1 else ""
+    model_label = h1_text or title or store_name
+
+    products = extract_json_ld_products(soup)
+    price_egp = extract_price_egp(soup, page_text, products)
+    if price_egp is None:
+        html_doc = browser.fetch_html(url, slow_site=slow_site)
+        if html_doc:
+            soup = BeautifulSoup(html_doc, "html.parser")
+            page_text = soup.get_text(" ", strip=True)
+            title = soup.title.get_text(" ", strip=True) if soup.title else title
+            h1 = soup.find("h1")
+            h1_text = h1.get_text(" ", strip=True) if h1 else h1_text
+            model_label = h1_text or title or store_name
+            products = extract_json_ld_products(soup)
+            price_egp = extract_price_egp(soup, page_text, products)
+
+    ld_desc = " ".join(f"{p.get('name', '')} {p.get('description', '')}" for p in products)
+    identity_blob = f"{title} {h1_text} {ld_desc}".strip() or page_text[:1500]
+    valid_model = is_valid_ps5_slim_disc_1tb(identity_blob)
+    if price_egp is not None and price_egp < 30000:
+        valid_model = False
+    in_stock = detect_in_stock(store_key, soup, page_text, products) if valid_model else False
+
+    return {
+        "store_name": store_name,
+        "url": url,
+        "reachable": True,
+        "model": model_label,
+        "valid_model": valid_model,
+        "in_stock": in_stock,
+        "price_egp": price_egp,
+    }
+
+
+def discover_search_candidates(
+    session: requests.Session,
+    browser: BrowserFetcher,
+    search_url: str,
+    exclude_urls: set[str],
+    slow_site: bool = False,
+) -> tuple[bool, list[str]]:
+    """Fetch a store search/catalog page and return candidate PS5 Slim Disc 1TB product URLs."""
+    page_text, soup = fetch_document(session, browser, search_url, slow_site=slow_site)
+    if soup is None or not page_text:
+        return False, []
+
+    candidates: list[str] = []
+    seen: set[str] = set(exclude_urls)
+    for anchor in soup.find_all("a", href=True):
+        href = urljoin(search_url, anchor["href"]).split("#")[0]
+        if not href.startswith("http") or href in seen:
+            continue
+        link_text = anchor.get_text(" ", strip=True)
+        parent_text = anchor.parent.get_text(" ", strip=True) if anchor.parent else ""
+        combined = f"{link_text} {parent_text[:250]}"
+        if is_valid_ps5_slim_disc_1tb(combined) or (
+            ("playstation" in link_text.lower() or "ps5" in link_text.lower())
+            and "slim" in link_text.lower()
+            and not any(bad in link_text.lower() for bad in ("digital", "825", "controller for", "ssd", "pro"))
+        ):
+            seen.add(href)
+            candidates.append(href)
+            if len(candidates) >= 3:
+                break
+    return True, candidates
+
+
 def check_stores(session: requests.Session, browser: BrowserFetcher) -> dict[str, dict[str, Any]]:
-    """Inspect target Egyptian electronics stores for live PS5 Slim Disc 1TB stock & price."""
+    """Inspect every target store via BOTH direct product URL and live store search page."""
     results: dict[str, dict[str, Any]] = {}
     for store_key, cfg in TARGET_STORES.items():
-        url = cfg["urls"][0]
         slow_site = bool(cfg.get("slow_site"))
-        page_text, soup = fetch_document(session, browser, url, slow_site=slow_site)
-        if soup is None or not page_text:
+        direct_url = cfg.get("direct_url")
+        search_url = cfg.get("search_url")
+
+        inspected: list[dict[str, Any]] = []
+        exclude: set[str] = set()
+        if direct_url:
+            exclude.add(direct_url)
+            inspected.append(
+                inspect_product_url(session, browser, store_key, cfg["name"], direct_url, slow_site=slow_site)
+            )
+
+        search_reachable = False
+        if search_url:
+            search_reachable, extra_urls = discover_search_candidates(
+                session, browser, search_url, exclude_urls=exclude, slow_site=slow_site
+            )
+            for candidate_url in extra_urls:
+                inspected.append(
+                    inspect_product_url(session, browser, store_key, cfg["name"], candidate_url, slow_site=slow_site)
+                )
+
+        valid_in_stock = [
+            item for item in inspected
+            if item.get("valid_model") and item.get("in_stock")
+        ]
+        if valid_in_stock:
+            best = min(
+                valid_in_stock,
+                key=lambda x: x["price_egp"] if x["price_egp"] is not None else 999999.0,
+            )
+            results[store_key] = best
+            continue
+
+        valid_any = [item for item in inspected if item.get("valid_model")]
+        if valid_any:
+            results[store_key] = valid_any[0]
+            continue
+
+        reachable_any = [item for item in inspected if item.get("reachable")]
+        if reachable_any:
+            results[store_key] = reachable_any[0]
+        else:
             results[store_key] = {
                 "store_name": cfg["name"],
-                "url": url,
-                "reachable": False,
+                "url": direct_url or search_url or "",
+                "reachable": search_reachable,
+                "model": "No PS5 Slim Disc 1TB listed" if search_reachable else None,
                 "valid_model": False,
                 "in_stock": False,
                 "price_egp": None,
             }
-            continue
-
-        if cfg.get("is_category"):
-            candidate_links = [
-                a for a in soup.find_all("a", href=True)
-                if is_valid_ps5_slim_disc_1tb(a.get_text(" ", strip=True))
-            ]
-            if not candidate_links:
-                results[store_key] = {
-                    "store_name": cfg["name"],
-                    "url": url,
-                    "reachable": True,
-                    "model": "No PS5 Slim Disc 1TB listed",
-                    "valid_model": False,
-                    "in_stock": False,
-                    "price_egp": None,
-                }
-                continue
-            target_url = urljoin(url, candidate_links[0]["href"])
-            page_text, soup = fetch_document(session, browser, target_url, slow_site=slow_site)
-            if soup is None or not page_text:
-                results[store_key] = {
-                    "store_name": cfg["name"],
-                    "url": target_url,
-                    "reachable": False,
-                    "valid_model": False,
-                    "in_stock": False,
-                    "price_egp": None,
-                }
-                continue
-            url = target_url
-
-        title = soup.title.get_text(" ", strip=True) if soup.title else ""
-        h1 = soup.find("h1")
-        h1_text = h1.get_text(" ", strip=True) if h1 else ""
-        model_label = h1_text or title or cfg["name"]
-
-        products = extract_json_ld_products(soup)
-        price_egp = extract_price_egp(soup, page_text, products)
-        if price_egp is None:
-            html_doc = browser.fetch_html(url, slow_site=slow_site)
-            if html_doc:
-                soup = BeautifulSoup(html_doc, "html.parser")
-                page_text = soup.get_text(" ", strip=True)
-                title = soup.title.get_text(" ", strip=True) if soup.title else title
-                h1 = soup.find("h1")
-                h1_text = h1.get_text(" ", strip=True) if h1 else h1_text
-                model_label = h1_text or title or cfg["name"]
-                products = extract_json_ld_products(soup)
-                price_egp = extract_price_egp(soup, page_text, products)
-
-        ld_desc = " ".join(
-            f"{p.get('name', '')} {p.get('description', '')}" for p in products
-        )
-        identity_blob = f"{title} {h1_text} {ld_desc}".strip() or page_text[:1500]
-        valid_model = is_valid_ps5_slim_disc_1tb(identity_blob)
-        in_stock = detect_in_stock(store_key, soup, page_text, products) if valid_model else False
-
-        results[store_key] = {
-            "store_name": cfg["name"],
-            "url": url,
-            "reachable": True,
-            "model": model_label,
-            "valid_model": valid_model,
-            "in_stock": in_stock,
-            "price_egp": price_egp,
-        }
     return results
 
 
