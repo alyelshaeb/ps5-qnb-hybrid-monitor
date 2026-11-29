@@ -2,11 +2,16 @@ name: PS5 & QNB Hybrid Monitor (Cloud Fallback)
 
 on:
   schedule:
-    - cron: '28,58 * * * *'
+    - cron: '58 * * * *'
   workflow_dispatch:
     inputs:
       force:
         description: 'Bypass 70-minute laptop heartbeat stand-down'
+        required: false
+        default: false
+        type: boolean
+      notify_status:
+        description: 'Send status summary to Telegram after check completes'
         required: false
         default: false
         type: boolean
@@ -42,11 +47,14 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
+          args=()
           if [ "${{ github.event.inputs.force }}" = "true" ]; then
-            python monitor.py --force
-          else
-            python monitor.py
+            args+=("--force")
           fi
+          if [ "${{ github.event.inputs.notify_status }}" = "true" ]; then
+            args+=("--notify-status")
+          fi
+          python monitor.py "${args[@]}"
 
       - name: Commit and push updated state.json
         run: |

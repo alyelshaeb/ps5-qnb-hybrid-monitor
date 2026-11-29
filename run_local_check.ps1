@@ -189,14 +189,6 @@ $AgyExe = Resolve-Tool -CommandName "agy" -FallbackPaths @(
     "$env:USERPROFILE\.local\bin\agy.exe"
 )
 
-try {
-    $botTask = Get-ScheduledTask -TaskName "PS5_Monitor_TelegramBot" -ErrorAction SilentlyContinue
-    if ($botTask -and $botTask.State -ne "Running") {
-        Start-ScheduledTask -TaskName "PS5_Monitor_TelegramBot" -ErrorAction SilentlyContinue
-        Write-Log "Auto-started PS5_Monitor_TelegramBot task."
-    }
-} catch {}
-
 if ($TriggerReason -eq "OnUnlock") {
     Write-Log "Wake/unlock trigger detected; waiting for network connectivity (up to 30s)..."
     $connected = $false

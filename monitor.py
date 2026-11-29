@@ -1108,6 +1108,7 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description="PS5 Slim & QNB Hybrid Monitor")
     parser.add_argument("--force", action="store_true", help="Ignore 70-minute laptop heartbeat skip")
+    parser.add_argument("--notify-status", action="store_true", help="Send a fresh status summary to Telegram after checking")
     parser.add_argument("--test-telegram", action="store_true", help="Send a Telegram connection test ping")
     args = parser.parse_args()
 
@@ -1120,16 +1121,8 @@ def main() -> int:
 
     last_hb = parse_utc(state.get("last_laptop_heartbeat"))
     if not args.force and last_hb is not None and (now - last_hb) < HEARTBEAT_MAX_AGE:
-        changed, check_requested = process_telegram_commands(
-            state, now, min_age_seconds=30, defer_check_reply=True
-        )
-        if check_requested:
-            print("[INFO] Stale Telegram 'check' command received while laptop is closed; running cloud check.")
-        else:
-            if changed:
-                save_state(state)
-            print("Laptop is active, skipping cloud check")
-            return 0
+        print("Laptop is active, skipping cloud check")
+        return 0
 
     session = build_session()
     browser = BrowserFetcher()
@@ -1316,8 +1309,9 @@ def main() -> int:
 
     state["last_run_source"] = "github"
     state["last_run_timestamp"] = format_utc(now)
-    process_telegram_commands(state, now, min_age_seconds=0, defer_check_reply=False)
     save_state(state)
+    if args.notify_status:
+        send_telegram_message(format_status_message(state, header="Fresh Check Complete"))
     return 0
 
 
