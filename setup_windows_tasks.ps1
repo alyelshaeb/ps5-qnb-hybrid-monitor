@@ -3,9 +3,13 @@ param()
 
 $ErrorActionPreference = "Stop"
 $ScriptPath = Join-Path $PSScriptRoot "run_local_check.ps1"
+$BotScriptPath = Join-Path $PSScriptRoot "telegram_bot_listener.ps1"
 
 if (-not (Test-Path $ScriptPath)) {
     throw "Could not find run_local_check.ps1 at: $ScriptPath"
+}
+if (-not (Test-Path $BotScriptPath)) {
+    throw "Could not find telegram_bot_listener.ps1 at: $BotScriptPath"
 }
 
 $CurrentUser = "$env:USERDOMAIN\$env:USERNAME"
@@ -55,6 +59,20 @@ Register-ScheduledTask `
     -Description "Runs immediate Antigravity PS5 & QNB verification 15 seconds after workstation unlock or wake." `
     -Force | Out-Null
 
-Write-Output "Registered PS5_Monitor_Hourly and PS5_Monitor_OnUnlock successfully."
+# 3. PS5_Monitor_TelegramBot: Listens silently for status / check / help messages on Telegram
+$BotAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$BotScriptPath`""
+$BotTrigger = New-ScheduledTaskTrigger -AtLogOn -User $CurrentUser
+$BotSettings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
+
+Register-ScheduledTask `
+    -TaskName "PS5_Monitor_TelegramBot" `
+    -Action $BotAction `
+    -Trigger $BotTrigger `
+    -Principal $Principal `
+    -Settings $BotSettings `
+    -Description "Listens for status/check/help Telegram commands for the PS5 & QNB monitor." `
+    -Force | Out-Null
+
+Write-Output "Registered PS5_Monitor_Hourly, PS5_Monitor_OnUnlock, and PS5_Monitor_TelegramBot successfully."
 Get-ScheduledTask -TaskName "PS5_Monitor_*" | Select-Object TaskName, State | Format-Table -AutoSize
 Get-ScheduledTask -TaskName "PS5_Monitor_*" | Get-ScheduledTaskInfo | Select-Object TaskName, NextRunTime, LastRunTime, LastTaskResult | Format-Table -AutoSize

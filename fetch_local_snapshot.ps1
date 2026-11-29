@@ -17,11 +17,17 @@ foreach ($d in @($LogDir, $PdfDir)) {
 $CurlExe = "C:\Windows\System32\curl.exe"
 $UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-$BrowserExe = @(
+$EdgeExe = @(
     "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-    "C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-    "C:\Program Files\Google\Chrome\Application\chrome.exe"
+    "C:\Program Files\Microsoft\Edge\Application\msedge.exe"
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+
+$ChromeExe = @(
+    "C:\Program Files\Google\Chrome\Application\chrome.exe",
+    "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"
+) | Where-Object { Test-Path $_ } | Select-Object -First 1
+
+$PrimaryBrowser = if ($EdgeExe) { $EdgeExe } else { $ChromeExe }
 
 function Clean-HtmlText {
     param(
@@ -62,14 +68,16 @@ function Extract-Metadata {
 function Get-RenderedDom {
     param(
         [string]$Url,
-        [int]$TimeoutMs = 25000
+        [int]$TimeoutMs = 25000,
+        [int]$BudgetMs = 8000,
+        [string]$BrowserPath = $PrimaryBrowser
     )
-    if (-not $BrowserExe) {
+    if (-not $BrowserPath) {
         return $null
     }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $BrowserExe
-    $psi.Arguments = "--headless=new --disable-gpu --no-first-run --disable-extensions --virtual-time-budget=8000 --dump-dom `"$Url`""
+    $psi.FileName = $BrowserPath
+    $psi.Arguments = "--headless=new --disable-gpu --no-first-run --disable-extensions --virtual-time-budget=$BudgetMs --dump-dom `"$Url`""
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
     $psi.UseShellExecute = $false
@@ -93,7 +101,7 @@ function Get-RenderedDom {
 
 $lines = New-Object System.Collections.Generic.List[string]
 $lines.Add("=== LOCAL SNAPSHOT GENERATED AT $((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')) ===")
-$lines.Add("BrowserUsed: $BrowserExe")
+$lines.Add("PrimaryBrowser: $PrimaryBrowser | FallbackChrome: $ChromeExe")
 $lines.Add("")
 
 # 1. QNB Main Page
@@ -133,6 +141,9 @@ $qnbDocs = [ordered]@{
     "en2B"              = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/en2B"
     "enraya"            = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enraya"
     "enbtech"           = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enbtech"
+    "enAmazon"          = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enAmazon"
+    "encairosales"      = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/encairosales"
+    "enSwitchPlus"      = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enSwitchPlus"
 }
 
 $lines.Add("=== QNB MERCHANT PDFS ===")
@@ -154,20 +165,29 @@ foreach ($k in $qnbDocs.Keys) {
 $newHashes | ConvertTo-Json | Set-Content -Path $HashFile -Encoding UTF8
 $lines.Add("")
 
-# 3. Store Pages via Headless Browser DOM Dump
+# 3. Store Pages via Headless Browser DOM Dump (9 stores + bundle pages)
 $stores = [ordered]@{
-    "dubai_phone"    = "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)"
-    "vodafone_egypt" = "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty"
-    "2b_egypt"       = "https://2b.com.eg/en/sony-playstation-5-standard-slim.html"
-    "dream_2000"     = "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version"
-    "btech"          = "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white"
-    "raya"           = "https://www.rayashop.com/en/game-consoles"
+    "dubai_phone"      = @{ Url = "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)"; Timeout = 25000; Budget = 8000 }
+    "vodafone_egypt"   = @{ Url = "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty"; Timeout = 45000; Budget = 15000 }
+    "vodafone_bundles" = @{ Url = "https://eshop.vodafone.com.eg/en/list?categoryUrls=%2Fgaming"; Timeout = 45000; Budget = 15000 }
+    "2b_egypt"         = @{ Url = "https://2b.com.eg/en/sony-playstation-5-standard-slim.html"; Timeout = 25000; Budget = 8000 }
+    "dream_2000"       = @{ Url = "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version"; Timeout = 25000; Budget = 8000 }
+    "btech"            = @{ Url = "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white"; Timeout = 25000; Budget = 8000 }
+    "btech_bundles"    = @{ Url = "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB"; Timeout = 25000; Budget = 8000 }
+    "raya"             = @{ Url = "https://www.rayashop.com/en/game-consoles"; Timeout = 25000; Budget = 8000 }
+    "amazon_eg"        = @{ Url = "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ"; Timeout = 25000; Budget = 8000 }
+    "noon_eg"          = @{ Url = "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Disc+1TB"; Timeout = 30000; Budget = 10000 }
+    "cairo_sales"      = @{ Url = "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc"; Timeout = 25000; Budget = 8000 }
 }
 
 $lines.Add("=== TARGET STORE LIVE PAGES ===")
 foreach ($storeKey in $stores.Keys) {
-    $storeUrl = $stores[$storeKey]
-    $html = Get-RenderedDom -Url $storeUrl
+    $cfg = $stores[$storeKey]
+    $storeUrl = $cfg.Url
+    $html = Get-RenderedDom -Url $storeUrl -TimeoutMs $cfg.Timeout -BudgetMs $cfg.Budget -BrowserPath $PrimaryBrowser
+    if ((-not $html -or $html.Length -lt 500) -and $ChromeExe -and $ChromeExe -ne $PrimaryBrowser) {
+        $html = Get-RenderedDom -Url $storeUrl -TimeoutMs $cfg.Timeout -BudgetMs $cfg.Budget -BrowserPath $ChromeExe
+    }
     if (-not $html -or $html.Length -lt 500) {
         $html = (& $CurlExe -sSL --max-time 15 -A $UserAgent $storeUrl 2>$null) -join "`n"
     }

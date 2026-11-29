@@ -27,6 +27,7 @@ except ImportError:
 REPO_ROOT = Path(__file__).resolve().parent
 STATE_FILE = REPO_ROOT / "state.json"
 HEARTBEAT_MAX_AGE = timedelta(minutes=70)
+HEALTH_GAP_MAX = timedelta(hours=4)
 MAX_MONTHLY_EGP = 3000.0
 EARLY_STOCK_MAX_EGP = 54000.0
 CAIRO_TZ = timezone(timedelta(hours=2))
@@ -59,6 +60,18 @@ QNB_MERCHANTS = {
         "name": "B.TECH",
         "pdf_url": "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enbtech",
     },
+    "amazon_eg": {
+        "name": "Amazon Egypt",
+        "pdf_url": "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enAmazon",
+    },
+    "cairo_sales": {
+        "name": "Cairo Sales",
+        "pdf_url": "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/encairosales",
+    },
+    "switch_plus": {
+        "name": "Switch Plus",
+        "pdf_url": "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enSwitchPlus",
+    },
 }
 
 TARGET_STORES = {
@@ -68,6 +81,7 @@ TARGET_STORES = {
             "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)"
         ],
         "is_category": False,
+        "slow_site": False,
     },
     "vodafone_egypt": {
         "name": "Vodafone Egypt E-Shop",
@@ -76,11 +90,13 @@ TARGET_STORES = {
             "https://eshop.vodafone.com.eg/en/list?categoryUrls=%2Fgaming",
         ],
         "is_category": False,
+        "slow_site": True,
     },
     "2b_egypt": {
         "name": "2B Egypt",
         "urls": ["https://2b.com.eg/en/sony-playstation-5-standard-slim.html"],
         "is_category": False,
+        "slow_site": False,
     },
     "dream_2000": {
         "name": "Dream 2000",
@@ -88,18 +104,46 @@ TARGET_STORES = {
             "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version"
         ],
         "is_category": False,
+        "slow_site": False,
     },
     "btech": {
         "name": "B.TECH",
         "urls": [
-            "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white"
+            "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
+            "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB",
         ],
         "is_category": False,
+        "slow_site": False,
     },
     "raya": {
         "name": "Raya Shop",
         "urls": ["https://www.rayashop.com/en/game-consoles"],
         "is_category": True,
+        "slow_site": False,
+    },
+    "amazon_eg": {
+        "name": "Amazon Egypt",
+        "urls": [
+            "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ"
+        ],
+        "is_category": False,
+        "slow_site": False,
+    },
+    "noon_eg": {
+        "name": "Noon Egypt",
+        "urls": [
+            "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Disc+1TB"
+        ],
+        "is_category": True,
+        "slow_site": False,
+    },
+    "cairo_sales": {
+        "name": "Cairo Sales",
+        "urls": [
+            "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc"
+        ],
+        "is_category": True,
+        "slow_site": False,
     },
 }
 
@@ -153,15 +197,17 @@ class BrowserFetcher:
             self._unavailable = True
             return None
 
-    def fetch_html(self, url: str) -> str | None:
+    def fetch_html(self, url: str, slow_site: bool = False) -> str | None:
         """Render a web page in headless Chromium and return HTML content."""
         ctx = self._ensure_context()
         if ctx is None:
             return None
         page = ctx.new_page()
+        timeout_ms = 45000 if slow_site else 30000
+        settle_ms = 5000 if slow_site else 3000
         try:
-            page.goto(url, wait_until="domcontentloaded", timeout=30000)
-            page.wait_for_timeout(3000)
+            page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+            page.wait_for_timeout(settle_ms)
             content = page.content()
             lower = content.lower()
             if "verify you are human" in lower or "cf-turnstile" in lower:
@@ -233,6 +279,9 @@ def load_state() -> dict[str, Any]:
             "last_run_source": "github",
             "last_run_timestamp": None,
             "last_daily_ping_date": None,
+            "consecutive_degraded_runs": 0,
+            "last_health_alert_date": None,
+            "telegram_last_update_id": 0,
             "pending_github_alert": False,
             "last_github_alert_summary": None,
             "seen_offers": {
@@ -245,6 +294,9 @@ def load_state() -> dict[str, Any]:
     with STATE_FILE.open("r", encoding="utf-8") as fh:
         data = json.load(fh)
     data.setdefault("last_daily_ping_date", None)
+    data.setdefault("consecutive_degraded_runs", 0)
+    data.setdefault("last_health_alert_date", None)
+    data.setdefault("telegram_last_update_id", 0)
     data.setdefault("seen_offers", {})
     data["seen_offers"].setdefault("qnb_dec_2026_18_24m", [])
     data["seen_offers"].setdefault("qnb_nov_2026_18_24m", [])
@@ -279,10 +331,12 @@ def fetch_document(
     browser: BrowserFetcher,
     url: str,
     prefer_browser_if_html_empty: bool = True,
+    slow_site: bool = False,
 ) -> tuple[str, BeautifulSoup | None]:
     """Fetch HTML or PDF via requests first, falling back to Playwright Chromium if blocked or empty."""
+    timeout_sec = 30 if slow_site else 20
     try:
-        resp = session.get(url, timeout=20, allow_redirects=True)
+        resp = session.get(url, timeout=timeout_sec, allow_redirects=True)
         resp.raise_for_status()
         ctype = resp.headers.get("Content-Type", "").lower()
         if "pdf" in ctype or resp.content[:4] == b"%PDF":
@@ -309,7 +363,7 @@ def fetch_document(
         soup = BeautifulSoup(raw.decode("utf-8", errors="ignore"), "html.parser")
         return soup.get_text(" ", strip=True), soup
 
-    html_doc = browser.fetch_html(url)
+    html_doc = browser.fetch_html(url, slow_site=slow_site)
     if not html_doc:
         return "", None
     soup = BeautifulSoup(html_doc, "html.parser")
@@ -338,6 +392,74 @@ def send_telegram_message(text: str) -> bool:
     except requests.RequestException as exc:
         print(f"[WARN] Telegram delivery failed: {exc}")
         return False
+
+
+def format_status_message(state: dict[str, Any], header: str = "Latest PS5 & QNB Status") -> str:
+    """Build a plain-English Telegram status summary from state.json."""
+    last_ts = parse_utc(state.get("last_run_timestamp"))
+    ts_str = last_ts.astimezone(CAIRO_TZ).strftime("%b %d, %I:%M %p Cairo") if last_ts else "Unknown"
+    source = "Laptop" if state.get("last_run_source") == "laptop" else "Online Backup"
+    dec_offers = state.get("seen_offers", {}).get("qnb_dec_2026_18_24m", [])
+    offer_line = ", ".join(dec_offers) if dec_offers else "None yet (waiting for QNB December update)"
+
+    lines = [
+        f"<b>{html.escape(header)}</b>",
+        f"<b>Last Checked:</b> {ts_str} ({source})",
+        f"<b>December 2026 18/24M QNB Offers:</b> {html.escape(offer_line)}",
+        "",
+        "<b>Store Stock &amp; Prices:</b>",
+    ]
+    for store_key, cfg in TARGET_STORES.items():
+        st = state.get("seen_stock", {}).get(store_key, {})
+        in_stock = st.get("in_stock")
+        price = st.get("price_egp")
+        status_txt = "IN STOCK" if in_stock else "Out of stock"
+        price_txt = f" — {price:,.0f} EGP" if price is not None else ""
+        lines.append(f"- {html.escape(cfg['name'])}: {status_txt}{price_txt}")
+    return "\n".join(lines)
+
+
+def process_telegram_commands(state: dict[str, Any], now: datetime) -> None:
+    """Check Telegram for pending user commands (status/check/help) while cloud fallback is active."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        return
+
+    offset = int(state.get("telegram_last_update_id") or 0) + 1
+    try:
+        resp = requests.get(
+            f"https://api.telegram.org/bot{token}/getUpdates",
+            params={"offset": offset, "timeout": 0},
+            timeout=10,
+        )
+        resp.raise_for_status()
+        updates = resp.json().get("result", [])
+    except Exception as exc:
+        print(f"[WARN] Telegram getUpdates failed: {exc}")
+        return
+
+    max_id = int(state.get("telegram_last_update_id") or 0)
+    for upd in updates:
+        uid = int(upd.get("update_id", 0))
+        if uid > max_id:
+            max_id = uid
+        msg = upd.get("message") or {}
+        if str(msg.get("chat", {}).get("id", "")) != chat_id:
+            continue
+        cmd = (msg.get("text") or "").strip().lower()
+        if cmd in ("status", "/status"):
+            send_telegram_message(format_status_message(state, "Current PS5 & QNB Status (Online Backup)"))
+        elif cmd in ("check", "/check"):
+            send_telegram_message(format_status_message(state, "Fresh Check Finished (Online Backup)"))
+        elif cmd in ("help", "/help", "/start"):
+            send_telegram_message(
+                "<b>PS5 &amp; QNB Watcher Commands</b>\n"
+                "- Send <b>status</b> for the latest store prices and stock.\n"
+                "- Send <b>check</b> to run a fresh check right now.\n"
+                "- Send <b>help</b> to see this list."
+            )
+    state["telegram_last_update_id"] = max_id
 
 
 def parse_qnb_offer_text(text: str, merchant_key: str, merchant_name: str, url: str) -> dict[str, Any]:
@@ -479,12 +601,12 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
 
 
 def is_valid_ps5_slim_disc_1tb(title_and_specs: str) -> bool:
-    """Enforce brand-new PS5 Slim Disc (CD) Edition 1TB ONLY."""
+    """Enforce brand-new PS5 Slim Disc (CD) Edition 1TB (standalone or brand-new 1TB Disc bundle)."""
     lower = title_and_specs.lower()
     has_ps5 = "playstation 5" in lower or "ps5" in lower
-    has_slim = "slim" in lower
+    has_slim = "slim" in lower or "cfi-2" in lower or "cfi2" in lower
     has_1tb = bool(re.search(r"\b1\s*(?:tb|terabyte)\b", lower))
-    has_disc = any(word in lower for word in ("disc", "disk", "cd", "standard"))
+    has_disc = any(word in lower for word in ("disc", "disk", "cd", "standard", "cfi-2000a", "cfi-2016a", "cfi-2116"))
 
     rejected_terms = (
         "digital edition",
@@ -494,6 +616,9 @@ def is_valid_ps5_slim_disc_1tb(title_and_specs: str) -> bool:
         "pre-owned",
         "used",
         "open box",
+        "ps5 pro",
+        "playstation 5 pro",
+        "ps4",
     )
     has_rejected = any(term in lower for term in rejected_terms)
     return has_ps5 and has_slim and has_1tb and has_disc and not has_rejected
@@ -603,7 +728,8 @@ def check_stores(session: requests.Session, browser: BrowserFetcher) -> dict[str
     results: dict[str, dict[str, Any]] = {}
     for store_key, cfg in TARGET_STORES.items():
         url = cfg["urls"][0]
-        page_text, soup = fetch_document(session, browser, url)
+        slow_site = bool(cfg.get("slow_site"))
+        page_text, soup = fetch_document(session, browser, url, slow_site=slow_site)
         if soup is None or not page_text:
             results[store_key] = {
                 "store_name": cfg["name"],
@@ -616,7 +742,6 @@ def check_stores(session: requests.Session, browser: BrowserFetcher) -> dict[str
             continue
 
         if cfg.get("is_category"):
-            # Inspect individual product titles/links on category pages (e.g., Raya Shop).
             candidate_links = [
                 a for a in soup.find_all("a", href=True)
                 if is_valid_ps5_slim_disc_1tb(a.get_text(" ", strip=True))
@@ -633,7 +758,7 @@ def check_stores(session: requests.Session, browser: BrowserFetcher) -> dict[str
                 }
                 continue
             target_url = urljoin(url, candidate_links[0]["href"])
-            page_text, soup = fetch_document(session, browser, target_url)
+            page_text, soup = fetch_document(session, browser, target_url, slow_site=slow_site)
             if soup is None or not page_text:
                 results[store_key] = {
                     "store_name": cfg["name"],
@@ -652,10 +777,9 @@ def check_stores(session: requests.Session, browser: BrowserFetcher) -> dict[str
         model_label = h1_text or title or cfg["name"]
 
         products = extract_json_ld_products(soup)
-        # Re-render in Playwright if plain HTTP missed the price on a JS-heavy product page.
         price_egp = extract_price_egp(soup, page_text, products)
         if price_egp is None:
-            html_doc = browser.fetch_html(url)
+            html_doc = browser.fetch_html(url, slow_site=slow_site)
             if html_doc:
                 soup = BeautifulSoup(html_doc, "html.parser")
                 page_text = soup.get_text(" ", strip=True)
@@ -666,7 +790,11 @@ def check_stores(session: requests.Session, browser: BrowserFetcher) -> dict[str
                 products = extract_json_ld_products(soup)
                 price_egp = extract_price_egp(soup, page_text, products)
 
-        valid_model = is_valid_ps5_slim_disc_1tb(f"{title} {h1_text} {page_text[:4000]}")
+        ld_desc = " ".join(
+            f"{p.get('name', '')} {p.get('description', '')}" for p in products
+        )
+        identity_blob = f"{title} {h1_text} {ld_desc}".strip() or page_text[:1500]
+        valid_model = is_valid_ps5_slim_disc_1tb(identity_blob)
         in_stock = detect_in_stock(store_key, soup, page_text, products) if valid_model else False
 
         results[store_key] = {
@@ -702,9 +830,7 @@ def maybe_send_daily_checkin(
     """Send one short plain-English morning check-in on Telegram after 9:00 AM Cairo time."""
     cairo_now = now.astimezone(CAIRO_TZ)
     cairo_today = cairo_now.strftime("%Y-%m-%d")
-    if state.get("last_daily_ping_date") == cairo_today:
-        return
-    if cairo_now.hour < 9:
+    if state.get("last_daily_ping_date") == cairo_today or cairo_now.hour < 9:
         return
 
     if alerts_sent_today:
@@ -728,6 +854,36 @@ def maybe_send_daily_checkin(
     if send_telegram_message(msg):
         state["last_daily_ping_date"] = cairo_today
         print("[INFO] Sent daily 9:00 AM Cairo check-in message.")
+
+
+def run_health_watchdog(state: dict[str, Any], stores: dict[str, dict[str, Any]], now: datetime) -> None:
+    """Alert the user on Telegram if checks missed >4 hours or stores repeatedly fail to load."""
+    cairo_today = now.astimezone(CAIRO_TZ).strftime("%Y-%m-%d")
+    prev_run = parse_utc(state.get("last_run_timestamp"))
+    reachable_count = sum(1 for st in stores.values() if st.get("reachable"))
+    half_stores = max(1, len(stores) // 2)
+
+    if reachable_count < half_stores:
+        state["consecutive_degraded_runs"] = int(state.get("consecutive_degraded_runs") or 0) + 1
+    else:
+        state["consecutive_degraded_runs"] = 0
+
+    warnings: list[str] = []
+    if prev_run is not None and (now - prev_run) > HEALTH_GAP_MAX:
+        hours_gap = (now - prev_run).total_seconds() / 3600.0
+        warnings.append(
+            f"No check ran for {hours_gap:.1f} hours before this run (both laptop and online backup missed earlier slots)."
+        )
+    if int(state.get("consecutive_degraded_runs") or 0) >= 3:
+        warnings.append(
+            f"Only {reachable_count} of {len(stores)} stores loaded cleanly on the last {state['consecutive_degraded_runs']} checks."
+        )
+
+    if warnings and state.get("last_health_alert_date") != cairo_today:
+        msg = "<b>PS5 Watcher Health Heads-Up</b>\n" + "\n".join(warnings)
+        if send_telegram_message(msg):
+            state["last_health_alert_date"] = cairo_today
+            print("[WARN] Sent health watchdog alert to Telegram.")
 
 
 def main() -> int:
@@ -867,9 +1023,11 @@ def main() -> int:
         print("[INFO] No new qualifying PS5 Slim Disc 1TB stock or December QNB Triple Zero offers found.")
 
     maybe_send_daily_checkin(state, stores, now, alerts_sent_today=bool(alerts_to_send))
+    run_health_watchdog(state, stores, now)
 
     state["last_run_source"] = "github"
     state["last_run_timestamp"] = format_utc(now)
+    process_telegram_commands(state, now)
     save_state(state)
     return 0
 

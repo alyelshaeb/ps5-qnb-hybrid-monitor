@@ -11,6 +11,7 @@ $LogFile = Join-Path $LogDir "local_check.log"
 $PromptFile = Join-Path $RepoRoot "local_check_prompt.txt"
 $StateFile = Join-Path $RepoRoot "state.json"
 $EnvFile = Join-Path $RepoRoot ".env"
+$HealthFile = Join-Path $LogDir "health.json"
 
 if (-not (Test-Path $LogDir)) {
     New-Item -ItemType Directory -Path $LogDir -Force | Out-Null
@@ -78,26 +79,70 @@ function Resolve-Tool {
     return $null
 }
 
-function Send-DailyCheckInIfDue {
-    param([object]$StateObj)
-    if (-not (Test-Path $EnvFile)) {
-        return $false
-    }
-    $cairoNow = (Get-Date).ToUniversalTime().AddHours(2)
-    $cairoToday = $cairoNow.ToString("yyyy-MM-dd")
-    if ($StateObj.last_daily_ping_date -eq $cairoToday -or $cairoNow.Hour -lt 9) {
-        return $false
-    }
-
+function Get-TelegramCreds {
+    if (-not (Test-Path $EnvFile)) { return $null }
     $envMap = @{}
     Get-Content $EnvFile -Encoding UTF8 | ForEach-Object {
         if ($_ -match '^([^=]+)=(.*)$') {
             $envMap[$matches[1].Trim()] = $matches[2].Trim()
         }
     }
-    $token = $envMap["TELEGRAM_BOT_TOKEN"]
-    $chatId = $envMap["TELEGRAM_CHAT_ID"]
-    if (-not $token -or -not $chatId) {
+    if (-not $envMap["TELEGRAM_BOT_TOKEN"] -or -not $envMap["TELEGRAM_CHAT_ID"]) {
+        return $null
+    }
+    return @{ Token = $envMap["TELEGRAM_BOT_TOKEN"]; ChatId = $envMap["TELEGRAM_CHAT_ID"] }
+}
+
+function Send-TelegramDirect {
+    param([string]$MessageHtml)
+    $creds = Get-TelegramCreds
+    if (-not $creds) { return $false }
+    $body = @{
+        chat_id                  = $creds.ChatId
+        text                     = $MessageHtml
+        parse_mode               = "HTML"
+        disable_web_page_preview = $true
+    } | ConvertTo-Json -Compress
+    try {
+        $resp = Invoke-RestMethod -Uri "https://api.telegram.org/bot$($creds.Token)/sendMessage" -Method Post -ContentType "application/json" -Body $body -TimeoutSec 15
+        return ($resp.ok -eq $true)
+    } catch {
+        Write-Log "WARNING: Failed to send Telegram message: $_"
+        return $false
+    }
+}
+
+function Update-LocalHealth {
+    param(
+        [bool]$Succeeded,
+        [string]$Reason = ""
+    )
+    $failures = 0
+    if (Test-Path $HealthFile) {
+        try {
+            $h = Get-Content -Path $HealthFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            $failures = [int]$h.consecutive_local_failures
+        } catch {}
+    }
+    if ($Succeeded) {
+        $failures = 0
+    } else {
+        $failures += 1
+        if ($failures -eq 2 -or ($failures -ge 6 -and ($failures % 6 -eq 0))) {
+            $null = Send-TelegramDirect "<b>PS5 Watcher Health Alert</b>`nYour laptop check ran into an issue $failures times in a row ($Reason). The online backup will still cover for you when needed."
+        }
+    }
+    @{
+        consecutive_local_failures = $failures
+        last_updated_utc           = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+    } | ConvertTo-Json | Set-Content -Path $HealthFile -Encoding UTF8
+}
+
+function Send-DailyCheckInIfDue {
+    param([object]$StateObj)
+    $cairoNow = (Get-Date).ToUniversalTime().AddHours(2)
+    $cairoToday = $cairoNow.ToString("yyyy-MM-dd")
+    if ($StateObj.last_daily_ping_date -eq $cairoToday -or $cairoNow.Hour -lt 9) {
         return $false
     }
 
@@ -114,26 +159,14 @@ function Send-DailyCheckInIfDue {
     $stockSummary = if ($inStockList.Count -gt 0) { $inStockList -join ", " } else { "None" }
 
     $msg = "<b>Daily Check-In: PS5 &amp; QNB Watcher is Running</b>`n" +
-           "Checked all 6 stores and QNB Egypt from your laptop.`n" +
+           "Checked all 9 stores and QNB Egypt from your laptop.`n" +
            "No qualifying 18/24-month zero-fee deal under 3,000 EGP/month yet.`n" +
            "<b>In stock right now (pending QNB 18/24M offer):</b> $stockSummary"
 
-    $body = @{
-        chat_id                  = $chatId
-        text                     = $msg
-        parse_mode               = "HTML"
-        disable_web_page_preview = $true
-    } | ConvertTo-Json -Compress
-
-    try {
-        $resp = Invoke-RestMethod -Uri "https://api.telegram.org/bot$token/sendMessage" -Method Post -ContentType "application/json" -Body $body -TimeoutSec 15
-        if ($resp.ok -eq $true) {
-            $StateObj | Add-Member -NotePropertyName "last_daily_ping_date" -NotePropertyValue $cairoToday -Force
-            Write-Log "Sent daily 9:00 AM Cairo check-in message to Telegram."
-            return $true
-        }
-    } catch {
-        Write-Log "WARNING: Failed to send daily check-in message: $_"
+    if (Send-TelegramDirect $msg) {
+        $StateObj | Add-Member -NotePropertyName "last_daily_ping_date" -NotePropertyValue $cairoToday -Force
+        Write-Log "Sent daily 9:00 AM Cairo check-in message to Telegram."
+        return $true
     }
     return $false
 }
@@ -146,6 +179,7 @@ $GitExe = Resolve-Tool -CommandName "git" -FallbackPaths @(
 
 if (-not $GitExe) {
     Write-Log "ERROR: git.exe not found. Install Git or MinGit and retry."
+    Update-LocalHealth -Succeeded $false -Reason "git.exe missing"
     exit 1
 }
 
@@ -182,15 +216,17 @@ try {
 
     if (-not $AgyExe) {
         Write-Log "ERROR: Antigravity CLI ('agy') is not installed. Run: irm https://antigravity.google/cli/install.ps1 | iex"
+        Update-LocalHealth -Succeeded $false -Reason "agy CLI missing"
         exit 1
     }
 
     if (-not (Test-Path $PromptFile)) {
         Write-Log "ERROR: Missing prompt file at $PromptFile"
+        Update-LocalHealth -Succeeded $false -Reason "local_check_prompt.txt missing"
         exit 1
     }
 
-    Write-Log "Step 2: Capturing live home-IP snapshot of QNB and all 6 stores..."
+    Write-Log "Step 2: Capturing live home-IP snapshot of QNB and all 9 stores..."
     $SnapshotScript = Join-Path $RepoRoot "fetch_local_snapshot.ps1"
     if (Test-Path $SnapshotScript) {
         $snapExit = Invoke-Native -FilePath "powershell.exe" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $SnapshotScript) -LogPrefix "snapshot"
@@ -203,10 +239,11 @@ try {
     $agyExit = Invoke-Native -FilePath $AgyExe -Arguments @("--model", "gemini-3.8-flash-high", "--dangerously-skip-permissions", "--print-timeout", "5m", "-p", $ShortPrompt) -LogPrefix "agy"
     if ($agyExit -ne 0) {
         Write-Log "ERROR: agy exited with code $agyExit; skipping heartbeat push so GitHub Actions stays active."
+        Update-LocalHealth -Succeeded $false -Reason "AI check exited with code $agyExit"
         exit $agyExit
     }
 
-    Write-Log "Step 3: Ensuring fresh laptop heartbeat & daily check-in in state.json..."
+    Write-Log "Step 4: Ensuring fresh laptop heartbeat & daily check-in in state.json..."
     if (Test-Path $StateFile) {
         $StateObj = Get-Content -Path $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
         $UtcNow = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
@@ -228,6 +265,7 @@ try {
             $pushRetryExit = Invoke-Native -FilePath $GitExe -Arguments @("push", "origin", "main") -LogPrefix "git push retry"
             if ($pushRetryExit -ne 0) {
                 Write-Log "ERROR: git push failed after retry."
+                Update-LocalHealth -Succeeded $false -Reason "git push failed"
                 exit $pushRetryExit
             }
         }
@@ -235,6 +273,8 @@ try {
     } else {
         Write-Log "No state.json changes to push."
     }
+
+    Update-LocalHealth -Succeeded $true
 } finally {
     Pop-Location
 }
