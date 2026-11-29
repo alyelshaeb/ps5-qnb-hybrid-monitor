@@ -190,10 +190,17 @@ try {
         exit 1
     }
 
-    Write-Log "Step 2: Running full Antigravity AI verification immediately..."
-    $ShortPrompt = "Trigger: $TriggerReason. Read the file local_check_prompt.txt in the current folder and complete every step in it right now."
+    Write-Log "Step 2: Capturing live home-IP snapshot of QNB and all 6 stores..."
+    $SnapshotScript = Join-Path $RepoRoot "fetch_local_snapshot.ps1"
+    if (Test-Path $SnapshotScript) {
+        $snapExit = Invoke-Native -FilePath "powershell.exe" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $SnapshotScript) -LogPrefix "snapshot"
+        Write-Log "Snapshot capture finished (exit=$snapExit)."
+    }
 
-    $agyExit = Invoke-Native -FilePath $AgyExe -Arguments @("--dangerously-skip-permissions", "--print-timeout", "10m", "-p", $ShortPrompt) -LogPrefix "agy"
+    Write-Log "Step 3: Running fast Antigravity AI verification on snapshot..."
+    $ShortPrompt = "Trigger: $TriggerReason. Read state.json and logs/latest_snapshot.txt first, follow local_check_prompt.txt strictly, do NOT take screenshots, and finish within 2 minutes."
+
+    $agyExit = Invoke-Native -FilePath $AgyExe -Arguments @("--model", "gemini-3.8-flash-high", "--dangerously-skip-permissions", "--print-timeout", "5m", "-p", $ShortPrompt) -LogPrefix "agy"
     if ($agyExit -ne 0) {
         Write-Log "ERROR: agy exited with code $agyExit; skipping heartbeat push so GitHub Actions stays active."
         exit $agyExit
