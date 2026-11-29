@@ -438,12 +438,17 @@ def format_status_message(state: dict[str, Any], header: str = "Latest PS5 & QNB
     return "\n".join(lines)
 
 
-def process_telegram_commands(state: dict[str, Any], now: datetime) -> None:
-    """Check Telegram for pending user commands (status/check/help) while cloud fallback is active."""
+def process_telegram_commands(
+    state: dict[str, Any],
+    now: datetime,
+    min_age_seconds: int = 0,
+    defer_check_reply: bool = False,
+) -> tuple[bool, bool]:
+    """Handle Telegram commands; returns (state_changed, check_requested)."""
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if not token or not chat_id:
-        return
+        return False, False
 
     offset = int(state.get("telegram_last_update_id") or 0) + 1
     try:
@@ -456,17 +461,34 @@ def process_telegram_commands(state: dict[str, Any], now: datetime) -> None:
         updates = resp.json().get("result", [])
     except Exception as exc:
         print(f"[WARN] Telegram getUpdates failed: {exc}")
-        return
+        return False, False
 
     max_id = int(state.get("telegram_last_update_id") or 0)
+    prev_max_id = max_id
+    now_ts = now.timestamp()
+    check_requested = False
+
     for upd in updates:
         uid = int(upd.get("update_id", 0))
+        msg = upd.get("message") or {}
+        msg_date = float(msg.get("date") or 0)
+        if min_age_seconds > 0 and msg_date > 0 and (now_ts - msg_date) < min_age_seconds:
+            # Leave very recent messages for the laptop listener to answer first.
+            break
+
+        if str(msg.get("chat", {}).get("id", "")) != chat_id:
+            if uid > max_id:
+                max_id = uid
+            continue
+
+        cmd = (msg.get("text") or "").strip().lower()
+        if cmd in ("check", "/check") and defer_check_reply:
+            check_requested = True
+            break
+
         if uid > max_id:
             max_id = uid
-        msg = upd.get("message") or {}
-        if str(msg.get("chat", {}).get("id", "")) != chat_id:
-            continue
-        cmd = (msg.get("text") or "").strip().lower()
+
         if cmd in ("status", "/status"):
             send_telegram_message(format_status_message(state, "Current PS5 & QNB Status (Online Backup)"))
         elif cmd in ("check", "/check"):
@@ -478,7 +500,9 @@ def process_telegram_commands(state: dict[str, Any], now: datetime) -> None:
                 "- Send <b>check</b> to run a fresh check right now.\n"
                 "- Send <b>help</b> to see this list."
             )
+
     state["telegram_last_update_id"] = max_id
+    return (max_id != prev_max_id), check_requested
 
 
 def parse_qnb_offer_text(text: str, merchant_key: str, merchant_name: str, url: str) -> dict[str, Any]:
@@ -1096,8 +1120,16 @@ def main() -> int:
 
     last_hb = parse_utc(state.get("last_laptop_heartbeat"))
     if not args.force and last_hb is not None and (now - last_hb) < HEARTBEAT_MAX_AGE:
-        print("Laptop is active, skipping cloud check")
-        return 0
+        changed, check_requested = process_telegram_commands(
+            state, now, min_age_seconds=30, defer_check_reply=True
+        )
+        if check_requested:
+            print("[INFO] Stale Telegram 'check' command received while laptop is closed; running cloud check.")
+        else:
+            if changed:
+                save_state(state)
+            print("Laptop is active, skipping cloud check")
+            return 0
 
     session = build_session()
     browser = BrowserFetcher()
@@ -1284,7 +1316,7 @@ def main() -> int:
 
     state["last_run_source"] = "github"
     state["last_run_timestamp"] = format_utc(now)
-    process_telegram_commands(state, now)
+    process_telegram_commands(state, now, min_age_seconds=0, defer_check_reply=False)
     save_state(state)
     return 0
 

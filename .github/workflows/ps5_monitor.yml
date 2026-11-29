@@ -2,7 +2,7 @@ name: PS5 & QNB Hybrid Monitor (Cloud Fallback)
 
 on:
   schedule:
-    - cron: '0 * * * *'
+    - cron: '28,58 * * * *'
   workflow_dispatch:
     inputs:
       force:
