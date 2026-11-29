@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import html
 import io
 import json
@@ -161,6 +162,31 @@ TARGET_STORES = {
     },
 }
 
+STORE_DISPLAY_ORDER = [
+    ("btech", "B.TECH"),
+    ("amazon_eg", "Amazon Egypt"),
+    ("noon_eg", "Noon Egypt"),
+    ("dubai_phone", "Dubai Phone"),
+    ("vodafone_egypt", "Vodafone Egypt"),
+    ("2b_egypt", "2B Egypt"),
+    ("dream_2000", "Dream 2000"),
+    ("raya", "Raya Shop"),
+    ("cairo_sales", "Cairo Sales"),
+]
+
+QNB_DISPLAY_ORDER = [
+    ("dubai_phone", "Dubai Phone"),
+    ("vodafone_egypt", "Vodafone Egypt"),
+    ("2b_egypt", "2B Egypt"),
+    ("dream_2000", "Dream 2000"),
+    ("btech", "B.TECH"),
+    ("amazon_eg", "Amazon Egypt"),
+    ("noon_eg", "Noon Egypt"),
+    ("raya", "Raya Shop"),
+    ("cairo_sales", "Cairo Sales"),
+    ("switch_plus", "Switch Plus"),
+]
+
 BROWSER_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -295,6 +321,9 @@ def load_state() -> dict[str, Any]:
             "last_laptop_heartbeat": None,
             "last_run_source": "github",
             "last_run_timestamp": None,
+            "previous_check_timestamp": None,
+            "last_changes": [],
+            "has_changes_from_previous": False,
             "last_daily_ping_date": None,
             "consecutive_degraded_runs": 0,
             "last_health_alert_date": None,
@@ -311,6 +340,9 @@ def load_state() -> dict[str, Any]:
         }
     with STATE_FILE.open("r", encoding="utf-8-sig") as fh:
         data = json.load(fh)
+    data.setdefault("previous_check_timestamp", None)
+    data.setdefault("last_changes", [])
+    data.setdefault("has_changes_from_previous", False)
     data.setdefault("last_daily_ping_date", None)
     data.setdefault("consecutive_degraded_runs", 0)
     data.setdefault("last_health_alert_date", None)
@@ -413,28 +445,226 @@ def send_telegram_message(text: str) -> bool:
         return False
 
 
-def format_status_message(state: dict[str, Any], header: str = "Latest PS5 & QNB Status") -> str:
-    """Build a plain-English Telegram status summary from state.json."""
-    last_ts = parse_utc(state.get("last_run_timestamp"))
-    ts_str = last_ts.astimezone(CAIRO_TZ).strftime("%b %d, %I:%M %p Cairo") if last_ts else "Unknown"
+def format_cairo_ts(iso_utc: str | None, include_cairo_word: bool = False) -> str:
+    """Format an ISO UTC timestamp as e.g. 'Nov 30, 1:10 AM' in Cairo local time."""
+    dt_utc = parse_utc(iso_utc)
+    if dt_utc is None:
+        return "Unknown"
+    dt_cairo = dt_utc.astimezone(CAIRO_TZ)
+    hour12 = dt_cairo.hour % 12 or 12
+    ampm = "PM" if dt_cairo.hour >= 12 else "AM"
+    suffix = " Cairo" if include_cairo_word else ""
+    return f"{dt_cairo.strftime('%b')} {dt_cairo.day}, {hour12}:{dt_cairo.minute:02d} {ampm}{suffix}"
+
+
+def format_expiry_short(expiry: str) -> str:
+    """Format YYYY-MM-DD as 'Nov 30' or return 'Active' for unknown expiry."""
+    if not expiry or expiry == "unknown":
+        return "Active"
+    try:
+        dt = datetime.strptime(expiry, "%Y-%m-%d")
+        return f"{dt.strftime('%b')} {dt.day}"
+    except ValueError:
+        return expiry
+
+
+def parse_offer_entries(entries: list[str] | None, today_cairo: str) -> dict[str, dict[str, Any]]:
+    """Parse 'store_key:YYYY-MM-DD:18,24' entries, keeping only unexpired offers."""
+    result: dict[str, dict[str, Any]] = {}
+    if not isinstance(entries, list):
+        return result
+    for raw in entries:
+        parts = str(raw or "").split(":")
+        if len(parts) < 3:
+            continue
+        store_key = parts[0].strip()
+        expiry = parts[1].strip()
+        tenures = sorted(
+            {int(x.strip()) for x in parts[2].split(",") if x.strip().isdigit() and int(x.strip()) > 0}
+        )
+        if not store_key or not tenures:
+            continue
+        if expiry != "unknown" and expiry < today_cairo:
+            continue
+        existing = result.get(store_key)
+        if not existing or (
+            expiry != "unknown" and (existing["expiry"] == "unknown" or expiry > existing["expiry"])
+        ):
+            result[store_key] = {"store_key": store_key, "expiry": expiry, "tenures": tenures}
+    return result
+
+
+def prune_expired_offer_strings(entries: list[str] | None, today_cairo: str) -> list[str]:
+    """Keep only offer strings whose expiry date is today (Cairo) or later."""
+    if not isinstance(entries, list):
+        return []
+    kept: list[str] = []
+    for raw in entries:
+        parts = str(raw or "").split(":")
+        if len(parts) < 3:
+            continue
+        expiry = parts[1].strip()
+        if expiry == "unknown" or expiry >= today_cairo:
+            kept.append(str(raw))
+    return kept
+
+
+def get_active_qnb_maps(
+    state: dict[str, Any], today_cairo: str
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Return (qualifying_18_24m_map, non_qualifying_map) active for today_cairo."""
+    seen_offers = state.get("seen_offers", {})
+    nov_map = parse_offer_entries(seen_offers.get("qnb_nov_2026_18_24m"), today_cairo)
+    dec_map = parse_offer_entries(seen_offers.get("qnb_dec_2026_18_24m"), today_cairo)
+    qualifying = dict(nov_map)
+    for k, v in dec_map.items():
+        cur = qualifying.get(k)
+        if not cur or (v["expiry"] != "unknown" and (cur["expiry"] == "unknown" or v["expiry"] >= cur["expiry"])):
+            qualifying[k] = v
+    non_qualifying = parse_offer_entries(seen_offers.get("qnb_dec_2026_non_qualifying"), today_cairo)
+    return qualifying, non_qualifying
+
+
+def compute_state_changes(
+    prev_state: dict[str, Any], curr_state: dict[str, Any], today_cairo: str
+) -> list[str]:
+    """Compare previous and current stock/prices/QNB offers into plain-English change bullets."""
+    changes: list[str] = []
+    prev_stock = prev_state.get("seen_stock", {}) if isinstance(prev_state, dict) else {}
+    curr_stock = curr_state.get("seen_stock", {}) if isinstance(curr_state, dict) else {}
+
+    for store_key, label in STORE_DISPLAY_ORDER:
+        old_entry = prev_stock.get(store_key) or {}
+        new_entry = curr_stock.get(store_key) or {}
+        if not old_entry and not new_entry:
+            continue
+        old_in = bool(old_entry.get("in_stock"))
+        new_in = bool(new_entry.get("in_stock"))
+        old_price = old_entry.get("price_egp")
+        new_price = new_entry.get("price_egp")
+
+        if old_entry and old_in != new_in:
+            if new_in:
+                price_part = f" — {float(new_price):,.0f} EGP" if new_price is not None else ""
+                changes.append(f"{label}: back IN STOCK{price_part}")
+            else:
+                price_part = f" ({float(new_price):,.0f} EGP)" if new_price is not None else ""
+                changes.append(f"{label}: changed from IN STOCK to Out of stock{price_part}")
+        elif (
+            old_price is not None
+            and new_price is not None
+            and abs(float(old_price) - float(new_price)) >= 1.0
+        ):
+            changes.append(
+                f"{label}: price changed from {float(old_price):,.0f} EGP to {float(new_price):,.0f} EGP"
+            )
+
+    prev_qual, _ = get_active_qnb_maps(prev_state, today_cairo)
+    curr_qual, _ = get_active_qnb_maps(curr_state, today_cairo)
+    for store_key, label in QNB_DISPLAY_ORDER:
+        old_q = prev_qual.get(store_key)
+        new_q = curr_qual.get(store_key)
+        if new_q and (not old_q or new_q["expiry"] != old_q["expiry"] or new_q["tenures"] != old_q["tenures"]):
+            t_str = "/".join(map(str, new_q["tenures"]))
+            exp_str = format_expiry_short(new_q["expiry"])
+            until_part = "active" if exp_str == "Active" else f"until {exp_str}"
+            changes.append(f"QNB {t_str}M offer active at {label} ({until_part})")
+        elif old_q and not new_q:
+            changes.append(f"QNB 18/24M offer ended at {label}")
+
+    return changes
+
+
+def format_status_message(
+    state: dict[str, Any], force_full: bool = False, now: datetime | None = None
+) -> str:
+    """Build the V2 Telegram status message (or compact no-change summary when identical)."""
+    ts_str = format_cairo_ts(state.get("last_run_timestamp"), include_cairo_word=False)
     source = "Laptop" if state.get("last_run_source") == "laptop" else "Online Backup"
-    dec_offers = state.get("seen_offers", {}).get("qnb_dec_2026_18_24m", [])
-    offer_line = ", ".join(dec_offers) if dec_offers else "None yet (waiting for QNB December update)"
+
+    if not force_full and state.get("has_changes_from_previous") is False and state.get("previous_check_timestamp"):
+        return "\n".join(
+            [
+                "<b>Current PS5 &amp; QNB Status</b>",
+                f"<b>Last Checked:</b> {html.escape(ts_str)} ({html.escape(source)})",
+                "No changes happened from the last update",
+            ]
+        )
+
+    ref_now = now or utc_now()
+    today_cairo = ref_now.astimezone(CAIRO_TZ).strftime("%Y-%m-%d")
+    qualifying, non_qualifying = get_active_qnb_maps(state, today_cairo)
 
     lines = [
-        f"<b>{html.escape(header)}</b>",
-        f"<b>Last Checked:</b> {ts_str} ({source})",
-        f"<b>December 2026 18/24M QNB Offers:</b> {html.escape(offer_line)}",
+        "<b>Current PS5 &amp; QNB Status</b>",
+        f"<b>Last Checked:</b> {html.escape(ts_str)} ({html.escape(source)})",
         "",
-        "<b>Store Stock &amp; Prices:</b>",
+        "<b>Active QNB 18/24M Offers Today:</b>",
     ]
-    for store_key, cfg in TARGET_STORES.items():
-        st = state.get("seen_stock", {}).get(store_key, {})
-        in_stock = st.get("in_stock")
-        price = st.get("price_egp")
-        status_txt = "IN STOCK" if in_stock else "Out of stock"
-        price_txt = f" — {price:,.0f} EGP" if price is not None else ""
-        lines.append(f"- {html.escape(cfg['name'])}: {status_txt}{price_txt}")
+
+    active_count = 0
+    for store_key, label in QNB_DISPLAY_ORDER:
+        offer = qualifying.get(store_key)
+        if not offer:
+            continue
+        active_count += 1
+        t_str = "/".join(map(str, offer["tenures"]))
+        exp_str = format_expiry_short(offer["expiry"])
+        until_part = "active" if exp_str == "Active" else f"until {exp_str}"
+        lines.append(f"{html.escape(label)} ({t_str}M {html.escape(until_part)})")
+    if active_count == 0:
+        lines.append("None today")
+
+    lines.extend(["", "<b>Hourly Check:</b>"])
+
+    stock = state.get("seen_stock", {})
+    matches: list[str] = []
+    for store_key, label in STORE_DISPLAY_ORDER:
+        st = stock.get(store_key)
+        in_stock = bool(st.get("in_stock")) if st else False
+        price = st.get("price_egp") if st else None
+        status_txt = ("IN STOCK" if in_stock else "Out of stock") if st else "Not checked yet"
+        price_txt = f" — {float(price):,.0f} EGP" if price is not None else ""
+        lines.append(f"- <b>{html.escape(label)}:</b> {status_txt}{html.escape(price_txt)}")
+
+        q_offer = qualifying.get(store_key)
+        nq_offer = non_qualifying.get(store_key)
+        if q_offer:
+            t_str = "/".join(map(str, q_offer["tenures"]))
+            exp_str = format_expiry_short(q_offer["expiry"])
+            qnb_note = f"{t_str}M active" if exp_str == "Active" else f"{t_str}M active until {exp_str}"
+            lines.append(f"<i>(QNB: {html.escape(qnb_note)})</i>")
+        elif nq_offer:
+            t_str = "/".join(map(str, nq_offer["tenures"]))
+            lines.append(f"<i>(QNB: {t_str}M only)</i>")
+        else:
+            lines.append("<i>(QNB: No offer)</i>")
+
+        if in_stock and price is not None and float(price) >= 30000 and q_offer:
+            hit = choose_qualifying_tenure(float(price), q_offer["tenures"])
+            if hit is not None:
+                tenure, monthly = hit
+                matches.append(f"{label} — {round(monthly):,} EGP/mo ({tenure}M) ✅")
+
+    lines.extend(["", "<b>Changes Since Previous Check</b>"])
+    if state.get("previous_check_timestamp"):
+        prev_str = format_cairo_ts(state.get("previous_check_timestamp"), include_cairo_word=True)
+        lines.append(f"<b>({html.escape(prev_str)}):</b>")
+
+    changes = state.get("last_changes") or []
+    if changes:
+        for ch in changes:
+            lines.append(f"- {html.escape(str(ch))}")
+    else:
+        lines.append("- No changes happened from the last update")
+
+    lines.extend(["", "<b>Full Deal Match:</b>"])
+    if matches:
+        for m in matches:
+            lines.append(html.escape(m))
+    else:
+        lines.append("Not yet❌")
+
     return "\n".join(lines)
 
 
@@ -515,6 +745,12 @@ def parse_qnb_offer_text(text: str, merchant_key: str, merchant_name: str, url: 
     if re.search(r"\b24\s*(?:months?|mos?|m)\b", lower) or "up to 24" in lower:
         tenures.append(24)
 
+    all_tenures = list(tenures)
+    if re.search(r"\b6\s*(?:months?|mos?|m)\b", lower) or "up to 6" in lower:
+        all_tenures.append(6)
+    if re.search(r"\b12\s*(?:months?|mos?|m)\b", lower) or "up to 12" in lower:
+        all_tenures.append(12)
+
     has_zero_interest = bool(re.search(r"0%\s*(?:interest|profit)", lower))
     has_zero_admin = bool(
         re.search(r"0%\s*admin(?:istrative)?\s*fees?", lower)
@@ -564,6 +800,7 @@ def parse_qnb_offer_text(text: str, merchant_key: str, merchant_name: str, url: 
         "merchant_name": merchant_name,
         "url": url,
         "tenures": sorted(set(tenures)),
+        "all_tenures": sorted(set(all_tenures)),
         "strict_triple_zero": strict_triple_zero,
         "is_dec_2026": is_dec_2026,
         "is_nov_2026": is_nov_2026,
@@ -574,14 +811,18 @@ def parse_qnb_offer_text(text: str, merchant_key: str, merchant_name: str, url: 
 
 
 def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: datetime) -> dict[str, Any]:
-    """Check QNB Free Installment pages & PDFs for December 2026 and active 18/24M offers."""
+    """Check QNB Free Installment pages & PDFs for today's active and December 2026 offers."""
+    nov_qualifying: list[dict[str, Any]] = []
     dec_qualifying: list[dict[str, Any]] = []
+    non_qualifying: list[dict[str, Any]] = []
     active_by_store: dict[str, dict[str, Any]] = {}
+    fetched_merchants: set[str] = set()
 
     checked_urls: set[str] = set()
     candidates = dict(QNB_MERCHANTS)
 
     _, soup = fetch_document(session, browser, QNB_PAGE_URL)
+    qnb_fetched_any = soup is not None
     if soup is not None:
         for anchor in soup.find_all("a", href=True):
             href = urljoin(QNB_PAGE_URL, anchor["href"])
@@ -614,9 +855,10 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
 
     summary_text, _ = fetch_document(session, browser, QNB_SUMMARY_PDF_URL)
     if summary_text:
+        qnb_fetched_any = True
         print(f"[INFO] Fetched QNB summary document ({len(summary_text)} chars).")
 
-    today_date = now.date()
+    today_date = now.astimezone(CAIRO_TZ).date()
     for key, info in candidates.items():
         url = info["pdf_url"]
         if url in checked_urls:
@@ -625,6 +867,8 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
         text, _ = fetch_document(session, browser, url, prefer_browser_if_html_empty=False)
         if not text:
             continue
+        qnb_fetched_any = True
+        fetched_merchants.add(key)
         parsed = parse_qnb_offer_text(text, key, info["name"], url)
 
         expiry_date = None
@@ -632,14 +876,24 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
             expiry_date = datetime.strptime(parsed["expiry"], "%Y-%m-%d").date()
 
         is_currently_valid = expiry_date is None or expiry_date >= today_date
-        if parsed["qualifies_18_24"] and is_currently_valid:
+        if not is_currently_valid:
+            continue
+        if parsed["qualifies_18_24"]:
             active_by_store[key] = parsed
             if parsed["is_dec_2026"]:
                 dec_qualifying.append(parsed)
+            else:
+                nov_qualifying.append(parsed)
+        elif parsed["all_tenures"]:
+            non_qualifying.append(parsed)
 
     return {
+        "nov_2026_qualifying": nov_qualifying,
         "dec_2026_qualifying": dec_qualifying,
+        "non_qualifying": non_qualifying,
         "active_by_store": active_by_store,
+        "fetched_merchants": fetched_merchants,
+        "qnb_fetched_any": qnb_fetched_any,
     }
 
 
@@ -1117,12 +1371,15 @@ def main() -> int:
         return 0 if ok else 1
 
     now = utc_now()
+    today_cairo = now.astimezone(CAIRO_TZ).strftime("%Y-%m-%d")
     state = load_state()
 
     last_hb = parse_utc(state.get("last_laptop_heartbeat"))
     if not args.force and last_hb is not None and (now - last_hb) < HEARTBEAT_MAX_AGE:
         print("Laptop is active, skipping cloud check")
         return 0
+
+    prev_state = copy.deepcopy(state)
 
     session = build_session()
     browser = BrowserFetcher()
@@ -1155,30 +1412,66 @@ def main() -> int:
             alert_summaries.append(f"QNB news: {article['title'][:80]}")
     state["seen_offers"]["qnb_news_alerts"] = sorted(seen_news)
 
-    seen_dec = set(state["seen_offers"].get("qnb_dec_2026_18_24m", []))
-    for offer in qnb["dec_2026_qualifying"]:
-        offer_key = f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, offer['tenures']))}"
-        if offer_key not in seen_dec:
-            seen_dec.add(offer_key)
-            tenures_str = "/".join(f"{t}M" for t in offer["tenures"])
-            alerts_to_send.append(
-                "\n".join(
-                    [
-                        "<b>NEW QNB DEC 2026 TRIPLE ZERO OFFER</b>",
-                        f"<b>Store:</b> {html.escape(offer['merchant_name'])}",
-                        f"<b>Tenure:</b> {tenures_str} (0% Interest, 0% Admin Fee, 0% Down)",
-                        f"<b>Expiry:</b> {offer['expiry']}",
-                        f"<b>Activation:</b> {html.escape(offer['activation'])}",
-                        f"<b>Offer URL:</b> {offer['url']}",
-                    ]
+    prev_dec = set(prune_expired_offer_strings(state["seen_offers"].get("qnb_dec_2026_18_24m"), today_cairo))
+    prev_nov = set(prune_expired_offer_strings(state["seen_offers"].get("qnb_nov_2026_18_24m"), today_cairo))
+    prev_nq = set(prune_expired_offer_strings(state["seen_offers"].get("qnb_dec_2026_non_qualifying"), today_cairo))
+
+    fetched_merchants = qnb.get("fetched_merchants", set())
+    if qnb.get("qnb_fetched_any"):
+        kept_dec = {k for k in prev_dec if k.split(":")[0] not in fetched_merchants}
+        kept_nov = {k for k in prev_nov if k.split(":")[0] not in fetched_merchants}
+        kept_nq = {k for k in prev_nq if k.split(":")[0] not in fetched_merchants}
+
+        for offer in qnb["nov_2026_qualifying"]:
+            offer_key = f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, offer['tenures']))}"
+            kept_nov.add(offer_key)
+
+        for offer in qnb["dec_2026_qualifying"]:
+            offer_key = f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, offer['tenures']))}"
+            kept_dec.add(offer_key)
+            if offer_key not in prev_dec:
+                tenures_str = "/".join(f"{t}M" for t in offer["tenures"])
+                alerts_to_send.append(
+                    "\n".join(
+                        [
+                            "<b>NEW QNB DEC 2026 TRIPLE ZERO OFFER</b>",
+                            f"<b>Store:</b> {html.escape(offer['merchant_name'])}",
+                            f"<b>Tenure:</b> {tenures_str} (0% Interest, 0% Admin Fee, 0% Down)",
+                            f"<b>Expiry:</b> {offer['expiry']}",
+                            f"<b>Activation:</b> {html.escape(offer['activation'])}",
+                            f"<b>Offer URL:</b> {offer['url']}",
+                        ]
+                    )
                 )
-            )
-            alert_summaries.append(f"New Dec 2026 QNB offer at {offer['merchant_name']} ({tenures_str})")
-            real_deal_alerted = True
+                alert_summaries.append(f"New Dec 2026 QNB offer at {offer['merchant_name']} ({tenures_str})")
+                real_deal_alerted = True
 
-    state["seen_offers"]["qnb_dec_2026_18_24m"] = sorted(seen_dec)
+        for offer in qnb["non_qualifying"]:
+            nq_tenures = [t for t in offer["all_tenures"] if t not in (18, 24)]
+            if nq_tenures:
+                kept_nq.add(f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, nq_tenures))}")
 
-    active_by_store = qnb["active_by_store"]
+        state["seen_offers"]["qnb_dec_2026_18_24m"] = sorted(kept_dec)
+        state["seen_offers"]["qnb_nov_2026_18_24m"] = sorted(kept_nov)
+        state["seen_offers"]["qnb_dec_2026_non_qualifying"] = sorted(kept_nq)
+    else:
+        state["seen_offers"]["qnb_dec_2026_18_24m"] = sorted(prev_dec)
+        state["seen_offers"]["qnb_nov_2026_18_24m"] = sorted(prev_nov)
+        state["seen_offers"]["qnb_dec_2026_non_qualifying"] = sorted(prev_nq)
+
+    active_by_store = dict(qnb["active_by_store"])
+    saved_qualifying, _ = get_active_qnb_maps(state, today_cairo)
+    for m_key, saved_offer in saved_qualifying.items():
+        if m_key not in active_by_store:
+            merchant_cfg = QNB_MERCHANTS.get(m_key, {})
+            active_by_store[m_key] = {
+                "merchant_key": m_key,
+                "merchant_name": merchant_cfg.get("name", m_key),
+                "url": merchant_cfg.get("pdf_url", QNB_PAGE_URL),
+                "tenures": saved_offer["tenures"],
+                "expiry": saved_offer["expiry"],
+                "activation": "QNB verified offer",
+            }
     for store_key, st in stores.items():
         prev_entry = state["seen_stock"].get(store_key, {})
         last_alerted_key = prev_entry.get("last_alerted_key")
@@ -1307,11 +1600,15 @@ def main() -> int:
     maybe_send_daily_checkin(state, stores, now, alerts_sent_today=bool(alerts_to_send))
     run_health_watchdog(state, stores, now)
 
+    changes = compute_state_changes(prev_state, state, today_cairo)
+    state["previous_check_timestamp"] = prev_state.get("last_run_timestamp")
+    state["last_changes"] = changes
+    state["has_changes_from_previous"] = bool(changes)
     state["last_run_source"] = "github"
     state["last_run_timestamp"] = format_utc(now)
     save_state(state)
     if args.notify_status:
-        send_telegram_message(format_status_message(state, header="Fresh Check Complete"))
+        send_telegram_message(format_status_message(state, force_full=False, now=now))
     return 0
 
 

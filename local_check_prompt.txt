@@ -16,10 +16,11 @@ Working directory: the repository containing `state.json`, `logs/latest_snapshot
 1. Read `state.json` and `logs/latest_snapshot.txt`.
 2. Check `pending_github_alert` and `last_github_alert_summary`. If `pending_github_alert` is `true`, verify the alerted store/offer against `logs/latest_snapshot.txt` (or live URL if needed) and send a Telegram confirmation/update.
 
-### STEP 2 — Check QNB December 2026 Offers & Early News Announcements
+### STEP 2 — Check ALL Active QNB Offers (Today & December 2026) & Early News Announcements
 From `logs/latest_snapshot.txt`:
-- Check `QNB_Doc_Links` and `QNB_Page_Text` for any new December 2026 electronics partners.
-- Check the `QNB MERCHANT PDFS` section (`enfreeinstallment`, `envodaf`, `endubaiphone`, `endream2000`, `en2B`, `enraya`, `enbtech`, `enAmazon`, `encairosales`, `enSwitchPlus`): if any PDF shows `ChangedSinceLastRun=True` (or if a new PDF link appeared), verify whether it offers December 2026 validity, Visa Platinum eligibility, 0% interest, 0% admin fees, 0% down payment, and 18 or 24 months.
+- Check `QNB_Doc_Links` and `QNB_Page_Text` for any active or new QNB electronics partners (both current November 30 offers AND any new December 2026 updates — do NOT wait for Dec 1).
+- Check the `QNB MERCHANT PDFS` section (`enfreeinstallment`, `envodaf`, `endubaiphone`, `endream2000`, `en2B`, `enraya`, `enbtech`, `enAmazon`, `encairosales`, `enSwitchPlus`): verify whether each merchant currently has an unexpired offer with Visa Platinum eligibility, 0% interest, 0% admin fees, 0% down payment, and 18 or 24 months (or 6/12 months non-qualifying). Update `seen_offers.qnb_nov_2026_18_24m`, `seen_offers.qnb_dec_2026_18_24m`, and `seen_offers.qnb_dec_2026_non_qualifying` accurately, and prune any offers whose expiry date is earlier than today's Cairo date.
+- Cross-reference every store's live stock in Step 3 against ALL active unexpired 18/24M QNB offers right now!
 - Check `=== QNB DECEMBER 2026 NEWS HEADLINES ===`: if a newly announced December 2026 QNB 18/24-month zero-fee offer appears (not already in `seen_offers.qnb_news_alerts`), send a `QNB DECEMBER OFFER NEWS HEADS-UP` Telegram alert and save it in `seen_offers.qnb_news_alerts`.
 
 ### STEP 3 — Check All 9 Stores (Direct + Search + Alexandria Branch Pickup)

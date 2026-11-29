@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [ValidateSet("Hourly", "OnUnlock", "Manual")]
     [string]$TriggerReason = "Manual"
@@ -171,6 +171,120 @@ function Send-DailyCheckInIfDue {
     return $false
 }
 
+function Format-OfferExpiryShort {
+    param([string]$Expiry)
+    if (-not $Expiry -or $Expiry -eq "unknown") { return "Active" }
+    try {
+        $dt = [datetime]::ParseExact($Expiry, "yyyy-MM-dd", [System.Globalization.CultureInfo]::InvariantCulture)
+        return $dt.ToString("MMM d", [System.Globalization.CultureInfo]::InvariantCulture)
+    } catch {
+        return $Expiry
+    }
+}
+
+function Get-ActiveQnbMap {
+    param(
+        [object]$StateObj,
+        [string]$TodayCairo
+    )
+    $map = [ordered]@{}
+    if (-not $StateObj -or -not $StateObj.seen_offers) { return $map }
+    foreach ($field in @("qnb_nov_2026_18_24m", "qnb_dec_2026_18_24m")) {
+        $list = $StateObj.seen_offers.$field
+        if (-not $list) { continue }
+        foreach ($raw in @($list)) {
+            $parts = ([string]$raw).Split(":")
+            if ($parts.Count -lt 3) { continue }
+            $key = $parts[0].Trim()
+            $exp = $parts[1].Trim()
+            $tenures = $parts[2].Trim()
+            if (-not $key -or -not $tenures) { continue }
+            if ($exp -ne "unknown" -and $exp -lt $TodayCairo) { continue }
+            if (-not $map.Contains($key) -or ($exp -ne "unknown" -and ($map[$key].Expiry -eq "unknown" -or $exp -ge $map[$key].Expiry))) {
+                $map[$key] = @{ Expiry = $exp; Tenures = $tenures }
+            }
+        }
+    }
+    return $map
+}
+
+function Get-StateChanges {
+    param(
+        [object]$Prev,
+        [object]$Curr,
+        [string]$TodayCairo
+    )
+    $changes = New-Object System.Collections.Generic.List[string]
+    if (-not $Prev -or -not $Curr) { return $changes }
+
+    $storeOrder = [ordered]@{
+        "btech"          = "B.TECH"
+        "amazon_eg"      = "Amazon Egypt"
+        "noon_eg"        = "Noon Egypt"
+        "dubai_phone"    = "Dubai Phone"
+        "vodafone_egypt" = "Vodafone Egypt"
+        "2b_egypt"       = "2B Egypt"
+        "dream_2000"     = "Dream 2000"
+        "raya"           = "Raya Shop"
+        "cairo_sales"    = "Cairo Sales"
+    }
+
+    foreach ($k in $storeOrder.Keys) {
+        $label = $storeOrder[$k]
+        $oldEntry = if ($Prev.seen_stock) { $Prev.seen_stock.$k } else { $null }
+        $newEntry = if ($Curr.seen_stock) { $Curr.seen_stock.$k } else { $null }
+        if (-not $oldEntry -and -not $newEntry) { continue }
+
+        $oldIn = if ($oldEntry) { [bool]$oldEntry.in_stock } else { $false }
+        $newIn = if ($newEntry) { [bool]$newEntry.in_stock } else { $false }
+        $oldPrice = if ($oldEntry -and $null -ne $oldEntry.price_egp) { [double]$oldEntry.price_egp } else { $null }
+        $newPrice = if ($newEntry -and $null -ne $newEntry.price_egp) { [double]$newEntry.price_egp } else { $null }
+
+        if ($oldEntry -and ($oldIn -ne $newIn)) {
+            if ($newIn) {
+                $pricePart = if ($null -ne $newPrice) { " — " + $newPrice.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture) + " EGP" } else { "" }
+                $changes.Add("${label}: back IN STOCK${pricePart}")
+            } else {
+                $pricePart = if ($null -ne $newPrice) { " (" + $newPrice.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture) + " EGP)" } else { "" }
+                $changes.Add("${label}: changed from IN STOCK to Out of stock${pricePart}")
+            }
+        } elseif ($null -ne $oldPrice -and $null -ne $newPrice -and [Math]::Abs($oldPrice - $newPrice) -ge 1.0) {
+            $oldFmt = $oldPrice.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
+            $newFmt = $newPrice.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
+            $changes.Add("${label}: price changed from $oldFmt EGP to $newFmt EGP")
+        }
+    }
+
+    $qnbOrder = [ordered]@{
+        "dubai_phone"    = "Dubai Phone"
+        "vodafone_egypt" = "Vodafone Egypt"
+        "2b_egypt"       = "2B Egypt"
+        "dream_2000"     = "Dream 2000"
+        "btech"          = "B.TECH"
+        "amazon_eg"      = "Amazon Egypt"
+        "noon_eg"        = "Noon Egypt"
+        "raya"           = "Raya Shop"
+        "cairo_sales"    = "Cairo Sales"
+        "switch_plus"    = "Switch Plus"
+    }
+    $prevQ = Get-ActiveQnbMap -StateObj $Prev -TodayCairo $TodayCairo
+    $currQ = Get-ActiveQnbMap -StateObj $Curr -TodayCairo $TodayCairo
+    foreach ($k in $qnbOrder.Keys) {
+        $label = $qnbOrder[$k]
+        $oldOffer = if ($prevQ.Contains($k)) { $prevQ[$k] } else { $null }
+        $newOffer = if ($currQ.Contains($k)) { $currQ[$k] } else { $null }
+        if ($newOffer -and (-not $oldOffer -or $newOffer.Expiry -ne $oldOffer.Expiry -or $newOffer.Tenures -ne $oldOffer.Tenures)) {
+            $tStr = ($newOffer.Tenures -split ",") -join "/"
+            $expStr = Format-OfferExpiryShort $newOffer.Expiry
+            $untilPart = if ($expStr -eq "Active") { "active" } else { "until $expStr" }
+            $changes.Add("QNB ${tStr}M offer active at ${label} (${untilPart})")
+        } elseif ($oldOffer -and -not $newOffer) {
+            $changes.Add("QNB 18/24M offer ended at ${label}")
+        }
+    }
+    return $changes
+}
+
 $GitExe = Resolve-Tool -CommandName "git" -FallbackPaths @(
     "$env:LOCALAPPDATA\Programs\MinGit\cmd\git.exe",
     "C:\Program Files\Git\cmd\git.exe",
@@ -214,6 +328,13 @@ try {
         Write-Log "WARNING: git pull returned exit code $pullExit; continuing with local state."
     }
 
+    $PrevStateObj = $null
+    if (Test-Path $StateFile) {
+        try {
+            $PrevStateObj = Get-Content -Path $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        } catch {}
+    }
+
     if (-not $AgyExe) {
         Write-Log "ERROR: Antigravity CLI ('agy') is not installed. Run: irm https://antigravity.google/cli/install.ps1 | iex"
         Update-LocalHealth -Succeeded $false -Reason "agy CLI missing"
@@ -243,10 +364,19 @@ try {
         exit $agyExit
     }
 
-    Write-Log "Step 4: Ensuring fresh laptop heartbeat & daily check-in in state.json..."
+    Write-Log "Step 4: Ensuring fresh laptop heartbeat, V2 change log & daily check-in in state.json..."
     if (Test-Path $StateFile) {
         $StateObj = Get-Content -Path $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
         $UtcNow = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+        $TodayCairo = (Get-Date).ToUniversalTime().AddHours(2).ToString("yyyy-MM-dd")
+        $prevTs = if ($PrevStateObj -and $PrevStateObj.last_run_timestamp) { [string]$PrevStateObj.last_run_timestamp } else { $null }
+        $changesList = Get-StateChanges -Prev $PrevStateObj -Curr $StateObj -TodayCairo $TodayCairo
+        $changesArr = [string[]]$changesList.ToArray()
+        $hasChanges = ($changesArr.Count -gt 0)
+
+        $StateObj | Add-Member -NotePropertyName "previous_check_timestamp" -NotePropertyValue $prevTs -Force
+        $StateObj | Add-Member -NotePropertyName "last_changes" -NotePropertyValue $changesArr -Force
+        $StateObj | Add-Member -NotePropertyName "has_changes_from_previous" -NotePropertyValue $hasChanges -Force
         $StateObj | Add-Member -NotePropertyName "last_laptop_heartbeat" -NotePropertyValue $UtcNow -Force
         $StateObj | Add-Member -NotePropertyName "last_run_source" -NotePropertyValue "laptop" -Force
         $StateObj | Add-Member -NotePropertyName "last_run_timestamp" -NotePropertyValue $UtcNow -Force

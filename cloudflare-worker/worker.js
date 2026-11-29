@@ -10,6 +10,21 @@ const STORE_ORDER = [
   ["cairo_sales", "Cairo Sales"],
 ];
 
+const QNB_DISPLAY_ORDER = [
+  ["dubai_phone", "Dubai Phone"],
+  ["vodafone_egypt", "Vodafone Egypt"],
+  ["2b_egypt", "2B Egypt"],
+  ["dream_2000", "Dream 2000"],
+  ["btech", "B.TECH"],
+  ["amazon_eg", "Amazon Egypt"],
+  ["noon_eg", "Noon Egypt"],
+  ["raya", "Raya Shop"],
+  ["cairo_sales", "Cairo Sales"],
+  ["switch_plus", "Switch Plus"],
+];
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 function escapeHtml(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -91,65 +106,209 @@ async function fetchLiveState(env) {
   return JSON.parse(cleaned);
 }
 
-function formatCairoTimestamp(isoUtc) {
+function getTodayCairoDate(nowMs = Date.now()) {
+  const cairoDate = new Date(nowMs + 2 * 60 * 60 * 1000);
+  return cairoDate.toISOString().slice(0, 10);
+}
+
+function formatCairoTimestamp(isoUtc, includeCairoWord = false) {
   if (!isoUtc) return "Unknown";
   const ms = Date.parse(isoUtc);
   if (Number.isNaN(ms)) return "Unknown";
   const cairoDate = new Date(ms + 2 * 60 * 60 * 1000);
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const month = months[cairoDate.getUTCMonth()];
+  const month = MONTHS[cairoDate.getUTCMonth()];
   const day = cairoDate.getUTCDate();
   let hours = cairoDate.getUTCHours();
   const minutes = String(cairoDate.getUTCMinutes()).padStart(2, "0");
   const ampm = hours >= 12 ? "PM" : "AM";
   hours = hours % 12 || 12;
-  return `${month} ${day}, ${hours}:${minutes} ${ampm} Cairo`;
+  const suffix = includeCairoWord ? " Cairo" : "";
+  return `${month} ${day}, ${hours}:${minutes} ${ampm}${suffix}`;
 }
 
-function formatStatusHtml(state, heading = "Current PS5 & QNB Status") {
-  const lastTimeText = formatCairoTimestamp(state?.last_run_timestamp);
+function formatExpiryShort(expiry) {
+  if (!expiry || expiry === "unknown") return "Active";
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(expiry);
+  if (!m) return expiry;
+  const monthIdx = parseInt(m[2], 10) - 1;
+  const dayNum = parseInt(m[3], 10);
+  const monthName = MONTHS[monthIdx] || m[2];
+  return `${monthName} ${dayNum}`;
+}
+
+function parseOfferEntries(entries, todayCairo) {
+  const map = new Map();
+  if (!Array.isArray(entries)) return map;
+  for (const raw of entries) {
+    const parts = String(raw || "").split(":");
+    if (parts.length < 3) continue;
+    const storeKey = parts[0].trim();
+    const expiry = parts[1].trim();
+    const tenures = parts[2]
+      .split(",")
+      .map((s) => parseInt(s.trim(), 10))
+      .filter((n) => !Number.isNaN(n) && n > 0)
+      .sort((a, b) => a - b);
+    if (!storeKey || tenures.length === 0) continue;
+    if (expiry !== "unknown" && expiry < todayCairo) continue;
+    const existing = map.get(storeKey);
+    if (!existing || (expiry !== "unknown" && (existing.expiry === "unknown" || expiry > existing.expiry))) {
+      map.set(storeKey, { storeKey, expiry, tenures });
+    }
+  }
+  return map;
+}
+
+function getActiveQnbMaps(state, todayCairo) {
+  const novMap = parseOfferEntries(state?.seen_offers?.qnb_nov_2026_18_24m, todayCairo);
+  const decMap = parseOfferEntries(state?.seen_offers?.qnb_dec_2026_18_24m, todayCairo);
+  const qualifying = new Map(novMap);
+  for (const [k, v] of decMap.entries()) {
+    const cur = qualifying.get(k);
+    if (!cur || (v.expiry !== "unknown" && (cur.expiry === "unknown" || v.expiry >= cur.expiry))) {
+      qualifying.set(k, v);
+    }
+  }
+  const nonQualifying = parseOfferEntries(state?.seen_offers?.qnb_dec_2026_non_qualifying, todayCairo);
+  return { qualifying, nonQualifying };
+}
+
+function formatShortNoChangeHtml(state) {
+  const lastTimeText = formatCairoTimestamp(state?.last_run_timestamp, false);
   const sourceText = state?.last_run_source === "laptop" ? "Laptop" : "Online Backup";
-  const decOffers = Array.isArray(state?.seen_offers?.qnb_dec_2026_18_24m)
-    ? state.seen_offers.qnb_dec_2026_18_24m
-    : [];
-  const offerLine =
-    decOffers.length > 0
-      ? decOffers.join(", ")
-      : "None yet (waiting for QNB December 18/24M update)";
+  return [
+    "<b>Current PS5 &amp; QNB Status</b>",
+    `<b>Last Checked:</b> ${escapeHtml(lastTimeText)} (${escapeHtml(sourceText)})`,
+    "No changes happened from the last update",
+  ].join("\n");
+}
+
+function formatFullStatusV2Html(state, nowMs = Date.now()) {
+  const todayCairo = getTodayCairoDate(nowMs);
+  const lastTimeText = formatCairoTimestamp(state?.last_run_timestamp, false);
+  const sourceText = state?.last_run_source === "laptop" ? "Laptop" : "Online Backup";
+  const { qualifying, nonQualifying } = getActiveQnbMaps(state, todayCairo);
 
   const lines = [
-    `<b>${escapeHtml(heading)}</b>`,
+    "<b>Current PS5 &amp; QNB Status</b>",
     `<b>Last Checked:</b> ${escapeHtml(lastTimeText)} (${escapeHtml(sourceText)})`,
-    `<b>QNB Dec 18/24M Offers:</b> ${escapeHtml(offerLine)}`,
     "",
-    "<b>Store Stock &amp; Prices (1TB Disc):</b>",
+    "<b>Active QNB 18/24M Offers Today:</b>",
   ];
 
+  let activeCount = 0;
+  for (const [key, label] of QNB_DISPLAY_ORDER) {
+    const offer = qualifying.get(key);
+    if (!offer) continue;
+    activeCount += 1;
+    const tenuresStr = offer.tenures.join("/");
+    const expStr = formatExpiryShort(offer.expiry);
+    const untilPart = expStr === "Active" ? "active" : `until ${expStr}`;
+    lines.push(`${escapeHtml(label)} (${tenuresStr}M ${escapeHtml(untilPart)})`);
+  }
+  if (activeCount === 0) {
+    lines.push("None today");
+  }
+
+  lines.push("");
+  lines.push("<b>Hourly Check:</b>");
+
   const stock = state?.seen_stock || {};
+  const matches = [];
+
   for (const [key, label] of STORE_ORDER) {
     const entry = stock[key];
-    if (entry) {
-      const stockStr = entry.in_stock ? "IN STOCK" : "Out of stock";
-      const priceStr =
-        entry.price_egp !== null && entry.price_egp !== undefined
-          ? ` — ${Math.round(Number(entry.price_egp)).toLocaleString("en-US")} EGP`
-          : "";
-      lines.push(`- ${escapeHtml(label)}: ${stockStr}${escapeHtml(priceStr)}`);
+    const inStock = Boolean(entry?.in_stock);
+    const price = entry?.price_egp;
+    const stockStr = entry ? (inStock ? "IN STOCK" : "Out of stock") : "Not checked yet";
+    const priceStr =
+      price !== null && price !== undefined
+        ? ` — ${Math.round(Number(price)).toLocaleString("en-US")} EGP`
+        : "";
+
+    lines.push(`- <b>${escapeHtml(label)}:</b> ${stockStr}${escapeHtml(priceStr)}`);
+
+    const qOffer = qualifying.get(key);
+    const nqOffer = nonQualifying.get(key);
+    if (qOffer) {
+      const tenuresStr = qOffer.tenures.join("/");
+      const expStr = formatExpiryShort(qOffer.expiry);
+      const qnbNote = expStr === "Active" ? `${tenuresStr}M active` : `${tenuresStr}M active until ${expStr}`;
+      lines.push(`<i>(QNB: ${escapeHtml(qnbNote)})</i>`);
+    } else if (nqOffer) {
+      lines.push(`<i>(QNB: ${escapeHtml(nqOffer.tenures.join("/"))}M only)</i>`);
     } else {
-      lines.push(`- ${escapeHtml(label)}: Not checked yet`);
+      lines.push("<i>(QNB: No offer)</i>");
+    }
+
+    if (inStock && price !== null && price !== undefined && Number(price) >= 30000 && qOffer) {
+      const numericPrice = Number(price);
+      for (const tenure of [24, 18]) {
+        if (qOffer.tenures.includes(tenure) && numericPrice / tenure < 3000) {
+          const monthly = Math.round(numericPrice / tenure).toLocaleString("en-US");
+          matches.push(`${label} — ${monthly} EGP/mo (${tenure}M) ✅`);
+          break;
+        }
+      }
     }
   }
 
+  lines.push("");
+  lines.push("<b>Changes Since Previous Check</b>");
+  if (state?.previous_check_timestamp) {
+    const prevText = formatCairoTimestamp(state.previous_check_timestamp, true);
+    lines.push(`<b>(${escapeHtml(prevText)}):</b>`);
+  }
+  const changes = Array.isArray(state?.last_changes) ? state.last_changes : [];
+  if (changes.length > 0) {
+    for (const ch of changes) {
+      lines.push(`- ${escapeHtml(ch)}`);
+    }
+  } else {
+    lines.push("- No changes happened from the last update");
+  }
+
+  lines.push("");
+  lines.push("<b>Full Deal Match:</b>");
+  if (matches.length > 0) {
+    for (const m of matches) {
+      lines.push(escapeHtml(m));
+    }
+  } else {
+    lines.push("Not yet❌");
+  }
+
   return lines.join("\n");
+}
+
+function formatStatusV2Auto(state, nowMs = Date.now()) {
+  if (state?.has_changes_from_previous === false && state?.previous_check_timestamp) {
+    return formatShortNoChangeHtml(state);
+  }
+  return formatFullStatusV2Html(state, nowMs);
 }
 
 async function handleTelegramCommand(env, cmd) {
   if (cmd === "status" || cmd === "/status") {
     try {
       const state = await fetchLiveState(env);
-      await sendTelegram(env, formatStatusHtml(state, "Current PS5 & QNB Status"));
+      await sendTelegram(env, formatStatusV2Auto(state, Date.now()));
     } catch (err) {
       console.log(JSON.stringify({ event: "status_fetch_error", error: String(err) }));
+      await sendTelegram(
+        env,
+        "Could not read the latest saved report right now. Please try again in a few seconds."
+      );
+    }
+    return;
+  }
+
+  if (cmd === "full" || cmd === "/full") {
+    try {
+      const state = await fetchLiveState(env);
+      await sendTelegram(env, formatFullStatusV2Html(state, Date.now()));
+    } catch (err) {
+      console.log(JSON.stringify({ event: "full_fetch_error", error: String(err) }));
       await sendTelegram(
         env,
         "Could not read the latest saved report right now. Please try again in a few seconds."
@@ -177,7 +336,13 @@ async function handleTelegramCommand(env, cmd) {
   if (cmd === "help" || cmd === "/help" || cmd === "/start") {
     await sendTelegram(
       env,
-      "<b>PS5 &amp; QNB Watcher Commands</b>\n- Send <b>status</b> for the latest prices and stock across all 9 stores.\n- Send <b>check</b> to run a fresh live check right now.\n- Send <b>help</b> to see this menu."
+      [
+        "<b>PS5 &amp; QNB Watcher Commands</b>",
+        "- Send <b>status</b> for the latest update (short summary if nothing changed).",
+        "- Send <b>full</b> for the full store-by-store table anytime.",
+        "- Send <b>check</b> to run a fresh live check right now.",
+        "- Send <b>help</b> to see this menu.",
+      ].join("\n")
     );
   }
 }
@@ -187,7 +352,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker" });
+      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2" });
     }
 
     if (request.method === "POST" && url.pathname === "/telegram") {

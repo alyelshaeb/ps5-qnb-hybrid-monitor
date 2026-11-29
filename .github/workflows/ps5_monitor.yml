@@ -15,6 +15,11 @@ on:
         required: false
         default: false
         type: boolean
+      run_tests:
+        description: 'Run V2 verification test suite before live check'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -41,6 +46,12 @@ jobs:
 
       - name: Install Chromium for Playwright
         run: python -m playwright install --with-deps chromium
+
+      - name: Run V2 verification suite (when requested)
+        if: ${{ github.event.inputs.run_tests == 'true' }}
+        run: |
+          python -m py_compile monitor.py
+          python test_v2_suite.py
 
       - name: Run cloud fallback monitor
         env:
