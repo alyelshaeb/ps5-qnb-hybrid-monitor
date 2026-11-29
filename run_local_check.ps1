@@ -135,7 +135,7 @@ function Update-LocalHealth {
     @{
         consecutive_local_failures = $failures
         last_updated_utc           = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-    } | ConvertTo-Json | Set-Content -Path $HealthFile -Encoding UTF8
+    } | ConvertTo-Json | ForEach-Object { [System.IO.File]::WriteAllText($HealthFile, $_, (New-Object System.Text.UTF8Encoding($false))) }
 }
 
 function Send-DailyCheckInIfDue {
@@ -251,7 +251,8 @@ try {
         $StateObj | Add-Member -NotePropertyName "last_run_source" -NotePropertyValue "laptop" -Force
         $StateObj | Add-Member -NotePropertyName "last_run_timestamp" -NotePropertyValue $UtcNow -Force
         $null = Send-DailyCheckInIfDue -StateObj $StateObj
-        $StateObj | ConvertTo-Json -Depth 10 | Set-Content -Path $StateFile -Encoding UTF8
+        $jsonOut = ($StateObj | ConvertTo-Json -Depth 10) + "`n"
+        [System.IO.File]::WriteAllText($StateFile, $jsonOut, (New-Object System.Text.UTF8Encoding($false)))
     }
 
     $null = Invoke-Native -FilePath $GitExe -Arguments @("add", "state.json") -LogPrefix "git add"

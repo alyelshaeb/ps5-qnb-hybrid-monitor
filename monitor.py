@@ -291,7 +291,7 @@ def load_state() -> dict[str, Any]:
             },
             "seen_stock": {},
         }
-    with STATE_FILE.open("r", encoding="utf-8") as fh:
+    with STATE_FILE.open("r", encoding="utf-8-sig") as fh:
         data = json.load(fh)
     data.setdefault("last_daily_ping_date", None)
     data.setdefault("consecutive_degraded_runs", 0)
