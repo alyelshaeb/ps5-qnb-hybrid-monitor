@@ -282,7 +282,7 @@ function Get-StateChanges {
             $changes.Add("QNB 18/24M offer ended at ${label}")
         }
     }
-    return $changes
+    return ,([string[]]$changes.ToArray())
 }
 
 $GitExe = Resolve-Tool -CommandName "git" -FallbackPaths @(
@@ -370,8 +370,7 @@ try {
         $UtcNow = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
         $TodayCairo = (Get-Date).ToUniversalTime().AddHours(2).ToString("yyyy-MM-dd")
         $prevTs = if ($PrevStateObj -and $PrevStateObj.last_run_timestamp) { [string]$PrevStateObj.last_run_timestamp } else { $null }
-        $changesList = Get-StateChanges -Prev $PrevStateObj -Curr $StateObj -TodayCairo $TodayCairo
-        $changesArr = [string[]]$changesList.ToArray()
+        $changesArr = [string[]]@(Get-StateChanges -Prev $PrevStateObj -Curr $StateObj -TodayCairo $TodayCairo)
         $hasChanges = ($changesArr.Count -gt 0)
 
         $StateObj | Add-Member -NotePropertyName "previous_check_timestamp" -NotePropertyValue $prevTs -Force
