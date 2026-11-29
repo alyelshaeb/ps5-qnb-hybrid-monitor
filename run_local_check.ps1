@@ -31,7 +31,7 @@ function Write-Log {
     $ts = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
     $line = "[$ts] [$TriggerReason] $Message"
     Add-Content -Path $LogFile -Value $line -Encoding UTF8
-    Write-Output $line
+    Write-Host $line
 }
 
 function Invoke-Native {
@@ -191,10 +191,9 @@ try {
     }
 
     Write-Log "Step 2: Running full Antigravity AI verification immediately..."
-    $PromptContent = Get-Content -Path $PromptFile -Raw -Encoding UTF8
-    $FullPrompt = "[Trigger: $TriggerReason] Please execute the full live verification immediately.`n`n$PromptContent"
+    $ShortPrompt = "Trigger: $TriggerReason. Read the file local_check_prompt.txt in the current folder and complete every step in it right now."
 
-    $agyExit = Invoke-Native -FilePath $AgyExe -Arguments @("--mode", "auto", "--print-timeout", "10m", "-p", $FullPrompt) -LogPrefix "agy"
+    $agyExit = Invoke-Native -FilePath $AgyExe -Arguments @("--dangerously-skip-permissions", "--print-timeout", "10m", "-p", $ShortPrompt) -LogPrefix "agy"
     if ($agyExit -ne 0) {
         Write-Log "ERROR: agy exited with code $agyExit; skipping heartbeat push so GitHub Actions stays active."
         exit $agyExit
