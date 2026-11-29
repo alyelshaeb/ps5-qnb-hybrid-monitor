@@ -1,0 +1,53 @@
+Run a full live local AI verification for the Hybrid PS5 Slim Disc 1TB & QNB Egypt December 2026 Offer Monitor.
+Working directory: the repository containing `state.json` and `.env`.
+
+### STRICT MONITORING CRITERIA (NEVER RELAX THESE)
+- Product: Brand-new Sony PlayStation 5 Slim Disc (CD) Edition 1TB ONLY. Immediately reject Digital Editions, 825GB models, used, or refurbished units.
+- Card: QNB Egypt Visa Platinum Credit Card (QNB First).
+- Financing: Strictly Triple Zero (0% interest, 0% admin fees, 0% down payment) on 18 or 24 months. Reject any plan that charges monthly interest or a one-time admin fee.
+- Budget Cap: Monthly payment MUST be strictly under 3,000 EGP/month (Total Price / Tenure < 3,000 EGP).
+- Location: Delivery to Alexandria, Egypt or in-store pickup in Alexandria.
+
+### STEP 1 — Read Shared State & Check Pending Cloud Alerts
+1. Read `state.json` in the current repository directory.
+2. Check `pending_github_alert` and `last_github_alert_summary`.
+   - Even if GitHub Actions ran minutes earlier, you MUST still complete the full live browser verification below right now so the user gets an immediate AI-verified confirmation upon laptop wake/unlock or hourly run.
+   - If `pending_github_alert` is `true`, specifically verify the alerted store/offer live in the browser and send a Telegram follow-up confirming whether it passes every strict criterion (or flagging if it was a false positive).
+
+### STEP 2 — Check QNB December 2026 Offers (Live Browser + PDFs)
+Use the browser tool/subagent to inspect:
+- https://www.qnb.com.eg/sites/qnb/qnbegypt/page/en/enfreeinstall.html
+- https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfreeinstallment
+- Individual merchant PDFs linked on QNB's page:
+  - `https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf` (Vodafone Egypt)
+  - `https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/endubaiphone` (Dubai Phone)
+  - `https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/endream2000` (Dream 2000)
+  - `https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/en2B` (2B Egypt)
+  - `https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enraya` (Raya Shop)
+  - `https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enbtech` (B.TECH)
+Verify exact validity dates (looking for December 2026 offers), eligible cards (must include Visa Platinum), tenure (must include 18 or 24 months), 0% interest, 0% admin fees, 0% down payment, and activation method (POS/Online or SMS code to 1177).
+
+### STEP 3 — Check Live Store Stock & Pricing (Alexandria Delivery / Pickup)
+Use the browser tool/subagent to check live stock, exact EGP price, and Alexandria delivery/pickup availability for a brand-new PS5 Slim Disc (CD) Edition 1TB at:
+1. Dubai Phone: https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)
+2. Vodafone Egypt E-Shop: https://eshop.vodafone.com.eg/en/list?categoryUrls=%2Fgaming (check standalone `play-station-5-slim-edition-console-1-years-official-warranty` and any Disc 1TB listings)
+3. 2B Egypt: https://2b.com.eg/en/sony-playstation-5-standard-slim.html (verify online stock or Alexandria branch pickup; ignore non-Alexandria branches)
+4. Dream 2000: https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version
+5. Any additional major Egyptian electronics store found in Step 2 with an active December 2026 18- or 24-month QNB Triple Zero offer.
+
+### STEP 4 — Send Telegram Alert (If Qualifying / New / Wake-Up Verification)
+Trigger an alert ONLY if:
+- A) A store has BOTH live stock (Alexandria delivery or Alexandria pickup) of a brand-new PS5 Slim Disc 1TB AND an active 18- or 24-month QNB Triple Zero offer with `Price / Tenure < 3,000 EGP`, and that exact `store:price:tenure` has not already been alerted in `seen_stock`; OR
+- B) QNB publishes a brand-new December 2026 18- or 24-month Triple Zero offer for any of the stores above not already in `seen_offers.qnb_dec_2026_18_24m`; OR
+- C) `pending_github_alert` was `true` and needs a live AI verification update.
+
+To send a Telegram message, read `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` from `.env` in the repository root and POST via PowerShell `Invoke-RestMethod` to `https://api.telegram.org/bot<TOKEN>/sendMessage`. Never hardcode or print tokens.
+Include in any alert: Store name, exact confirmed model (Slim Disc 1TB), total price in EGP, QNB tenure (18 or 24 months), calculated monthly payment, offer expiry date, activation method (POS/Online or SMS to 1177), and direct product + QNB offer URLs.
+
+### STEP 5 — Update `state.json`
+Update `state.json` in the repository root cleanly as valid JSON:
+- Set `last_laptop_heartbeat` to the current UTC ISO-8601 timestamp (`YYYY-MM-DDTHH:MM:SSZ`).
+- Set `last_run_source` to `"laptop"`.
+- Set `last_run_timestamp` to the same UTC ISO-8601 timestamp.
+- Set `pending_github_alert` to `false` and `last_github_alert_summary` to `null` once verified.
+- Update `seen_offers` and `seen_stock` with current observed prices, stock statuses, and `last_alerted_key` values.

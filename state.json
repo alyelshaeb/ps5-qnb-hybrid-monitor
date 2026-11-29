@@ -1,0 +1,46 @@
+{
+  "last_laptop_heartbeat": "2026-11-29T15:45:00Z",
+  "last_run_source": "laptop",
+  "last_run_timestamp": "2026-11-29T15:45:00Z",
+  "pending_github_alert": false,
+  "last_github_alert_summary": null,
+  "seen_offers": {
+    "qnb_dec_2026_18_24m": [],
+    "qnb_nov_2026_18_24m": [
+      "vodafone_egypt:2026-11-30:18,24",
+      "dubai_phone:2026-11-30:18,24",
+      "dream_2000:2026-11-30:18",
+      "2b_egypt:2026-11-30:18"
+    ],
+    "qnb_dec_2026_non_qualifying": [
+      "raya:2026-12-31:6,12",
+      "btech:2026-12-31:6,12"
+    ]
+  },
+  "seen_stock": {
+    "dubai_phone": {
+      "model": "Sony PlayStation 5 Slim Standard Edition 1TB (Disc, IBS)",
+      "price_egp": 51999,
+      "in_stock": false,
+      "last_alerted_key": null
+    },
+    "vodafone_egypt": {
+      "model": "PlayStation 5 Slim Edition Console 1TB (Disc)",
+      "price_egp": 49999,
+      "in_stock": false,
+      "last_alerted_key": null
+    },
+    "2b_egypt": {
+      "model": "Sony PlayStation 5 Standard Slim 1TB (Disc, GM655)",
+      "price_egp": 48999,
+      "in_stock": false,
+      "last_alerted_key": null
+    },
+    "dream_2000": {
+      "model": "Sony PlayStation 5 Slim Edition Console 1TB Hard Disk - CD Version",
+      "price_egp": 57999,
+      "in_stock": false,
+      "last_alerted_key": null
+    }
+  }
+}
