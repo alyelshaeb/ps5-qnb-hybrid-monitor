@@ -370,11 +370,13 @@ try {
         $UtcNow = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
         $TodayCairo = (Get-Date).ToUniversalTime().AddHours(2).ToString("yyyy-MM-dd")
         $prevTs = if ($PrevStateObj -and $PrevStateObj.last_run_timestamp) { [string]$PrevStateObj.last_run_timestamp } else { $null }
-        $changesArr = [string[]]@(Get-StateChanges -Prev $PrevStateObj -Curr $StateObj -TodayCairo $TodayCairo)
-        $hasChanges = ($changesArr.Count -gt 0)
+        $rawChanges = @(Get-StateChanges -Prev $PrevStateObj -Curr $StateObj -TodayCairo $TodayCairo | Where-Object { $_ -and ([string]$_).Trim().Length -gt 0 })
+        $changesList = New-Object System.Collections.Generic.List[string]
+        foreach ($chItem in $rawChanges) { $changesList.Add([string]$chItem) }
+        $hasChanges = ($changesList.Count -gt 0)
 
         $StateObj | Add-Member -NotePropertyName "previous_check_timestamp" -NotePropertyValue $prevTs -Force
-        $StateObj | Add-Member -NotePropertyName "last_changes" -NotePropertyValue $changesArr -Force
+        $StateObj | Add-Member -NotePropertyName "last_changes" -NotePropertyValue $changesList -Force
         $StateObj | Add-Member -NotePropertyName "has_changes_from_previous" -NotePropertyValue $hasChanges -Force
         $StateObj | Add-Member -NotePropertyName "last_laptop_heartbeat" -NotePropertyValue $UtcNow -Force
         $StateObj | Add-Member -NotePropertyName "last_run_source" -NotePropertyValue "laptop" -Force
