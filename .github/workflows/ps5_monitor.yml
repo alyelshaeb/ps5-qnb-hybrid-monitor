@@ -53,10 +53,15 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if ! git diff --quiet state.json; then
-            git add state.json
-            git commit -m "chore: cloud fallback state update"
-            git pull --rebase --autostash origin main
-            git push origin main
+            cp state.json /tmp/state.json.new
+            git checkout -- state.json
+            git pull --rebase origin main
+            python -c "import json; latest=json.load(open('state.json', encoding='utf-8-sig')); ours=json.load(open('/tmp/state.json.new', encoding='utf-8-sig')); hb=latest.get('last_laptop_heartbeat'); ours['last_laptop_heartbeat']=max(hb or '', ours.get('last_laptop_heartbeat') or '') or None; json.dump(ours, open('state.json', 'w', encoding='utf-8'), indent=2, ensure_ascii=False); open('state.json', 'a', encoding='utf-8').write('\n')"
+            if ! git diff --quiet state.json; then
+              git add state.json
+              git commit -m "chore: cloud fallback state update"
+              git push origin main
+            fi
           else
             echo "No changes to state.json"
           fi
