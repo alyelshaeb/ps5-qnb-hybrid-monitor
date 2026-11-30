@@ -192,17 +192,17 @@
     }
   },
   "consecutive_store_failures": {
-    "dubai_phone": 3,
+    "dubai_phone": 4,
     "vodafone_egypt": 0,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
     "amazon_eg": 0,
-    "noon_eg": 26,
+    "noon_eg": 27,
     "cairo_sales": 0,
     "games2egypt": 0,
-    "games_world_eg": 2,
+    "games_world_eg": 3,
     "elghazawy": 0
   },
   "store_failure_alerted_date": {
@@ -212,14 +212,12 @@
     "vodafone_egypt": "2026-11-30",
     "dubai_phone": "2026-11-30"
   },
-  "previous_check_timestamp": "2026-11-30T19:50:45Z",
-  "last_changes": [
-    "Amazon Egypt: price changed from 46,959 EGP to 51,000 EGP"
-  ],
-  "has_changes_from_previous": true,
+  "previous_check_timestamp": "2026-11-30T20:20:46Z",
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-11-30T20:25:29Z",
+    "audited_at_utc": "2026-11-30T20:55:29Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
@@ -234,11 +232,9 @@
       "games_world_eg",
       "noon_eg"
     ],
-    "new_ads_found": [
-      "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KTUXs7dnoqqVGFGZlw4-w4w.qL3SY8cFKpud252b8dfG1pCTtxid4K0EC_1k4YHDhbY&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1796070147&sr=8-2"
-    ]
+    "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-11-30T18:16:09Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-11-30T20:20:46Z"
+  "last_run_timestamp": "2026-11-30T20:50:44Z"
 }
