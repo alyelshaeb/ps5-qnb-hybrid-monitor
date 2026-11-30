@@ -198,11 +198,11 @@
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
-    "amazon_eg": 4,
-    "noon_eg": 10,
+    "amazon_eg": 5,
+    "noon_eg": 11,
     "cairo_sales": 0,
     "games2egypt": 0,
-    "games_world_eg": 10,
+    "games_world_eg": 11,
     "elghazawy": 0
   },
   "store_failure_alerted_date": {
@@ -210,12 +210,12 @@
     "noon_eg": "2026-11-30",
     "games_world_eg": "2026-11-30"
   },
-  "previous_check_timestamp": "2026-11-30T09:50:58Z",
+  "previous_check_timestamp": "2026-11-30T10:20:39Z",
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-11-30T10:25:16Z",
+    "audited_at_utc": "2026-11-30T10:55:34Z",
     "stores_rechecked": [
       "btech",
       "games2egypt",
@@ -234,5 +234,5 @@
   },
   "last_laptop_heartbeat": "2026-11-30T04:36:13Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-11-30T10:20:39Z"
+  "last_run_timestamp": "2026-11-30T10:50:53Z"
 }
