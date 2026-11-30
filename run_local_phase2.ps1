@@ -78,7 +78,7 @@ function Send-VerifiedTelegram {
 }
 
 function Test-ValidPs5SlimDisc1Tb {
-    param([string]$TitleAndSpecs, [bool]$IsVerifiedDirect = $false)
+    param([string]$TitleAndSpecs, [bool]$IsVerifiedDirect = $false, [string]$StoreKey = "")
     if (-not $TitleAndSpecs) { return $false }
     $lower = $TitleAndSpecs.ToLower()
     $hasPs5 = $lower.Contains("playstation 5") -or $lower.Contains("ps5") -or $lower.Contains("بلايستيشن 5")
@@ -95,6 +95,7 @@ function Test-ValidPs5SlimDisc1Tb {
     foreach ($term in $rejected) { if ($lower.Contains($term)) { return $false } }
     if ($lower.Contains("ps4") -and (-not $hasPs5)) { return $false }
     if ($IsVerifiedDirect) { return $hasPs5 }
+    if ($StoreKey -eq "noon_eg" -and $hasPs5 -and $hasSlim -and $hasDisc) { return $true }
     return ($hasPs5 -and $hasSlim -and $has1Tb -and $hasDisc)
 }
 
@@ -130,7 +131,7 @@ function Invoke-LiveSingleUrlRecheck {
     $directUrl = $StoreDefaults[$StoreKey].DirectUrl
     $isDirect = ($null -ne $directUrl -and ($Url.Split("#")[0] -eq $directUrl.Split("#")[0]))
     $identity = "$title $ldNames".Trim()
-    $validModel = if ($IsSearch) { $true } else { Test-ValidPs5SlimDisc1Tb -TitleAndSpecs $identity -IsVerifiedDirect $isDirect }
+    $validModel = if ($IsSearch) { $true } else { Test-ValidPs5SlimDisc1Tb -TitleAndSpecs $identity -IsVerifiedDirect $isDirect -StoreKey $StoreKey }
 
     $priceEgp = $null
     foreach ($obj in $ldList) {
@@ -261,12 +262,14 @@ foreach ($raw in @($Draft.qnb_offers.qnb_dec_2026_non_qualifying)) {
 
 # Check new QNB Dec news headlines
 $prevNewsSet = New-Object System.Collections.Generic.HashSet[string]
-foreach ($n in @($State.seen_offers.qnb_news_alerts)) { $null = $prevNewsSet.Add([string]$n) }
+foreach ($n in @($State.seen_offers.qnb_news_alerts)) {
+    if ($n -is [string] -and $n.StartsWith("http")) { $null = $prevNewsSet.Add([string]$n) }
+}
 $updatedNews = New-Object System.Collections.Generic.List[string]
 foreach ($n in $prevNewsSet) { $updatedNews.Add($n) }
 foreach ($nUrl in @($Draft.qnb_offers.qnb_news_alerts)) {
-    $nu = ([string]$nUrl).Trim()
-    if ($nu -and (-not $prevNewsSet.Contains($nu))) {
+    $nu = if ($nUrl -is [string]) { $nUrl.Trim() } else { "" }
+    if ($nu -and $nu.StartsWith("http") -and (-not $prevNewsSet.Contains($nu))) {
         $null = $prevNewsSet.Add($nu)
         $updatedNews.Add($nu)
         $alertsToSend.Add("<b>QNB DECEMBER OFFER NEWS HEADS-UP</b>`n<b>Link:</b> $nu")
@@ -310,15 +313,14 @@ foreach ($storeKey in $StoreDefaults.Keys) {
 
         if ($needsRecheck -and $finalUrl) {
             $recheckedStores.Add($storeKey)
-            $useSearch = ($storeKey -eq "noon_eg" -and $finalUrl -match "noon\.com")
-            $recheckTarget = if ($useSearch) { $cfg.SearchUrl } else { $finalUrl }
-            $p2 = Invoke-LiveSingleUrlRecheck -StoreKey $storeKey -Url $recheckTarget -IsSearch $useSearch
+            $useSearch = $false
+            $recheckTarget = $finalUrl
+            $p2 = Invoke-LiveSingleUrlRecheck -StoreKey $storeKey -Url $recheckTarget -IsSearch $false
 
-            if (-not $p2.reachable -or $p2.fetch_status -eq "blocked") {
-                # If Noon direct failed during recheck, try its search page as tie-breaker
-                if ($storeKey -eq "noon_eg" -and (-not $useSearch)) {
-                    $p2 = Invoke-LiveSingleUrlRecheck -StoreKey $storeKey -Url $cfg.SearchUrl -IsSearch $true
-                }
+            if ((-not $p2.reachable -or $p2.fetch_status -eq "blocked") -and $storeKey -eq "noon_eg") {
+                $useSearch = $true
+                $recheckTarget = $cfg.SearchUrl
+                $p2 = Invoke-LiveSingleUrlRecheck -StoreKey $storeKey -Url $recheckTarget -IsSearch $true
             }
 
             if (-not $p2.reachable -or $p2.fetch_status -eq "blocked") {
@@ -457,7 +459,7 @@ if ($alertsToSend.Count -gt 0) {
     $null = Send-VerifiedTelegram -MessageHtml $combined
 }
 
-function ConvertTo-SortedUniqueStrings {
+function New-SortedUniqueList {
     param([object]$Items)
     $set = New-Object System.Collections.Generic.HashSet[string]
     if ($null -ne $Items) {
@@ -469,26 +471,28 @@ function ConvertTo-SortedUniqueStrings {
     $arr = New-Object string[] $set.Count
     $set.CopyTo($arr)
     [Array]::Sort($arr)
-    return ,$arr
+    $list = New-Object System.Collections.Generic.List[string]
+    foreach ($a in $arr) { $list.Add($a) }
+    return ,$list
 }
 
 $auditObj = [ordered]@{
     phase2_passed        = $true
     audited_at_utc       = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-    stores_rechecked     = @(ConvertTo-SortedUniqueStrings $recheckedStores)
-    corrections_made     = @($correctionsMade.ToArray())
-    blocked_stores       = @(ConvertTo-SortedUniqueStrings $blockedStores)
-    new_ads_found        = @($newAdsFound.ToArray())
-    verified_alerts_sent = @($verifiedAlertsSent.ToArray())
+    stores_rechecked     = (New-SortedUniqueList $recheckedStores)
+    corrections_made     = (New-SortedUniqueList $correctionsMade)
+    blocked_stores       = (New-SortedUniqueList $blockedStores)
+    new_ads_found        = (New-SortedUniqueList $newAdsFound)
+    verified_alerts_sent = (New-SortedUniqueList $verifiedAlertsSent)
 }
 
 $auditJson = ($auditObj | ConvertTo-Json -Depth 6) + "`n"
 [System.IO.File]::WriteAllText($AuditFile, $auditJson, (New-Object System.Text.UTF8Encoding($false)))
 
-$State.seen_offers.qnb_nov_2026_18_24m = @(ConvertTo-SortedUniqueStrings $qualNov)
-$State.seen_offers.qnb_dec_2026_18_24m = @(ConvertTo-SortedUniqueStrings $qualDec)
-$State.seen_offers.qnb_dec_2026_non_qualifying = @(ConvertTo-SortedUniqueStrings $nonQual)
-$State.seen_offers.qnb_news_alerts = @(ConvertTo-SortedUniqueStrings $updatedNews)
+$State.seen_offers.qnb_nov_2026_18_24m = (New-SortedUniqueList $qualNov)
+$State.seen_offers.qnb_dec_2026_18_24m = (New-SortedUniqueList $qualDec)
+$State.seen_offers.qnb_dec_2026_non_qualifying = (New-SortedUniqueList $nonQual)
+$State.seen_offers.qnb_news_alerts = (New-SortedUniqueList $updatedNews)
 $State.pending_github_alert = $false
 $State.last_github_alert_summary = $null
 if ($sentFullOrOfferToday) {

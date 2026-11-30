@@ -1233,7 +1233,9 @@ def check_qnb_news_announcements(session: requests.Session) -> list[dict[str, st
     return findings
 
 
-def is_valid_ps5_slim_disc_1tb(title_and_specs: str, is_verified_direct: bool = False) -> bool:
+def is_valid_ps5_slim_disc_1tb(
+    title_and_specs: str, is_verified_direct: bool = False, store_key: str = ""
+) -> bool:
     """Enforce brand-new PS5 Slim Disc (CD) Edition 1TB (standalone or brand-new 1TB Disc bundle)."""
     lower = title_and_specs.lower()
     has_ps5 = (
@@ -1293,6 +1295,8 @@ def is_valid_ps5_slim_disc_1tb(title_and_specs: str, is_verified_direct: bool = 
     has_rejected = any(term in lower for term in rejected_terms) or ("ps4" in lower and not has_ps5)
     if is_verified_direct:
         return has_ps5 and not has_rejected
+    if store_key == "noon_eg" and has_ps5 and has_slim and has_disc and not has_rejected:
+        return True
     return has_ps5 and has_slim and has_1tb and has_disc and not has_rejected
 
 
@@ -1597,7 +1601,9 @@ def inspect_product_url(
 
     ld_names = " ".join(str(p.get("name", "")) for p in products)
     identity_blob = f"{title} {h1_text} {ld_names}".strip() or page_text[:1500]
-    valid_model = is_valid_ps5_slim_disc_1tb(identity_blob, is_verified_direct=is_verified_direct)
+    valid_model = is_valid_ps5_slim_disc_1tb(
+        identity_blob, is_verified_direct=is_verified_direct, store_key=store_key
+    )
     if price_egp is not None and price_egp < 30000:
         valid_model = False
 

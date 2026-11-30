@@ -145,7 +145,8 @@ function Parse-QnbOfferSnippet {
 function Test-ValidPs5SlimDisc1Tb {
     param(
         [string]$TitleAndSpecs,
-        [bool]$IsVerifiedDirect = $false
+        [bool]$IsVerifiedDirect = $false,
+        [string]$StoreKey = ""
     )
     if (-not $TitleAndSpecs) { return $false }
     $lower = $TitleAndSpecs.ToLower()
@@ -168,6 +169,7 @@ function Test-ValidPs5SlimDisc1Tb {
     if (-not $hasRejected -and $lower.Contains("ps4") -and (-not $hasPs5)) { $hasRejected = $true }
     if ($hasRejected) { return $false }
     if ($IsVerifiedDirect) { return $hasPs5 }
+    if ($StoreKey -eq "noon_eg" -and $hasPs5 -and $hasSlim -and $hasDisc) { return $true }
     return ($hasPs5 -and $hasSlim -and $has1Tb -and $hasDisc)
 }
 
@@ -255,7 +257,7 @@ function Evaluate-ProductBlock {
     if (-not $identity) { $identity = if ($visible.Length -gt 800) { $visible.Substring(0, 800) } else { $visible } }
 
     $priceEgp = Extract-PriceFromBlock -JsonLdObjects $ldObjs -Signals $signals -VisibleText $visible
-    $validModel = Test-ValidPs5SlimDisc1Tb -TitleAndSpecs $identity -IsVerifiedDirect $IsVerifiedDirect
+    $validModel = Test-ValidPs5SlimDisc1Tb -TitleAndSpecs $identity -IsVerifiedDirect $IsVerifiedDirect -StoreKey $StoreKey
     if ($null -ne $priceEgp -and $priceEgp -lt 30000.0) { $validModel = $false }
 
     $stockText = ("$signals $visible").ToLower()
@@ -481,16 +483,15 @@ foreach ($storeKey in $StoreConfig.Keys) {
         }
     }
 
-    # Search fallback for stores whose direct URL failed (e.g. Noon direct 403/timeout while noon_search loaded)
-    $searchBlockKey = if ($storeBlocks.ContainsKey("${storeKey}_search")) { "${storeKey}_search" } else { $storeKey }
-    $searchBlock = $storeBlocks[$searchBlockKey]
-    $anyValidReachable = @($candidates | Where-Object { $_.reachable -and $_.valid_model }).Count -gt 0
-    if ((-not $anyValidReachable) -and $searchBlock -and $searchBlock.FetchStatus -eq "OK") {
+    # Search fallback strictly for Noon when direct URL timed out while noon_search loaded
+    $searchBlock = $storeBlocks["${storeKey}_search"]
+    $anyValidInStock = @($candidates | Where-Object { $_.reachable -and $_.valid_model -and $_.in_stock }).Count -gt 0
+    if ($storeKey -eq "noon_eg" -and (-not $anyValidInStock) -and $searchBlock -and $searchBlock.FetchStatus -eq "OK") {
         $candUrls = @($searchBlock.PS5_Console_Candidates -split '\s*\|\s*')
         $chosenCandUrl = $cfg.SearchUrl
         foreach ($cu in $candUrls) {
             $cp = $cu -split " => ", 2
-            if ($cp.Count -eq 2 -and (Test-ValidPs5SlimDisc1Tb -TitleAndSpecs ($cp[0] + " " + $cp[1]) -IsVerifiedDirect $false)) {
+            if ($cp.Count -eq 2 -and (Test-ValidPs5SlimDisc1Tb -TitleAndSpecs ($cp[0] + " " + $cp[1]) -IsVerifiedDirect $false -StoreKey "noon_eg")) {
                 $chosenCandUrl = $cp[1].Trim()
                 break
             }
@@ -591,7 +592,7 @@ foreach ($storeKey in $StoreConfig.Keys) {
     }
 }
 
-$SortStringArray = {
+function New-CleanStringList {
     param([object]$Items)
     $set = New-Object System.Collections.Generic.HashSet[string]
     if ($null -ne $Items) {
@@ -603,7 +604,9 @@ $SortStringArray = {
     $arr = New-Object string[] $set.Count
     $set.CopyTo($arr)
     [Array]::Sort($arr)
-    return ,$arr
+    $outList = New-Object System.Collections.Generic.List[string]
+    foreach ($a in $arr) { $outList.Add($a) }
+    return ,$outList
 }
 
 $draft = [ordered]@{
@@ -613,14 +616,14 @@ $draft = [ordered]@{
     pending_github_alert_summary = $StateObj.last_github_alert_summary
     qnb_new_doc_links            = $qnbNewDocLinks
     qnb_offers                   = [ordered]@{
-        qnb_nov_2026_18_24m         = @(& $SortStringArray $qualNovSet)
-        qnb_dec_2026_18_24m         = @(& $SortStringArray $qualDecSet)
-        qnb_dec_2026_non_qualifying = @(& $SortStringArray $nonQualSet)
-        qnb_news_alerts             = @(& $SortStringArray $newsAlertUrls)
+        qnb_nov_2026_18_24m         = (New-CleanStringList $qualNovSet)
+        qnb_dec_2026_18_24m         = (New-CleanStringList $qualDecSet)
+        qnb_dec_2026_non_qualifying = (New-CleanStringList $nonQualSet)
+        qnb_news_alerts             = (New-CleanStringList $newsAlertUrls)
         evidence_notes              = ($evidenceNotes -join " | ")
     }
     stores                       = $draftStores
-    proposed_matches             = @($proposedMatches.ToArray())
+    proposed_matches             = $proposedMatches
 }
 
 $jsonOut = ($draft | ConvertTo-Json -Depth 10) + "`n"

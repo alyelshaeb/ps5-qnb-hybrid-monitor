@@ -7,37 +7,20 @@
     "last_github_alert_summary":  null,
     "seen_offers":  {
                         "qnb_dec_2026_18_24m":  [
-                                                    {
-                                                        "value":  [
 
-                                                                  ],
-                                                        "Count":  0
-                                                    }
                                                 ],
                         "qnb_nov_2026_18_24m":  [
-                                                    {
-                                                        "value":  [
-
-                                                                  ],
-                                                        "Count":  0
-                                                    }
+                                                    "2b_egypt:2026-11-30:18",
+                                                    "dream_2000:2026-11-30:18",
+                                                    "dubai_phone:2026-11-30:18,24",
+                                                    "vodafone_egypt:2026-11-30:18,24"
                                                 ],
                         "qnb_dec_2026_non_qualifying":  [
-                                                            {
-                                                                "value":  [
-
-                                                                          ],
-                                                                "Count":  0
-                                                            }
+                                                            "btech:2026-12-31:6,12",
+                                                            "raya:2026-12-31:6,12"
                                                         ],
                         "qnb_news_alerts":  [
-                                                {
-                                                    "value":  [
-                                                                  "@{value=System.Object[]; Count=0}",
-                                                                  "https://news.google.com/rss/articles/CBMipwJBVV95cUxNRWFPYnB2Y0J2WFNlYzRGVjI5WTVXR2hSQ1pKVmU0QlI0OS13UW1BV3QyQUpZWjVjS09YSDdyZDR5QlJJbVBUelg1cF91S25OeFp6WHZicEZpMzR3MjZTUEpvb3V2cXM0YWg4UUE3RE5RSkh6TGJMNlpJQmlfR3EyLUtqa2FVaHBnNk1NODIyQlltaDVGYk1PNUw0dHZocDRqSnFUc2tWUWw0VXlhcHdhTEpXdVFscjY2MGdxeEpHaGh1b2h1ZDNxeGoyZlpXVGFqZjlveS1RMV9VVlRKbnI2bF9URko3VlNMaWppQlNRemJpLWZILTFWTzIzYUhvTkVhUW0wSmhMWUlUakZaTlZYMC1rY2RmdWt5Z1FEc2ZSOFpETmhOSEZn?oc=5"
-                                                              ],
-                                                    "Count":  2
-                                                }
+                                                "https://news.google.com/rss/articles/CBMipwJBVV95cUxNRWFPYnB2Y0J2WFNlYzRGVjI5WTVXR2hSQ1pKVmU0QlI0OS13UW1BV3QyQUpZWjVjS09YSDdyZDR5QlJJbVBUelg1cF91S25OeFp6WHZicEZpMzR3MjZTUEpvb3V2cXM0YWg4UUE3RE5RSkh6TGJMNlpJQmlfR3EyLUtqa2FVaHBnNk1NODIyQlltaDVGYk1PNUw0dHZocDRqSnFUc2tWUWw0VXlhcHdhTEpXdVFscjY2MGdxeEpHaGh1b2h1ZDNxeGoyZlpXVGFqZjlveS1RMV9VVlRKbnI2bF9URko3VlNMaWppQlNRemJpLWZILTFWTzIzYUhvTkVhUW0wSmhMWUlUakZaTlZYMC1rY2RmdWt5Z1FEc2ZSOFpETmhOSEZn?oc=5"
                                             ]
                     },
     "seen_stock":  {
@@ -122,9 +105,9 @@
                                        "early_stock_alerted_key":  "noon_eg:46882"
                                    },
                        "cairo_sales":  {
-                                           "model":  "Search results for \"PlayStation 5\"",
-                                           "price_egp":  43990,
-                                           "url":  "https://cairosales.com/en/find?search_query=PlayStation+5\u0026orderby=quantity\u0026orderway=desc",
+                                           "model":  "No PS5 Slim Disc 1TB listed",
+                                           "price_egp":  null,
+                                           "url":  null,
                                            "lowest_seen_price_egp":  null,
                                            "last_price_drop_alerted_egp":  null,
                                            "in_stock":  false,
@@ -164,46 +147,10 @@
                    },
     "previous_check_timestamp":  "2026-11-30T03:28:05Z",
     "last_changes":  [
-                         "Amazon Egypt: back IN STOCK — 46,959 EGP",
-                         "QNB 18/24M offer ended at Dubai Phone",
-                         "QNB 18/24M offer ended at Vodafone Egypt",
-                         "QNB 18/24M offer ended at 2B Egypt",
-                         "QNB 18/24M offer ended at Dream 2000"
-                     ],
-    "has_changes_from_previous":  true,
-    "last_audit":  {
-                       "phase2_passed":  true,
-                       "audited_at_utc":  "2026-11-30T03:48:00Z",
-                       "stores_rechecked":  [
-                                                {
-                                                    "value":  [
-                                                                  "amazon_eg",
-                                                                  "btech",
-                                                                  "cairo_sales",
-                                                                  "games_world_eg",
-                                                                  "games2egypt"
-                                                              ],
-                                                    "Count":  5
-                                                }
-                                            ],
-                       "corrections_made":  [
-                                                "Cairo Sales: Phase 2 corrected stock from IN STOCK to Out of stock"
-                                            ],
-                       "blocked_stores":  [
-                                              {
-                                                  "value":  [
-                                                                "vodafone_egypt"
-                                                            ],
-                                                  "Count":  1
-                                              }
-                                          ],
-                       "new_ads_found":  [
-                                             "Games World Egypt: https://www.gamesworldegypt.com/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty"
-                                         ],
-                       "verified_alerts_sent":  [
 
-                                                ]
-                   },
+                     ],
+    "has_changes_from_previous":  false,
+    "last_audit":  null,
     "last_laptop_heartbeat":  "2026-11-30T03:48:00Z",
     "last_run_source":  "laptop",
     "last_run_timestamp":  "2026-11-30T03:48:00Z"
