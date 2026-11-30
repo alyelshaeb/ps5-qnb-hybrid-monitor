@@ -2,7 +2,7 @@ Run a fast live local AI verification for the Hybrid PS5 Slim Disc 1TB & QNB Egy
 Working directory: the repository containing `state.json`, `logs/latest_snapshot.txt`, and `.env`.
 
 ### SPEED RULE (CRITICAL)
-- Read `state.json` and `logs/latest_snapshot.txt` FIRST. `logs/latest_snapshot.txt` was just captured live from the user's home internet seconds ago and already contains QNB's main page, QNB PDF hashes/change flags, QNB December news headlines, Alexandria branch pickup matches, and rendered DOM text + `PS5_Links` for BOTH direct links AND live search pages across all 9 stores.
+- Read `state.json` and `logs/latest_snapshot.txt` FIRST. `logs/latest_snapshot.txt` was just captured live from the user's home internet seconds ago and already contains QNB's main page, QNB PDF hashes/change flags, QNB December news headlines, Alexandria branch pickup matches, and rendered DOM text + `PS5_Links` for BOTH direct links AND live search pages across all 12 stores.
 - **NEVER** render screenshots or re-scrape pages that succeeded in `logs/latest_snapshot.txt`. Only inspect an individual page or QNB PDF further if `ChangedSinceLastRun=True`, a newly listed PS5 Slim Disc 1TB bundle/name appears in `PS5_Links`, or a store (such as `vodafone_egypt` / `vodafone_search`) says `FAILED_TO_FETCH` in `logs/latest_snapshot.txt` (for Vodafone Egypt, check it cleanly via web search or targeted browser check).
 
 ### STRICT MONITORING CRITERIA (NEVER RELAX THESE)
@@ -23,7 +23,7 @@ From `logs/latest_snapshot.txt`:
 - Cross-reference every store's live stock in Step 3 against ALL active unexpired 18/24M QNB offers right now!
 - Check `=== QNB DECEMBER 2026 NEWS HEADLINES ===`: if a newly announced December 2026 QNB 18/24-month zero-fee offer appears (not already in `seen_offers.qnb_news_alerts`), send a `QNB DECEMBER OFFER NEWS HEADS-UP` Telegram alert and save it in `seen_offers.qnb_news_alerts`.
 
-### STEP 3 — Check All 9 Stores (Direct + Search + Alexandria Branch Pickup)
+### STEP 3 — Check All 12 Stores (Direct + Search + Alexandria Branch Pickup)
 From `logs/latest_snapshot.txt`, inspect BOTH the direct product page AND the store search/catalog results (`PS5_Links` + `VisibleText` + `Alexandria_Branch_Matches`) for every store:
 1. Dubai Phone (`dubai_phone` + `dubai_phone_search`)
 2. Vodafone Egypt (`vodafone_egypt` + `vodafone_search` — if `FAILED_TO_FETCH`, run a quick targeted check)
@@ -34,6 +34,9 @@ From `logs/latest_snapshot.txt`, inspect BOTH the direct product page AND the st
 7. Amazon Egypt (`amazon_eg` + `amazon_search`)
 8. Noon Egypt (`noon_eg` + `noon_search`)
 9. Cairo Sales (`cairo_sales`)
+10. Games2Egypt (`games2egypt`)
+11. Games World Egypt (`games_world_eg`)
+12. Elghazawy (`elghazawy` + `elghazawy_search`)
 
 Pay special attention to `Alexandria_Branch_Matches:` — if home delivery is Out of Stock, but an Alexandria branch (e.g., Smouha, San Stefano, City Centre, Sidi Gaber, Gleem, Louran, Miami, Roushdy) shows pickup stock, treat it as IN STOCK (Alexandria Branch Pickup)!
 Always pick the **lowest in-stock brand-new 1TB Disc price** between a store's direct page and its search results (for example, prefer B.TECH's direct 51,999 EGP listing over higher third-party sellers, and Amazon's direct 46,959 EGP listing over higher sellers).
@@ -57,4 +60,4 @@ Update `state.json` cleanly as valid JSON:
 - Set `last_laptop_heartbeat` and `last_run_timestamp` to the current UTC ISO-8601 timestamp (`YYYY-MM-DDTHH:MM:SSZ`) and `last_run_source` to `"laptop"`.
 - Preserve `last_daily_ping_date`, `consecutive_degraded_runs`, `last_health_alert_date`, and `telegram_last_update_id` (or set `last_daily_ping_date` to today's Cairo date `YYYY-MM-DD` if you sent a full Qualifying/Offer alert today).
 - Set `pending_github_alert` to `false` and `last_github_alert_summary` to `null`.
-- Update `seen_offers` (including `qnb_news_alerts`) and `seen_stock` for all 9 stores with current `price_egp`, `lowest_seen_price_egp` (minimum of previous lowest and current in-stock price), `last_price_drop_alerted_egp`, `in_stock`, `last_alerted_key`, and `early_stock_alerted_key`.
+- Update `seen_offers` (including `qnb_news_alerts`) and `seen_stock` for all 12 stores with current `price_egp`, `lowest_seen_price_egp` (minimum of previous lowest and current in-stock price), `last_price_drop_alerted_egp`, `in_stock`, `last_alerted_key`, and `early_stock_alerted_key`.

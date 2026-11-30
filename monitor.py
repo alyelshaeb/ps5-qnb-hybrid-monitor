@@ -160,6 +160,24 @@ TARGET_STORES = {
         "search_url": "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc",
         "slow_site": False,
     },
+    "games2egypt": {
+        "name": "Games2Egypt",
+        "direct_url": None,
+        "search_url": "https://www.games2egypt.com/playstation-5",
+        "slow_site": False,
+    },
+    "games_world_eg": {
+        "name": "Games World Egypt",
+        "direct_url": None,
+        "search_url": "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console",
+        "slow_site": False,
+    },
+    "elghazawy": {
+        "name": "Elghazawy",
+        "direct_url": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
+        "search_url": "https://elghazawy.com/en/search?keyword=PlayStation+5+Slim",
+        "slow_site": False,
+    },
 }
 
 STORE_DEFAULT_URLS = {
@@ -172,6 +190,9 @@ STORE_DEFAULT_URLS = {
     "dream_2000": "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
     "raya": "https://www.rayashop.com/en/game-consoles",
     "cairo_sales": "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc",
+    "games2egypt": "https://www.games2egypt.com/playstation-5",
+    "games_world_eg": "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console",
+    "elghazawy": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
 }
 
 STORE_QNB_OFFER_PAGES = {
@@ -207,6 +228,9 @@ STORE_DISPLAY_ORDER = [
     ("dream_2000", "Dream 2000"),
     ("raya", "Raya Shop"),
     ("cairo_sales", "Cairo Sales"),
+    ("games2egypt", "Games2Egypt"),
+    ("games_world_eg", "Games World Egypt"),
+    ("elghazawy", "Elghazawy"),
 ]
 
 QNB_DISPLAY_ORDER = [
@@ -219,8 +243,21 @@ QNB_DISPLAY_ORDER = [
     ("noon_eg", "Noon Egypt"),
     ("raya", "Raya Shop"),
     ("cairo_sales", "Cairo Sales"),
+    ("games2egypt", "Games2Egypt"),
+    ("games_world_eg", "Games World Egypt"),
+    ("elghazawy", "Elghazawy"),
     ("switch_plus", "Switch Plus"),
 ]
+
+TELEGRAM_INLINE_BUTTONS = {
+    "inline_keyboard": [
+        [
+            {"text": "Status", "callback_data": "cmd_status"},
+            {"text": "Full Report", "callback_data": "cmd_full"},
+            {"text": "Check Now", "callback_data": "cmd_check"},
+        ]
+    ]
+}
 
 BROWSER_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -456,7 +493,7 @@ def fetch_document(
     return soup.get_text(" ", strip=True), soup
 
 
-def send_telegram_message(text: str) -> bool:
+def send_telegram_message(text: str, with_buttons: bool = True) -> bool:
     """Send an HTML-formatted message via the Telegram Bot API."""
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
@@ -465,12 +502,14 @@ def send_telegram_message(text: str) -> bool:
         return False
 
     endpoint = f"https://api.telegram.org/bot{token}/sendMessage"
-    payload = {
+    payload: dict[str, Any] = {
         "chat_id": chat_id,
         "text": text,
         "parse_mode": "HTML",
         "disable_web_page_preview": True,
     }
+    if with_buttons:
+        payload["reply_markup"] = TELEGRAM_INLINE_BUTTONS
     try:
         resp = requests.post(endpoint, json=payload, timeout=15)
         resp.raise_for_status()
@@ -890,6 +929,9 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
                     "araby",
                     "amazon",
                     "noon",
+                    "elghazawy",
+                    "games2egypt",
+                    "gamesworld",
                 )
             ):
                 slug = re.sub(r"[^a-z0-9]+", "_", lower_href.rsplit("/", 1)[-1]).strip("_")
@@ -1023,6 +1065,9 @@ def check_qnb_news_announcements(session: requests.Session) -> list[dict[str, st
         "noon",
         "cairo sales",
         "switch plus",
+        "elghazawy",
+        "games2egypt",
+        "games world",
     )
 
     for feed_url in feeds:

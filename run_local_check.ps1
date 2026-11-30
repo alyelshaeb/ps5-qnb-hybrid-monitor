@@ -102,7 +102,16 @@ function Send-TelegramDirect {
         text                     = $MessageHtml
         parse_mode               = "HTML"
         disable_web_page_preview = $true
-    } | ConvertTo-Json -Compress
+        reply_markup             = @{
+            inline_keyboard = @(
+                @(
+                    @{ text = "Status"; callback_data = "cmd_status" },
+                    @{ text = "Full Report"; callback_data = "cmd_full" },
+                    @{ text = "Check Now"; callback_data = "cmd_check" }
+                )
+            )
+        }
+    } | ConvertTo-Json -Depth 6 -Compress
     try {
         $utf8Bytes = [System.Text.Encoding]::UTF8.GetBytes($body)
         $resp = Invoke-RestMethod -Uri "https://api.telegram.org/bot$($creds.Token)/sendMessage" -Method Post -ContentType "application/json; charset=utf-8" -Body $utf8Bytes -TimeoutSec 15
@@ -177,6 +186,9 @@ function Format-V2FullStatusHtml {
         "dream_2000"     = "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version"
         "raya"           = "https://www.rayashop.com/en/game-consoles"
         "cairo_sales"    = "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc"
+        "games2egypt"    = "https://www.games2egypt.com/playstation-5"
+        "games_world_eg" = "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console"
+        "elghazawy"      = "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01"
     }
     $storeOrder = [ordered]@{
         "btech"          = "B.TECH"
@@ -188,6 +200,9 @@ function Format-V2FullStatusHtml {
         "dream_2000"     = "Dream 2000"
         "raya"           = "Raya Shop"
         "cairo_sales"    = "Cairo Sales"
+        "games2egypt"    = "Games2Egypt"
+        "games_world_eg" = "Games World Egypt"
+        "elghazawy"      = "Elghazawy"
     }
     $qnbOrder = [ordered]@{
         "dubai_phone"    = "Dubai Phone"
@@ -199,6 +214,9 @@ function Format-V2FullStatusHtml {
         "noon_eg"        = "Noon Egypt"
         "raya"           = "Raya Shop"
         "cairo_sales"    = "Cairo Sales"
+        "games2egypt"    = "Games2Egypt"
+        "games_world_eg" = "Games World Egypt"
+        "elghazawy"      = "Elghazawy"
         "switch_plus"    = "Switch Plus"
     }
 
@@ -375,6 +393,9 @@ function Get-StateChanges {
         "dream_2000"     = "Dream 2000"
         "raya"           = "Raya Shop"
         "cairo_sales"    = "Cairo Sales"
+        "games2egypt"    = "Games2Egypt"
+        "games_world_eg" = "Games World Egypt"
+        "elghazawy"      = "Elghazawy"
     }
 
     foreach ($k in $storeOrder.Keys) {
@@ -413,6 +434,9 @@ function Get-StateChanges {
         "noon_eg"        = "Noon Egypt"
         "raya"           = "Raya Shop"
         "cairo_sales"    = "Cairo Sales"
+        "games2egypt"    = "Games2Egypt"
+        "games_world_eg" = "Games World Egypt"
+        "elghazawy"      = "Elghazawy"
         "switch_plus"    = "Switch Plus"
     }
     $prevQ = Get-ActiveQnbMap -StateObj $Prev -TodayCairo $TodayCairo

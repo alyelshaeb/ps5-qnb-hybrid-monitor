@@ -8,6 +8,9 @@ const STORE_ORDER = [
   ["dream_2000", "Dream 2000"],
   ["raya", "Raya Shop"],
   ["cairo_sales", "Cairo Sales"],
+  ["games2egypt", "Games2Egypt"],
+  ["games_world_eg", "Games World Egypt"],
+  ["elghazawy", "Elghazawy"],
 ];
 
 const QNB_DISPLAY_ORDER = [
@@ -20,6 +23,9 @@ const QNB_DISPLAY_ORDER = [
   ["noon_eg", "Noon Egypt"],
   ["raya", "Raya Shop"],
   ["cairo_sales", "Cairo Sales"],
+  ["games2egypt", "Games2Egypt"],
+  ["games_world_eg", "Games World Egypt"],
+  ["elghazawy", "Elghazawy"],
   ["switch_plus", "Switch Plus"],
 ];
 
@@ -33,6 +39,19 @@ const STORE_DEFAULT_URLS = {
   dream_2000: "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
   raya: "https://www.rayashop.com/en/game-consoles",
   cairo_sales: "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc",
+  games2egypt: "https://www.games2egypt.com/playstation-5",
+  games_world_eg: "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console",
+  elghazawy: "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
+};
+
+const INLINE_BUTTONS = {
+  inline_keyboard: [
+    [
+      { text: "Status", callback_data: "cmd_status" },
+      { text: "Full Report", callback_data: "cmd_full" },
+      { text: "Check Now", callback_data: "cmd_check" },
+    ],
+  ],
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -59,18 +78,33 @@ async function timingSafeSecretMatch(provided, expected) {
   return crypto.subtle.verify("HMAC", key, expectedMac, encoder.encode(provided));
 }
 
-async function sendTelegram(env, text) {
+async function sendTelegram(env, text, withButtons = true) {
+  const payload = {
+    chat_id: env.TELEGRAM_CHAT_ID,
+    text,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+  };
+  if (withButtons) {
+    payload.reply_markup = INLINE_BUTTONS;
+  }
   const resp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      chat_id: env.TELEGRAM_CHAT_ID,
-      text,
-      parse_mode: "HTML",
-      disable_web_page_preview: true,
-    }),
+    body: JSON.stringify(payload),
   });
   return resp.ok;
+}
+
+async function answerCallbackQuery(env, callbackQueryId) {
+  if (!callbackQueryId) return;
+  try {
+    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/answerCallbackQuery`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ callback_query_id: callbackQueryId }),
+    });
+  } catch {}
 }
 
 async function dispatchGitHubWorkflow(env, { force = false, notifyStatus = false } = {}) {
@@ -342,7 +376,7 @@ async function handleTelegramCommand(env, cmd) {
   if (cmd === "check" || cmd === "/check") {
     await sendTelegram(
       env,
-      "Got it! Starting a fresh online check of all 9 stores and QNB Egypt right now — I'll message you back as soon as it finishes (usually 2–4 minutes)."
+      "Got it! Starting a fresh online check of all 12 stores and QNB Egypt right now — I'll message you back as soon as it finishes (usually 2–4 minutes)."
     );
     const res = await dispatchGitHubWorkflow(env, { force: true, notifyStatus: true });
     if (!res.ok) {
@@ -374,7 +408,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.1" });
+      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.2" });
     }
 
     if (request.method === "POST" && url.pathname === "/telegram") {
@@ -389,6 +423,30 @@ export default {
         update = await request.json();
       } catch {
         return new Response("Bad Request", { status: 400 });
+      }
+
+      const cb = update?.callback_query;
+      if (cb) {
+        const cbChatId = String(cb.message?.chat?.id ?? cb.from?.id ?? "");
+        if (cbChatId !== String(env.TELEGRAM_CHAT_ID ?? "")) {
+          return new Response("OK", { status: 200 });
+        }
+        const cbMap = {
+          cmd_status: "status",
+          cmd_full: "full",
+          cmd_check: "check",
+        };
+        const mappedCmd = cbMap[String(cb.data || "").trim()];
+        ctx.waitUntil(
+          (async () => {
+            await answerCallbackQuery(env, cb.id);
+            if (mappedCmd) {
+              console.log(JSON.stringify({ event: "telegram_button", cmd: mappedCmd }));
+              await handleTelegramCommand(env, mappedCmd);
+            }
+          })()
+        );
+        return new Response("OK", { status: 200 });
       }
 
       const msg = update?.message;

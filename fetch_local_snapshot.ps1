@@ -282,6 +282,10 @@ $stores = [ordered]@{
     "noon_eg"            = @{ Url = "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab"; Timeout = 25000; Budget = 10000; IsSearch = $false; NoFallback = $false }
     "noon_search"        = @{ Url = "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Disc+1TB"; Timeout = 25000; Budget = 10000; IsSearch = $true; NoFallback = $false }
     "cairo_sales"        = @{ Url = "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "games2egypt"        = @{ Url = "https://www.games2egypt.com/playstation-5"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "games_world_eg"     = @{ Url = "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "elghazawy"          = @{ Url = "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
+    "elghazawy_search"   = @{ Url = "https://elghazawy.com/en/search?keyword=PlayStation+5+Slim"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
 }
 
 $lines.Add("=== TARGET STORE LIVE PAGES (DIRECT + SEARCH) ===")

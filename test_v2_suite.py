@@ -44,6 +44,9 @@ def build_base_state() -> dict:
             "dream_2000": {"price_egp": 57999.0, "in_stock": False},
             "raya": {"price_egp": None, "in_stock": False},
             "cairo_sales": {"price_egp": None, "in_stock": False},
+            "games2egypt": {"price_egp": 48499.0, "in_stock": True},
+            "games_world_eg": {"price_egp": 43499.0, "in_stock": True},
+            "elghazawy": {"price_egp": None, "in_stock": False},
         },
     }
 
@@ -158,8 +161,15 @@ def main() -> None:
     daily_msg = monitor.build_daily_checkin_message(s3, nov30_utc)
     assert daily_msg.startswith("<b>Good Morning — Daily 9:00 AM Check-In</b>\n\n<b>Current PS5 &amp; QNB Status</b>")
     assert "<b>Hourly Check:</b>" in daily_msg and "Dubai Phone — 2,167 EGP/mo (24M)</a> ✅" in daily_msg
-    print("[PASS] Case 7: Clickable IN STOCK / Deal Match links & V2 9:00 AM daily check-in")
-    print("ALL 7 V2.1 VERIFICATION CASES PASSED.")
+    assert "Games2Egypt" in msg1 and "Games World Egypt" in msg1 and "Elghazawy" in msg1
+    btns = monitor.TELEGRAM_INLINE_BUTTONS["inline_keyboard"][0]
+    assert [(b["text"], b["callback_data"]) for b in btns] == [
+        ("Status", "cmd_status"),
+        ("Full Report", "cmd_full"),
+        ("Check Now", "cmd_check"),
+    ]
+    print("[PASS] Case 7: 12 stores, clickable links, inline buttons & V2 9:00 AM daily check-in")
+    print("ALL 7 V2.2 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":
