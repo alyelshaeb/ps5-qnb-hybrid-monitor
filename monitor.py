@@ -1726,7 +1726,25 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
         return False, -1
 
     has_console_context = any(
-        w in lower for w in ("console", "slim", "cfi-2", "cfi2", "1tb", "1 tb", "1-tb", "standard", "disc", "cd", "جهاز")
+        w in lower
+        for w in (
+            "console",
+            "slim",
+            "cfi-2",
+            "cfi2",
+            "1tb",
+            "1 tb",
+            "1-tb",
+            "standard",
+            "disc",
+            "cd",
+            "جهاز",
+            "سليم",
+            "1 تيرا",
+            "1تيرا",
+            "الاقراص",
+            "أقراص",
+        )
     )
     if "dualsense" in lower and not has_console_context:
         return False, -1

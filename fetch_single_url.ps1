@@ -286,7 +286,7 @@ function Extract-Ps5Candidates {
 
         if ($combined -notmatch "playstation 5|playstation-5|ps5|بلايستيشن 5") { continue }
         if ($combined -match "digital edition|digital-edition|825gb|825 gb|825-gb|ps5 pro|ps5-pro|playstation 5 pro|playstation-5-pro|playstation 4|playstation-4|playstation4|\bps4\b|digital-console|digital console|refurbished|pre-owned|used|open box|controller for|controller-for|charging|cooling|stand|plate|cover|headset|portable ssd|external ssd|sandisk|vr2|ps-vr2|portal|psn|gift card|lunchbox|fc 27|fc24|fifa|wolverine|onimusha|control resonant|gran turismo|sackboy|uncharted|ratchet|xbox|nintendo|switch|meta quest|مستعمل|ديجيتال") { continue }
-        if ($combined -notmatch "console|slim|cfi-2|cfi2|1tb|1 tb|standard|disc|cd|جهاز") { continue }
+        if ($combined -notmatch "console|slim|cfi-2|cfi2|1tb|1 tb|standard|disc|cd|جهاز|سليم|1 تيرا|1تيرا|الاقراص|أقراص") { continue }
 
         if ($seen.Add($abs)) {
             $labelSrc = if ($inner) { $inner } elseif ($altText) { $altText } else { $slug.Trim() }
