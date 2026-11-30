@@ -153,7 +153,7 @@ function Test-ValidPs5SlimDisc1Tb {
     $hasPs5 = $lower.Contains("playstation 5") -or $lower.Contains("ps5") -or $lower.Contains("بلايستيشن 5")
     $hasSlim = $lower.Contains("slim") -or $lower.Contains("cfi-2") -or $lower.Contains("cfi2") -or $lower.Contains("سليم")
     $has1Tb = [regex]::IsMatch($lower, "\b1\s*(?:tb|terabyte)\b") -or $lower.Contains("1تيرا") -or $lower.Contains("1 تيرا")
-    $hasDisc = $lower.Contains("disc") -or $lower.Contains("disk") -or [regex]::IsMatch($lower, "\bcd\b") -or $lower.Contains("standard") -or $lower.Contains("cfi-2000a") -or $lower.Contains("cfi-2016a") -or $lower.Contains("cfi-2116")
+    $hasDisc = $lower.Contains("disc") -or $lower.Contains("disk") -or [regex]::IsMatch($lower, "\bcd\b") -or $lower.Contains("standard") -or $lower.Contains("cfi-2000a") -or $lower.Contains("cfi-2016a") -or $lower.Contains("cfi-2116") -or $lower.Contains("الاقراص") -or $lower.Contains("الأقراص") -or $lower.Contains("أقراص")
 
     $rejected = @(
         "digital edition", "825gb", "825 gb", "825-gb", "refurbished", "pre-owned", "used", "open box",
