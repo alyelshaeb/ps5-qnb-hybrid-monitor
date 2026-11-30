@@ -67,6 +67,7 @@ ALEXANDRIA_BRANCH_KEYWORDS = (
 
 QNB_PAGE_URL = "https://www.qnb.com.eg/sites/qnb/qnbegypt/page/en/enfreeinstall.html"
 QNB_SUMMARY_PDF_URL = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfreeinstallment"
+QNB_PAYMOB_PDF_URL = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enpaymo"
 
 QNB_MERCHANTS = {
     "vodafone_egypt": {
@@ -105,6 +106,18 @@ QNB_MERCHANTS = {
         "name": "Switch Plus",
         "pdf_url": "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enSwitchPlus",
     },
+    "raneen": {
+        "name": "Raneen",
+        "pdf_url": "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enraneenn",
+    },
+    "abdelaziz_stores": {
+        "name": "Abdelaziz Stores",
+        "pdf_url": "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enabdelazizstores",
+    },
+    "mobilaty": {
+        "name": "Mobilaty",
+        "pdf_url": "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enMobilaty",
+    },
 }
 
 QNB_PDF_LABELS = {
@@ -118,6 +131,10 @@ QNB_PDF_LABELS = {
     "enAmazon": "Amazon Egypt",
     "encairosales": "Cairo Sales",
     "enSwitchPlus": "Switch Plus",
+    "enraneenn": "Raneen",
+    "enpaymo": "QNB & Paymob (Miami Center & Partners)",
+    "enabdelazizstores": "Abdelaziz Stores",
+    "enMobilaty": "Mobilaty",
 }
 
 TARGET_STORES = {
@@ -234,6 +251,34 @@ TARGET_STORES = {
         ],
         "slow_site": False,
     },
+    "raneen": {
+        "name": "Raneen",
+        "direct_url": "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white",
+        "search_url": "https://www.raneen.com/en/catalogsearch/result/?q=playstation+5+slim",
+        "search_urls": [
+            "https://www.raneen.com/en/catalogsearch/result/?q=playstation+5+slim",
+        ],
+        "slow_site": False,
+    },
+    "miami_center": {
+        "name": "Miami Center",
+        "direct_url": None,
+        "search_url": "https://miamicenters.com/product-category/gameconsoles/playstation/",
+        "search_urls": [
+            "https://miamicenters.com/product-category/gameconsoles/playstation/",
+            "https://miamicenters.com/?s=playstation+5&post_type=product",
+        ],
+        "slow_site": False,
+    },
+    "carrefour_eg": {
+        "name": "Carrefour Egypt",
+        "direct_url": None,
+        "search_url": "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim",
+        "search_urls": [
+            "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim",
+        ],
+        "slow_site": False,
+    },
 }
 
 STORE_DEFAULT_URLS = {
@@ -249,6 +294,9 @@ STORE_DEFAULT_URLS = {
     "games2egypt": "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
     "games_world_eg": "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty",
     "elghazawy": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
+    "raneen": "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white",
+    "miami_center": "https://miamicenters.com/product-category/gameconsoles/playstation/",
+    "carrefour_eg": "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim",
 }
 
 STORE_QNB_OFFER_PAGES = {
@@ -287,6 +335,9 @@ STORE_DISPLAY_ORDER = [
     ("games2egypt", "Games2Egypt"),
     ("games_world_eg", "Games World Egypt"),
     ("elghazawy", "Elghazawy"),
+    ("raneen", "Raneen"),
+    ("miami_center", "Miami Center"),
+    ("carrefour_eg", "Carrefour Egypt"),
 ]
 
 QNB_DISPLAY_ORDER = [
@@ -303,6 +354,11 @@ QNB_DISPLAY_ORDER = [
     ("games_world_eg", "Games World Egypt"),
     ("elghazawy", "Elghazawy"),
     ("switch_plus", "Switch Plus"),
+    ("raneen", "Raneen"),
+    ("miami_center", "Miami Center"),
+    ("carrefour_eg", "Carrefour Egypt"),
+    ("abdelaziz_stores", "Abdelaziz Stores"),
+    ("mobilaty", "Mobilaty"),
 ]
 
 TELEGRAM_INLINE_BUTTONS = {
@@ -998,7 +1054,7 @@ def format_status_message(
                 ]
             )
         else:
-            lines.extend(["", "<i>Double-checked by Phase 2 (all 12 stores verified)</i>"])
+            lines.extend(["", "<i>Double-checked by Phase 2 (all 15 stores verified)</i>"])
 
     return "\n".join(lines)
 
@@ -1192,6 +1248,11 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
                         "elghazawy",
                         "games2egypt",
                         "gamesworld",
+                        "raneen",
+                        "abdelaziz",
+                        "paymo",
+                        "miami",
+                        "carrefour",
                     )
                 ):
                     slug = re.sub(r"[^a-z0-9]+", "_", lower_href.rsplit("/", 1)[-1]).strip("_")
@@ -1207,6 +1268,14 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
     if summary_text:
         qnb_fetched_any = True
         print(f"[INFO] Fetched QNB summary document ({len(summary_text)} chars).")
+
+    paymob_text, paymob_sha = fetch_pdf_bytes_and_text(session, browser, QNB_PAYMOB_PDF_URL)
+    if paymob_sha:
+        pdf_hashes["enpaymo"] = paymob_sha
+        pdf_urls["enpaymo"] = QNB_PAYMOB_PDF_URL
+    if paymob_text:
+        qnb_fetched_any = True
+        print(f"[INFO] Fetched QNB Paymob document ({len(paymob_text)} chars).")
 
     today_date = now.astimezone(CAIRO_TZ).date()
     for key, info in candidates.items():
@@ -1392,6 +1461,11 @@ def check_qnb_news_announcements(session: requests.Session) -> list[dict[str, st
         "elghazawy",
         "games2egypt",
         "games world",
+        "raneen",
+        "miami center",
+        "carrefour",
+        "abdelaziz",
+        "mobilaty",
     )
 
     for feed_url in feeds:
@@ -1870,6 +1944,9 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
         "/category/",
         "/sub-category/",
         "/collections/",
+        "/product-category/",
+        "$store",
+        "typedqueryurl",
         "/ps5-games",
         "/ps5-used-games",
         "/digital-card/",
@@ -2710,6 +2787,19 @@ def main() -> int:
                         "1. Confirm the box says brand-new PS5 Slim Disc (CD) 1TB (not Digital or 825GB).",
                         "2. Pay with your QNB Visa Platinum (QNB First) credit card.",
                         "3. Confirm 0% interest &amp; 0% admin fee at checkout (or send the SMS code to 1177 if required).",
+                        *(
+                            [
+                                "4. Dubai Phone reminder: 18/24M QNB works in branches only (online is 6M max) — call 15254 to confirm Alexandria branch stock first."
+                            ]
+                            if store_key == "dubai_phone"
+                            else (
+                                [
+                                    "4. Raneen reminder: QNB 18M works in branches only — call 16113 to confirm Alexandria branch stock first."
+                                ]
+                                if store_key == "raneen"
+                                else []
+                            )
+                        ),
                     ]
                 )
                 photo_alerts_to_send.append(

@@ -25,18 +25,24 @@ $StoreConfig = [ordered]@{
     "games2egypt"    = @{ Name = "Games2Egypt"; DirectUrl = "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty"; SearchUrl = "https://www.games2egypt.com/Category/3289/ps5-consoles" }
     "games_world_eg" = @{ Name = "Games World Egypt"; DirectUrl = "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty"; SearchUrl = "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console" }
     "elghazawy"      = @{ Name = "Elghazawy"; DirectUrl = "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01"; SearchUrl = "https://elghazawy.com/en/sub-category/playstation" }
+    "raneen"         = @{ Name = "Raneen"; DirectUrl = "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white"; SearchUrl = "https://www.raneen.com/en/catalogsearch/result/?q=playstation+5+slim" }
+    "miami_center"   = @{ Name = "Miami Center"; DirectUrl = $null; SearchUrl = "https://miamicenters.com/product-category/gameconsoles/playstation/" }
+    "carrefour_eg"   = @{ Name = "Carrefour Egypt"; DirectUrl = $null; SearchUrl = "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim" }
 }
 
 $QnbPdfMerchants = [ordered]@{
-    "envodaf"      = "vodafone_egypt"
-    "endubaiphone" = "dubai_phone"
-    "endream2000"  = "dream_2000"
-    "en2B"         = "2b_egypt"
-    "enraya"       = "raya"
-    "enbtech"      = "btech"
-    "enAmazon"     = "amazon_eg"
-    "encairosales" = "cairo_sales"
-    "enSwitchPlus" = "switch_plus"
+    "envodaf"           = "vodafone_egypt"
+    "endubaiphone"      = "dubai_phone"
+    "endream2000"       = "dream_2000"
+    "en2B"              = "2b_egypt"
+    "enraya"            = "raya"
+    "enbtech"           = "btech"
+    "enAmazon"          = "amazon_eg"
+    "encairosales"      = "cairo_sales"
+    "enSwitchPlus"      = "switch_plus"
+    "enraneenn"         = "raneen"
+    "enabdelazizstores" = "abdelaziz_stores"
+    "enMobilaty"        = "mobilaty"
 }
 
 function Extract-PdfPlainText {
@@ -489,13 +495,14 @@ foreach ($nl in $qnbNewsLines) {
     if ($parts.Count -ge 3) { $newsAlertUrls.Add($parts[2].Trim()) }
 }
 
-# Evaluate all 12 stores across Direct, Saved, NEW_AD_CANDIDATE, and Noon search fallback
+# Evaluate all 15 stores across Direct, Saved, NEW_AD_CANDIDATE, and Noon search fallback
 $draftStores = [ordered]@{}
 $proposedMatches = New-Object System.Collections.Generic.List[object]
 
 foreach ($storeKey in $StoreConfig.Keys) {
     $cfg = $StoreConfig[$storeKey]
-    $prevEntry = $StateObj.seen_stock.$storeKey
+    $prevProp = if ($StateObj -and $StateObj.seen_stock) { $StateObj.seen_stock.PSObject.Properties[$storeKey] } else { $null }
+    $prevEntry = if ($prevProp) { $prevProp.Value } else { $null }
     $candidates = New-Object System.Collections.Generic.List[object]
 
     if ($storeBlocks.ContainsKey($storeKey)) {
@@ -549,7 +556,7 @@ foreach ($storeKey in $StoreConfig.Keys) {
         if ($sbKey -eq $storeKey -or $sbKey -eq $savedBlockKey) { continue }
         $sb = $storeBlocks[$sbKey]
         $sbParent = if ($sb.ParentStore) { [string]$sb.ParentStore } else { "" }
-        $prefixMatch = ($sbParent -eq $storeKey) -or ((-not $sbParent) -and ($sbKey.StartsWith("${storeKey}_") -or ($storeKey -eq "vodafone_egypt" -and $sbKey.StartsWith("vodafone_")) -or ($storeKey -eq "amazon_eg" -and $sbKey.StartsWith("amazon_")) -or ($storeKey -eq "noon_eg" -and $sbKey.StartsWith("noon_")) -or ($storeKey -eq "games_world_eg" -and $sbKey.StartsWith("games_world_")) -or ($storeKey -eq "2b_egypt" -and $sbKey.StartsWith("2b_"))))
+        $prefixMatch = ($sbParent -eq $storeKey) -or ((-not $sbParent) -and ($sbKey.StartsWith("${storeKey}_") -or ($storeKey -eq "vodafone_egypt" -and $sbKey.StartsWith("vodafone_")) -or ($storeKey -eq "amazon_eg" -and $sbKey.StartsWith("amazon_")) -or ($storeKey -eq "noon_eg" -and $sbKey.StartsWith("noon_")) -or ($storeKey -eq "games_world_eg" -and $sbKey.StartsWith("games_world_")) -or ($storeKey -eq "2b_egypt" -and $sbKey.StartsWith("2b_")) -or ($storeKey -eq "carrefour_eg" -and $sbKey.StartsWith("carrefour_"))))
         if ($prefixMatch -and $sb.FetchStatus -eq "OK" -and ([string]$sb.VisibleText).Length -ge 800) {
             $searchBlockReachable = $true
             break

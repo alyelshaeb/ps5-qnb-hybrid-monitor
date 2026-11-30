@@ -11,6 +11,9 @@ const STORE_ORDER = [
   ["games2egypt", "Games2Egypt"],
   ["games_world_eg", "Games World Egypt"],
   ["elghazawy", "Elghazawy"],
+  ["raneen", "Raneen"],
+  ["miami_center", "Miami Center"],
+  ["carrefour_eg", "Carrefour Egypt"],
 ];
 
 const QNB_DISPLAY_ORDER = [
@@ -27,6 +30,11 @@ const QNB_DISPLAY_ORDER = [
   ["games_world_eg", "Games World Egypt"],
   ["elghazawy", "Elghazawy"],
   ["switch_plus", "Switch Plus"],
+  ["raneen", "Raneen"],
+  ["miami_center", "Miami Center"],
+  ["carrefour_eg", "Carrefour Egypt"],
+  ["abdelaziz_stores", "Abdelaziz Stores"],
+  ["mobilaty", "Mobilaty"],
 ];
 
 const STORE_DEFAULT_URLS = {
@@ -42,6 +50,9 @@ const STORE_DEFAULT_URLS = {
   games2egypt: "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
   games_world_eg: "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty",
   elghazawy: "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
+  raneen: "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white",
+  miami_center: "https://miamicenters.com/product-category/gameconsoles/playstation/",
+  carrefour_eg: "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim",
 };
 
 const INLINE_BUTTONS = {
@@ -346,7 +357,7 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
         `<i>Double-checked by Phase 2 (online blocked: ${escapeHtml(blockedNames.join(", "))} — kept last confirmed status)</i>`
       );
     } else {
-      lines.push("<i>Double-checked by Phase 2 (all 12 stores verified)</i>");
+      lines.push("<i>Double-checked by Phase 2 (all 15 stores verified)</i>");
     }
   }
 
@@ -392,7 +403,7 @@ async function handleTelegramCommand(env, cmd) {
   if (cmd === "check" || cmd === "/check") {
     await sendTelegram(
       env,
-      "Got it! Starting a fresh online check of all 12 stores and QNB Egypt right now — I'll message you back as soon as it finishes (usually 2–4 minutes)."
+      "Got it! Starting a fresh online check of all 15 stores and QNB Egypt right now — I'll message you back as soon as it finishes (usually 2–4 minutes)."
     );
     const res = await dispatchGitHubWorkflow(env, { force: true, notifyStatus: true });
     if (!res.ok) {
@@ -454,7 +465,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.5" });
+      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.6" });
     }
 
     if (request.method === "POST" && url.pathname === "/telegram") {

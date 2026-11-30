@@ -1,4 +1,4 @@
-"""Verification suite for PS5 & QNB V2.5 (all 16 cases)."""
+"""Verification suite for PS5 & QNB V2.6 (all 17 cases)."""
 
 from __future__ import annotations
 
@@ -49,6 +49,9 @@ def build_base_state() -> dict:
             "games2egypt": {"price_egp": 48499.0, "in_stock": True},
             "games_world_eg": {"price_egp": 43499.0, "in_stock": True},
             "elghazawy": {"price_egp": None, "in_stock": False},
+            "raneen": {"price_egp": 49514.0, "in_stock": True},
+            "miami_center": {"price_egp": None, "in_stock": False},
+            "carrefour_eg": {"price_egp": None, "in_stock": False},
         },
     }
 
@@ -164,6 +167,7 @@ def main() -> None:
     assert daily_msg.startswith("<b>Good Morning — Daily 9:00 AM Check-In</b>\n\n<b>Current PS5 &amp; QNB Status</b>")
     assert "<b>Hourly Check:</b>" in daily_msg and "Dubai Phone — 2,167 EGP/mo (24M)</a> ✅" in daily_msg
     assert "Games2Egypt" in msg1 and "Games World Egypt" in msg1 and "Elghazawy" in msg1
+    assert "Raneen" in msg1 and "Miami Center" in msg1 and "Carrefour Egypt" in msg1
     btns = monitor.TELEGRAM_INLINE_BUTTONS["inline_keyboard"][0]
     assert [(b["text"], b["callback_data"]) for b in btns] == [
         ("Status", "cmd_status"),
@@ -368,7 +372,7 @@ def main() -> None:
     assert "<i>Double-checked by Phase 2 (online blocked: Amazon Egypt — kept last confirmed status)</i>" in full_12_blocked
     s12["last_audit"] = {"phase2_passed": True, "blocked_stores": []}
     full_12_clean = monitor.format_status_message(s12, force_full=True, now=nov30_utc)
-    assert "<i>Double-checked by Phase 2 (all 12 stores verified)</i>" in full_12_clean
+    assert "<i>Double-checked by Phase 2 (all 15 stores verified)</i>" in full_12_clean
     print("[PASS] Case 12: Phase 2 audit line in full message while preserving compact 3-line message")
 
     # Case 13: Games2Egypt 38699 footer trap & explicit OutOfStock + Notify me rejection vs real Alexandria pickup
@@ -465,7 +469,20 @@ def main() -> None:
     cf3, nl3, _, _ = monitor.detect_qnb_flyer_and_partner_changes(seen_q, updated_hashes_in, updated_links_in)
     assert cf3 == [] and nl3 == []
     print("[PASS] Case 16: QNB flyer SHA256 diff & new partner link alert once without duplicate spam")
-    print("ALL 16 V2.5 VERIFICATION CASES PASSED.")
+
+    # Case 17: New stores (Raneen Disc 1TB ok, Carrefour 825GB rejected) & candidate URL filtering (keep parens, block $store/product-category)
+    assert monitor.is_valid_ps5_slim_disc_1tb("Sony PlayStation 5 Slim Disc Edition Console with Controller, 1TB SSD, UAE Version, CFI-2000 - White") is True
+    assert monitor.is_valid_ps5_slim_disc_1tb("Sony PlayStation 5 Console , PS5 Disc Version With Controller The 825GB SSD allows ultra-fast load times") is False
+    ok_r_bad, _ = monitor._score_search_candidate("playstation 5 slim", "https://www.raneen.com/en/catalogsearch/result/$store.vertexSearch.typedQueryUrl()")
+    assert ok_r_bad is False
+    ok_m_bad, _ = monitor._score_search_candidate("PS5 Accessories", "https://miamicenters.com/product-category/gameconsoles/ps5-accessories/")
+    assert ok_m_bad is False
+    ok_dp_good, _ = monitor._score_search_candidate("Sony PlayStation 5 Slim Standard Edition 1TB", "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)")
+    assert ok_dp_good is True
+    ok_gw_good, _ = monitor._score_search_candidate("Sony PlayStation 5 Slim Console (Disc Edition) - 1TB", "https://www.gamesworldegypt.com/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty")
+    assert ok_gw_good is True
+    print("[PASS] Case 17: Raneen Disc 1TB accepted, Carrefour 825GB rejected & URL filter preserves parens while dropping template/category links")
+    print("ALL 17 V2.6 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

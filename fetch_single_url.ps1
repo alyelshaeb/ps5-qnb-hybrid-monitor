@@ -276,7 +276,7 @@ function Extract-Ps5Candidates {
             continue
         }
         $lowUrl = $abs.ToLower()
-        if ($lowUrl -match 'ap/signin|ap/register|customerreviews|/ar/|members/login|\brh=|\bordered=|\bsort=|search\?page=|/category/|/sub-category/|/collections/|/ps5-games|/ps5-used-games|/digital-card/') { continue }
+        if ($lowUrl -match 'ap/signin|ap/register|customerreviews|/ar/|members/login|\brh=|\bordered=|\bsort=|search\?page=|/category/|/sub-category/|/collections/|/product-category/|\$store|typedqueryurl|/ps5-games|/ps5-used-games|/digital-card/') { continue }
 
         $altMatches = [regex]::Matches($m.Groups[2].Value, '(?is)\balt=["'']([^"'']+)["'']')
         $altText = ($altMatches | ForEach-Object { [System.Net.WebUtility]::HtmlDecode($_.Groups[1].Value.Trim()) }) -join " "

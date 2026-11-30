@@ -195,6 +195,9 @@ function Format-V2FullStatusHtml {
         "games2egypt"    = "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty"
         "games_world_eg" = "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty"
         "elghazawy"      = "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01"
+        "raneen"         = "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white"
+        "miami_center"   = "https://miamicenters.com/product-category/gameconsoles/playstation/"
+        "carrefour_eg"   = "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim"
     }
     $storeOrder = [ordered]@{
         "btech"          = "B.TECH"
@@ -209,21 +212,29 @@ function Format-V2FullStatusHtml {
         "games2egypt"    = "Games2Egypt"
         "games_world_eg" = "Games World Egypt"
         "elghazawy"      = "Elghazawy"
+        "raneen"         = "Raneen"
+        "miami_center"   = "Miami Center"
+        "carrefour_eg"   = "Carrefour Egypt"
     }
     $qnbOrder = [ordered]@{
-        "dubai_phone"    = "Dubai Phone"
-        "vodafone_egypt" = "Vodafone Egypt"
-        "2b_egypt"       = "2B Egypt"
-        "dream_2000"     = "Dream 2000"
-        "btech"          = "B.TECH"
-        "amazon_eg"      = "Amazon Egypt"
-        "noon_eg"        = "Noon Egypt"
-        "raya"           = "Raya Shop"
-        "cairo_sales"    = "Cairo Sales"
-        "games2egypt"    = "Games2Egypt"
-        "games_world_eg" = "Games World Egypt"
-        "elghazawy"      = "Elghazawy"
-        "switch_plus"    = "Switch Plus"
+        "dubai_phone"      = "Dubai Phone"
+        "vodafone_egypt"   = "Vodafone Egypt"
+        "2b_egypt"         = "2B Egypt"
+        "dream_2000"       = "Dream 2000"
+        "btech"            = "B.TECH"
+        "amazon_eg"        = "Amazon Egypt"
+        "noon_eg"          = "Noon Egypt"
+        "raya"             = "Raya Shop"
+        "cairo_sales"      = "Cairo Sales"
+        "games2egypt"      = "Games2Egypt"
+        "games_world_eg"   = "Games World Egypt"
+        "elghazawy"        = "Elghazawy"
+        "switch_plus"      = "Switch Plus"
+        "raneen"           = "Raneen"
+        "miami_center"     = "Miami Center"
+        "carrefour_eg"     = "Carrefour Egypt"
+        "abdelaziz_stores" = "Abdelaziz Stores"
+        "mobilaty"         = "Mobilaty"
     }
 
     $qualMap = Get-ActiveQnbMap -StateObj $StateObj -TodayCairo $TodayCairo
@@ -338,7 +349,7 @@ function Format-V2FullStatusHtml {
         if ($blockedList.Count -gt 0) {
             $lines.Add("<i>Double-checked by Phase 2 (online blocked: $(Escape-HtmlText ($blockedList -join ', ')) — kept last confirmed status)</i>")
         } else {
-            $lines.Add("<i>Double-checked by Phase 2 (all 12 stores verified)</i>")
+            $lines.Add("<i>Double-checked by Phase 2 (all 15 stores verified)</i>")
         }
     }
     return ($lines -join "`n")
@@ -421,6 +432,9 @@ function Get-StateChanges {
         "games2egypt"    = "Games2Egypt"
         "games_world_eg" = "Games World Egypt"
         "elghazawy"      = "Elghazawy"
+        "raneen"         = "Raneen"
+        "miami_center"   = "Miami Center"
+        "carrefour_eg"   = "Carrefour Egypt"
     }
 
     foreach ($k in $storeOrder.Keys) {
@@ -460,9 +474,14 @@ function Get-StateChanges {
         "raya"           = "Raya Shop"
         "cairo_sales"    = "Cairo Sales"
         "games2egypt"    = "Games2Egypt"
-        "games_world_eg" = "Games World Egypt"
-        "elghazawy"      = "Elghazawy"
-        "switch_plus"    = "Switch Plus"
+        "games_world_eg"   = "Games World Egypt"
+        "elghazawy"        = "Elghazawy"
+        "switch_plus"      = "Switch Plus"
+        "raneen"           = "Raneen"
+        "miami_center"     = "Miami Center"
+        "carrefour_eg"     = "Carrefour Egypt"
+        "abdelaziz_stores" = "Abdelaziz Stores"
+        "mobilaty"         = "Mobilaty"
     }
     $prevQ = Get-ActiveQnbMap -StateObj $Prev -TodayCairo $TodayCairo
     $currQ = Get-ActiveQnbMap -StateObj $Curr -TodayCairo $TodayCairo
@@ -580,7 +599,7 @@ try {
         exit 1
     }
 
-    Write-Log "Step 2: Capturing live home-IP snapshot of QNB, store bank pages, and all 12 stores..."
+    Write-Log "Step 2: Capturing live home-IP snapshot of QNB, store bank pages, and all 15 stores..."
     $SnapshotScript = Join-Path $RepoRoot "fetch_local_snapshot.ps1"
     if (Test-Path $SnapshotScript) {
         $snapExit = Invoke-Native -FilePath "powershell.exe" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $SnapshotScript) -LogPrefix "snapshot"
@@ -649,11 +668,13 @@ try {
 
         $requiredStores = @(
             "btech", "amazon_eg", "noon_eg", "dubai_phone", "vodafone_egypt", "2b_egypt",
-            "dream_2000", "raya", "cairo_sales", "games2egypt", "games_world_eg", "elghazawy"
+            "dream_2000", "raya", "cairo_sales", "games2egypt", "games_world_eg", "elghazawy",
+            "raneen", "miami_center", "carrefour_eg"
         )
         $sanityOk = $true
         foreach ($rk in $requiredStores) {
-            $entry = $StateObj.seen_stock.$rk
+            $entryProp = if ($StateObj.seen_stock) { $StateObj.seen_stock.PSObject.Properties[$rk] } else { $null }
+            $entry = if ($entryProp) { $entryProp.Value } else { $null }
             if (-not $entry) {
                 Write-Log "ERROR: state.json missing store '$rk' after Phase 2."
                 $sanityOk = $false

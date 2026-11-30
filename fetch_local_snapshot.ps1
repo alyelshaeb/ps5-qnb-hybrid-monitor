@@ -282,7 +282,7 @@ function Extract-Ps5Candidates {
             continue
         }
         $lowUrl = $abs.ToLower()
-        if ($lowUrl -match 'ap/signin|ap/register|customerreviews|/ar/|members/login|\brh=|\bordered=|\bsort=|search\?page=|/category/|/sub-category/|/collections/|/ps5-games|/ps5-used-games|/digital-card/') { continue }
+        if ($lowUrl -match 'ap/signin|ap/register|customerreviews|/ar/|members/login|\brh=|\bordered=|\bsort=|search\?page=|/category/|/sub-category/|/collections/|/product-category/|\$store|typedqueryurl|/ps5-games|/ps5-used-games|/digital-card/') { continue }
 
         $altMatches = [regex]::Matches($m.Groups[2].Value, '(?is)\balt=["'']([^"'']+)["'']')
         $altText = ($altMatches | ForEach-Object { [System.Net.WebUtility]::HtmlDecode($_.Groups[1].Value.Trim()) }) -join " "
@@ -478,6 +478,7 @@ if (-not $qnbHtml -or $qnbHtml.Length -lt 500) {
 $knownPdfDocs = @(
     "enfreeinstallment", "envodaf", "endubaiphone", "endream2000", "en2B",
     "enraya", "enbtech", "enAmazon", "encairosales", "enSwitchPlus",
+    "enraneenn", "enpaymo",
     "enGeideaInstallments", "enMobilaty", "enLinkem", "enelaraby", "enabdelazizstores", "enfresh"
 )
 $brandNewDocLinks = New-Object System.Collections.Generic.List[string]
@@ -530,6 +531,10 @@ $qnbDocs = [ordered]@{
     "enAmazon"          = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enAmazon"
     "encairosales"      = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/encairosales"
     "enSwitchPlus"      = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enSwitchPlus"
+    "enraneenn"         = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enraneenn"
+    "enpaymo"           = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enpaymo"
+    "enabdelazizstores" = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enabdelazizstores"
+    "enMobilaty"        = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enMobilaty"
 }
 
 $lines.Add("=== QNB MERCHANT PDFS ===")
@@ -614,7 +619,7 @@ foreach ($feed in $rssFeeds) {
                 $t = "$($item.title)".Trim()
                 $hasInstallment = $t -match "(?i)installment|تقسيط|بدون فوائد|triple zero|free installment"
                 $hasDec = ($t -match "(?i)december|dec|ديسمبر") -or ($t -match "2026" -and $hasInstallment)
-                $hasZeroOrStore = $t -match "(?i)0%|zero|بدون فوائد|بدون مصاريف|\b18\b|\b24\b|vodafone|dubai phone|\b2b\b|dream 2000|raya|b\.?tech|amazon|noon|cairo sales|switch plus|games2egypt|elghazawy"
+                $hasZeroOrStore = $t -match "(?i)0%|zero|بدون فوائد|بدون مصاريف|\b18\b|\b24\b|vodafone|dubai phone|\b2b\b|dream 2000|raya|b\.?tech|amazon|noon|cairo sales|switch plus|games2egypt|elghazawy|raneen|miami center|carrefour|abdelaziz|mobilaty"
                 if ($t -match "(?i)qnb" -and $hasDec -and $hasInstallment -and $hasZeroOrStore) {
                     $lines.Add("News: $t | $($item.pubDate) | $($item.link)")
                     $newsAdded += 1
@@ -657,6 +662,11 @@ $stores = [ordered]@{
     "elghazawy"             = @{ Store = "elghazawy"; Url = "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
     "elghazawy_category"    = @{ Store = "elghazawy"; Url = "https://elghazawy.com/en/sub-category/playstation"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
     "elghazawy_search"      = @{ Store = "elghazawy"; Url = "https://elghazawy.com/en/search?keyword=PlayStation+5+Slim"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "raneen"                = @{ Store = "raneen"; Url = "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white"; Timeout = 25000; Budget = 8000; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
+    "raneen_search"         = @{ Store = "raneen"; Url = "https://www.raneen.com/en/catalogsearch/result/?q=playstation+5+slim"; Timeout = 25000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "miami_center_category" = @{ Store = "miami_center"; Url = "https://miamicenters.com/product-category/gameconsoles/playstation/"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "miami_center_search"   = @{ Store = "miami_center"; Url = "https://miamicenters.com/?s=playstation+5&post_type=product"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "carrefour_search"      = @{ Store = "carrefour_eg"; Url = "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim"; Timeout = 25000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
     "vodafone_egypt"        = @{ Store = "vodafone_egypt"; Url = "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty"; Timeout = 25000; Budget = 6000; IsSearch = $false; NoFallback = $false; AllowHttp2 = $true }
 }
 

@@ -35,6 +35,9 @@ $StoreDefaults = [ordered]@{
     "games2egypt"    = @{ Name = "Games2Egypt"; DirectUrl = "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty"; SearchUrl = "https://www.games2egypt.com/Category/3289/ps5-consoles" }
     "games_world_eg" = @{ Name = "Games World Egypt"; DirectUrl = "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty"; SearchUrl = "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console" }
     "elghazawy"      = @{ Name = "Elghazawy"; DirectUrl = "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01"; SearchUrl = "https://elghazawy.com/en/sub-category/playstation" }
+    "raneen"         = @{ Name = "Raneen"; DirectUrl = "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white"; SearchUrl = "https://www.raneen.com/en/catalogsearch/result/?q=playstation+5+slim" }
+    "miami_center"   = @{ Name = "Miami Center"; DirectUrl = $null; SearchUrl = "https://miamicenters.com/product-category/gameconsoles/playstation/" }
+    "carrefour_eg"   = @{ Name = "Carrefour Egypt"; DirectUrl = $null; SearchUrl = "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim" }
 }
 
 function Escape-HtmlText {
@@ -303,6 +306,10 @@ $QnbPdfFriendlyNames = [ordered]@{
     "enAmazon"          = "Amazon Egypt"
     "encairosales"      = "Cairo Sales"
     "enSwitchPlus"      = "Switch Plus"
+    "enraneenn"         = "Raneen"
+    "enpaymo"           = "QNB & Paymob (Miami Center & Partners)"
+    "enabdelazizstores" = "Abdelaziz Stores"
+    "enMobilaty"        = "Mobilaty"
 }
 
 $prevPdfHashes = [ordered]@{}
@@ -447,11 +454,12 @@ foreach ($nUrl in @($Draft.qnb_offers.qnb_news_alerts)) {
 
 $sentFullOrOfferToday = $false
 
-# 2. Independently Audit All 12 Stores (with Live Re-Fetch for every IN STOCK / flipped / price-changed / new-ad store)
+# 2. Independently Audit All 15 Stores (with Live Re-Fetch for every IN STOCK / flipped / price-changed / new-ad store)
 foreach ($storeKey in $StoreDefaults.Keys) {
     $cfg = $StoreDefaults[$storeKey]
     $p1 = $Draft.stores.$storeKey
-    $prev = $State.seen_stock.$storeKey
+    $prevProp = if ($State -and $State.seen_stock) { $State.seen_stock.PSObject.Properties[$storeKey] } else { $null }
+    $prev = if ($prevProp) { $prevProp.Value } else { $null }
 
     $finalModel = if ($p1 -and $p1.model) { [string]$p1.model } elseif ($prev -and $prev.model) { [string]$prev.model } else { "No PS5 Slim Disc 1TB listed" }
     $finalPrice = if ($p1 -and $null -ne $p1.price_egp) { [double]$p1.price_egp } elseif ($prev -and $null -ne $prev.price_egp) { [double]$prev.price_egp } else { $null }
@@ -549,6 +557,12 @@ foreach ($storeKey in $StoreDefaults.Keys) {
             $sentFullOrOfferToday = $true
             $priceFmt = $finalPrice.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
             $moFmt = $matchedOffer.monthly.ToString("N2", [System.Globalization.CultureInfo]::InvariantCulture)
+            $branchReminder = ""
+            if ($storeKey -eq "dubai_phone") {
+                $branchReminder = "`n4. Dubai Phone reminder: 18/24M QNB works in branches only (online is 6M max) — call 15254 to confirm Alexandria branch stock first."
+            } elseif ($storeKey -eq "raneen") {
+                $branchReminder = "`n4. Raneen reminder: QNB 18M works in branches only — call 16113 to confirm Alexandria branch stock first."
+            }
             $fullCaption = (
                 "<b>PS5 SLIM DISC 1TB IN STOCK + QNB TRIPLE ZERO</b>`n" +
                 "<b>Store:</b> $(Escape-HtmlText $cfg.Name)`n" +
@@ -562,7 +576,8 @@ foreach ($storeKey in $StoreDefaults.Keys) {
                 "<b>Quick Buy Checklist:</b>`n" +
                 "1. Confirm the box says brand-new PS5 Slim Disc (CD) 1TB (not Digital or 825GB).`n" +
                 "2. Pay with your QNB Visa Platinum (QNB First) credit card.`n" +
-                "3. Confirm 0% interest &amp; 0% admin fee at checkout (or send the SMS code to 1177 if required)."
+                "3. Confirm 0% interest &amp; 0% admin fee at checkout (or send the SMS code to 1177 if required)." +
+                $branchReminder
             )
             $photoAlertsToSend.Add(@{ StoreKey = $storeKey; StoreName = $cfg.Name; Url = $finalUrl; Caption = $fullCaption })
             $verifiedAlertsSent.Add("Full Match: $($cfg.Name) ($priceFmt EGP, $($matchedOffer.tenure)M)")
@@ -607,7 +622,7 @@ foreach ($storeKey in $StoreDefaults.Keys) {
         $newLowest = if ($null -ne $prevLowest) { [Math]::Min($prevLowest, $finalPrice) } else { $finalPrice }
     }
 
-    $State.seen_stock.$storeKey = [ordered]@{
+    $State.seen_stock | Add-Member -NotePropertyName $storeKey -NotePropertyValue ([ordered]@{
         model                       = $finalModel
         price_egp                   = $finalPrice
         url                         = $finalUrl
@@ -616,7 +631,7 @@ foreach ($storeKey in $StoreDefaults.Keys) {
         in_stock                    = $finalInStock
         last_alerted_key            = $lastAlertKey
         early_stock_alerted_key     = $earlyAlertKey
-    }
+    }) -Force
 }
 
 # 3. 3-Strike Per-Store Failure Watchdog ("Store Changed Its Website" Early Warning)
