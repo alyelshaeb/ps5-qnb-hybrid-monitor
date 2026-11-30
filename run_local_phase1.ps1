@@ -157,10 +157,12 @@ function Test-ValidPs5SlimDisc1Tb {
 
     $rejected = @(
         "digital edition", "825gb", "825 gb", "825-gb", "refurbished", "pre-owned", "used", "open box",
+        "open sealed", "open-sealed", "opensealed", "open-box", "display unit", "display-unit",
+        "demo unit", "demo-unit", "floor model", "pre owned", "preowned", "like new", "second hand", "secondhand",
         "ps5 pro", "playstation 5 pro", "portable ssd", "external ssd", "sandisk", "headset",
         "charging station", "charging dock only", "faceplate", "console cover", "carrying bag",
         "controller for playstation", "wireless controller for", "gift card", "voucher only",
-        "مستعمل", "ديجيتال", "نسخة رقمية"
+        "مستعمل", "ديجيتال", "نسخة رقمية", "مفتوح", "جهاز عرض", "قطعة عرض", "كسر زيرو"
     )
     $hasRejected = $false
     foreach ($term in $rejected) {
@@ -341,8 +343,12 @@ $storeBlocks = @{}
 $newAdBlocks = @{}
 $qnbPageBlocks = @{}
 $qnbPdfStatus = @{}
+$qnbPdfHashes = [ordered]@{}
+$qnbPdfMeta = [ordered]@{}
 $qnbNewsLines = New-Object System.Collections.Generic.List[string]
 $qnbNewDocLinks = ""
+$qnbAllDocLinksList = New-Object System.Collections.Generic.List[string]
+$qnbBrandNewDocLinksList = New-Object System.Collections.Generic.List[string]
 
 $currentSection = ""
 $currentBlock = $null
@@ -355,14 +361,14 @@ foreach ($line in $SnapLines) {
     }
     if ($line -match '^--- STORE: ([^\s]+) \((.+)\) ---$') {
         $k = $matches[1].Trim()
-        $b = @{ Key = $k; Url = $matches[2].Trim(); FetchStatus = ""; Title = ""; JsonLd = ""; Price_Stock_Signals = ""; PS5_Console_Candidates = ""; Alexandria_Branch_Matches = ""; VisibleText = "" }
+        $b = @{ Key = $k; ParentStore = ""; Url = $matches[2].Trim(); FetchStatus = ""; Title = ""; JsonLd = ""; Price_Stock_Signals = ""; PS5_Console_Candidates = ""; Alexandria_Branch_Matches = ""; VisibleText = "" }
         $storeBlocks[$k] = $b
         $currentBlock = $b
         continue
     }
     if ($line -match '^--- NEW_AD_CANDIDATE: ([^\s]+) \((.+)\) ---$') {
         $sKey = $matches[1].Trim()
-        $b = @{ Key = $sKey; Url = $matches[2].Trim(); FetchStatus = ""; Title = ""; JsonLd = ""; Price_Stock_Signals = ""; Alexandria_Branch_Matches = ""; VisibleText = "" }
+        $b = @{ Key = $sKey; ParentStore = $sKey; Url = $matches[2].Trim(); FetchStatus = ""; Title = ""; JsonLd = ""; Price_Stock_Signals = ""; Alexandria_Branch_Matches = ""; VisibleText = "" }
         if (-not $newAdBlocks.ContainsKey($sKey)) { $newAdBlocks[$sKey] = New-Object System.Collections.Generic.List[object] }
         $newAdBlocks[$sKey].Add($b)
         $currentBlock = $b
@@ -376,14 +382,36 @@ foreach ($line in $SnapLines) {
         continue
     }
 
-    if ($currentBlock -ne $null -and $line -match '^(FetchStatus|Title|JsonLd|Price_Stock_Signals|PS5_Console_Candidates|Alexandria_Branch_Matches|VisibleText|QNB_Context): (.*)$') {
+    if ($currentBlock -ne $null -and $line -match '^(ParentStore|FetchStatus|Title|JsonLd|Price_Stock_Signals|PS5_Console_Candidates|Alexandria_Branch_Matches|VisibleText|QNB_Context): (.*)$') {
         $currentBlock[$matches[1]] = $matches[2].Trim()
         continue
     }
     if ($currentSection -eq "QNB MAIN INSTALLMENT PAGE" -and $line -match '^QNB_New_Doc_Links: (.*)$') {
         $qnbNewDocLinks = $matches[1].Trim()
+    } elseif ($currentSection -eq "QNB MAIN INSTALLMENT PAGE" -and $line -match '^QNB_All_Doc_Links: (.*)$') {
+        foreach ($u in ($matches[1].Trim() -split ',')) {
+            $su = $u.Trim()
+            if ($su) { $qnbAllDocLinksList.Add($su) }
+        }
+    } elseif ($currentSection -eq "QNB MAIN INSTALLMENT PAGE" -and $line -match '^QNB_Brand_New_Doc_Links: (.*)$') {
+        foreach ($u in ($matches[1].Trim() -split ',')) {
+            $su = $u.Trim()
+            if ($su) { $qnbBrandNewDocLinksList.Add($su) }
+        }
     } elseif ($currentSection -eq "QNB MERCHANT PDFS" -and $line -match '^([^:]+): (.*)$') {
-        $qnbPdfStatus[$matches[1].Trim()] = $matches[2].Trim()
+        $pdfK = $matches[1].Trim()
+        $pdfVal = $matches[2].Trim()
+        $qnbPdfStatus[$pdfK] = $pdfVal
+        if ($pdfVal -match 'HTTP=200\s+Bytes=(\d+)\s+SHA256=([A-Fa-f0-9]+)\s+ChangedSinceLastRun=(True|False)\s+URL=(\S+)') {
+            $sha = $matches[2].ToUpperInvariant()
+            $qnbPdfHashes[$pdfK] = $sha
+            $qnbPdfMeta[$pdfK] = [ordered]@{
+                url     = $matches[4].Trim()
+                sha256  = $sha
+                bytes   = [int64]$matches[1]
+                changed = ($matches[3] -eq "True")
+            }
+        }
     } elseif ($currentSection -eq "QNB DECEMBER 2026 NEWS HEADLINES" -and $line.StartsWith("News:") -and (-not $line.Contains("No QNB December 2026"))) {
         $qnbNewsLines.Add($line)
     }
@@ -515,6 +543,19 @@ foreach ($storeKey in $StoreConfig.Keys) {
         }
     }
 
+    # Check if any search/category block for this store loaded cleanly
+    $searchBlockReachable = $false
+    foreach ($sbKey in $storeBlocks.Keys) {
+        if ($sbKey -eq $storeKey -or $sbKey -eq $savedBlockKey) { continue }
+        $sb = $storeBlocks[$sbKey]
+        $sbParent = if ($sb.ParentStore) { [string]$sb.ParentStore } else { "" }
+        $prefixMatch = ($sbParent -eq $storeKey) -or ((-not $sbParent) -and ($sbKey.StartsWith("${storeKey}_") -or ($storeKey -eq "vodafone_egypt" -and $sbKey.StartsWith("vodafone_")) -or ($storeKey -eq "amazon_eg" -and $sbKey.StartsWith("amazon_")) -or ($storeKey -eq "noon_eg" -and $sbKey.StartsWith("noon_")) -or ($storeKey -eq "games_world_eg" -and $sbKey.StartsWith("games_world_")) -or ($storeKey -eq "2b_egypt" -and $sbKey.StartsWith("2b_"))))
+        if ($prefixMatch -and $sb.FetchStatus -eq "OK" -and ([string]$sb.VisibleText).Length -ge 800) {
+            $searchBlockReachable = $true
+            break
+        }
+    }
+
     $validInStock = @($candidates | Where-Object { $_.valid_model -and $_.in_stock } | Sort-Object { if ($null -ne $_.price_egp) { [double]$_.price_egp } else { 999999.0 } })
     $validAny = @($candidates | Where-Object { $_.valid_model } | Sort-Object { if ($null -ne $_.price_egp) { [double]$_.price_egp } else { 999999.0 } })
     $reachableAny = @($candidates | Where-Object { $_.reachable })
@@ -526,6 +567,18 @@ foreach ($storeKey in $StoreConfig.Keys) {
         $winner = $validAny[0]
     } elseif ($reachableAny.Count -gt 0) {
         $winner = $reachableAny[0]
+    } elseif ($searchBlockReachable -and (-not ($prevEntry -and $prevEntry.in_stock))) {
+        $winner = @{
+            reachable     = $true
+            fetch_status  = "ok"
+            valid_model   = $false
+            in_stock      = $false
+            stock_channel = "Out of stock"
+            price_egp     = if ($prevEntry) { $prevEntry.price_egp } else { $null }
+            model         = if ($prevEntry -and $prevEntry.model) { $prevEntry.model } else { "No PS5 Slim Disc 1TB listed" }
+            url           = if ($prevEntry -and $prevEntry.url) { $prevEntry.url } else { $cfg.DirectUrl }
+            evidence      = "Catalog/search page loaded cleanly with no PS5 Slim Disc 1TB listed"
+        }
     } else {
         $winner = @{
             reachable     = $false
@@ -615,6 +668,10 @@ $draft = [ordered]@{
     pending_github_alert_was     = [bool]$StateObj.pending_github_alert
     pending_github_alert_summary = $StateObj.last_github_alert_summary
     qnb_new_doc_links            = $qnbNewDocLinks
+    qnb_all_doc_links            = (New-CleanStringList $qnbAllDocLinksList)
+    qnb_brand_new_doc_links      = (New-CleanStringList $qnbBrandNewDocLinksList)
+    qnb_pdf_hashes               = $qnbPdfHashes
+    qnb_pdf_meta                 = $qnbPdfMeta
     qnb_offers                   = [ordered]@{
         qnb_nov_2026_18_24m         = (New-CleanStringList $qualNovSet)
         qnb_dec_2026_18_24m         = (New-CleanStringList $qualDecSet)

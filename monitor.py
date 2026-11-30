@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import html
 import io
 import json
 import os
 import re
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -29,7 +31,7 @@ except ImportError:
 REPO_ROOT = Path(__file__).resolve().parent
 STATE_FILE = REPO_ROOT / "state.json"
 HEARTBEAT_MAX_AGE = timedelta(minutes=70)
-HEALTH_GAP_MAX = timedelta(hours=4)
+HEALTH_GAP_MAX = timedelta(hours=2)
 MAX_MONTHLY_EGP = 3000.0
 EARLY_STOCK_MAX_EGP = 54000.0
 PRICE_DROP_THRESHOLD_EGP = 2000.0
@@ -103,6 +105,19 @@ QNB_MERCHANTS = {
         "name": "Switch Plus",
         "pdf_url": "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enSwitchPlus",
     },
+}
+
+QNB_PDF_LABELS = {
+    "enfreeinstallment": "QNB Free Installment Summary",
+    "envodaf": "Vodafone Egypt",
+    "endubaiphone": "Dubai Phone",
+    "endream2000": "Dream 2000",
+    "en2B": "2B Egypt",
+    "enraya": "Raya Shop",
+    "enbtech": "B.TECH",
+    "enAmazon": "Amazon Egypt",
+    "encairosales": "Cairo Sales",
+    "enSwitchPlus": "Switch Plus",
 }
 
 TARGET_STORES = {
@@ -396,7 +411,7 @@ class BrowserFetcher:
         if ctx is None:
             return None
         page = ctx.new_page()
-        timeout_ms = 45000 if slow_site else 30000
+        timeout_ms = 30000
         settle_ms = 5000 if slow_site else 3000
         try:
             resp = page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
@@ -413,6 +428,25 @@ class BrowserFetcher:
         except Exception as exc:
             print(f"[WARN] Browser HTML fetch failed for {url}: {exc}")
             return None
+        finally:
+            page.close()
+
+    def capture_screenshot(self, url: str, out_path: Path, slow_site: bool = False) -> bool:
+        """Capture a PNG screenshot of a live store page in headless Chromium."""
+        ctx = self._ensure_context()
+        if ctx is None:
+            return False
+        page = ctx.new_page()
+        timeout_ms = 30000
+        settle_ms = 5000 if slow_site else 4000
+        try:
+            page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+            page.wait_for_timeout(settle_ms)
+            page.screenshot(path=str(out_path), full_page=False)
+            return out_path.exists() and out_path.stat().st_size >= 5000
+        except Exception as exc:
+            print(f"[WARN] Browser screenshot failed for {url}: {exc}")
+            return False
         finally:
             page.close()
 
@@ -481,6 +515,8 @@ def load_state() -> dict[str, Any]:
             "last_daily_ping_date": None,
             "consecutive_degraded_runs": 0,
             "last_health_alert_date": None,
+            "consecutive_store_failures": {},
+            "store_failure_alerted_date": {},
             "telegram_last_update_id": 0,
             "pending_github_alert": False,
             "last_github_alert_summary": None,
@@ -489,6 +525,8 @@ def load_state() -> dict[str, Any]:
                 "qnb_nov_2026_18_24m": [],
                 "qnb_dec_2026_non_qualifying": [],
                 "qnb_news_alerts": [],
+                "qnb_pdf_hashes": {},
+                "qnb_known_doc_links": [],
             },
             "seen_stock": {},
         }
@@ -501,12 +539,16 @@ def load_state() -> dict[str, Any]:
     data.setdefault("last_daily_ping_date", None)
     data.setdefault("consecutive_degraded_runs", 0)
     data.setdefault("last_health_alert_date", None)
+    data.setdefault("consecutive_store_failures", {})
+    data.setdefault("store_failure_alerted_date", {})
     data.setdefault("telegram_last_update_id", 0)
     data.setdefault("seen_offers", {})
     data["seen_offers"].setdefault("qnb_dec_2026_18_24m", [])
     data["seen_offers"].setdefault("qnb_nov_2026_18_24m", [])
     data["seen_offers"].setdefault("qnb_dec_2026_non_qualifying", [])
     data["seen_offers"].setdefault("qnb_news_alerts", [])
+    data["seen_offers"].setdefault("qnb_pdf_hashes", {})
+    data["seen_offers"].setdefault("qnb_known_doc_links", [])
     data.setdefault("seen_stock", {})
     return data
 
@@ -532,6 +574,39 @@ def extract_pdf_text(content: bytes) -> str:
     return "\n".join(pages)
 
 
+def fetch_pdf_bytes_and_text(
+    session: requests.Session,
+    browser: BrowserFetcher,
+    url: str,
+) -> tuple[str, str | None]:
+    """Fetch raw PDF bytes, compute SHA256 hex digest, and extract PDF text."""
+    try:
+        resp = session.get(url, timeout=20, allow_redirects=True)
+        if resp.status_code not in (403, 429, 500, 502, 503, 504):
+            resp.raise_for_status()
+            ctype = resp.headers.get("Content-Type", "").lower()
+            if "pdf" in ctype or resp.content[:4] == b"%PDF":
+                sha = hashlib.sha256(resp.content).hexdigest().upper()
+                try:
+                    return extract_pdf_text(resp.content), sha
+                except Exception:
+                    return "", sha
+    except Exception as exc:
+        print(f"[INFO] Direct PDF fetch failed for {url} ({exc}); trying headless browser.")
+
+    fetched = browser.fetch_bytes(url)
+    if fetched is not None:
+        raw, ctype = fetched
+        if "pdf" in ctype.lower() or raw[:4] == b"%PDF":
+            sha = hashlib.sha256(raw).hexdigest().upper()
+            try:
+                return extract_pdf_text(raw), sha
+            except Exception as exc:
+                print(f"[WARN] Browser PDF parse failed for {url}: {exc}")
+                return "", sha
+    return "", None
+
+
 def fetch_document_with_status(
     session: requests.Session,
     browser: BrowserFetcher,
@@ -540,7 +615,7 @@ def fetch_document_with_status(
     slow_site: bool = False,
 ) -> tuple[str, BeautifulSoup | None, str]:
     """Fetch HTML or PDF and return (text, soup, status) where status is 'ok', 'blocked', or 'error'."""
-    timeout_sec = 30 if slow_site else 20
+    timeout_sec = 15 if slow_site else 20
     saw_block = False
     try:
         resp = session.get(url, timeout=timeout_sec, allow_redirects=True)
@@ -637,6 +712,48 @@ def send_telegram_message(text: str, with_buttons: bool = True) -> bool:
     except requests.RequestException as exc:
         print(f"[WARN] Telegram delivery failed: {exc}")
         return False
+
+
+def send_telegram_photo(
+    photo_path: Path,
+    caption: str,
+    with_buttons: bool = True,
+    store_name: str = "",
+) -> bool:
+    """Send a live screenshot photo + caption via Telegram sendPhoto, falling back to text."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        print("[WARN] TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID missing; photo not sent.")
+        return False
+    if not photo_path.exists() or photo_path.stat().st_size < 5000:
+        return send_telegram_message(caption, with_buttons=with_buttons)
+
+    caption_to_send = caption
+    if len(caption) > 1000:
+        send_telegram_message(caption, with_buttons=with_buttons)
+        suffix = f" - {html.escape(store_name)}" if store_name else ""
+        caption_to_send = f"<b>Live Page Screenshot Proof{suffix}</b>\nCaptured right now from the online checker."
+
+    endpoint = f"https://api.telegram.org/bot{token}/sendPhoto"
+    form_data: dict[str, str] = {
+        "chat_id": chat_id,
+        "caption": caption_to_send,
+        "parse_mode": "HTML",
+    }
+    if with_buttons:
+        form_data["reply_markup"] = json.dumps(TELEGRAM_INLINE_BUTTONS)
+
+    try:
+        with photo_path.open("rb") as fh:
+            resp = requests.post(endpoint, data=form_data, files={"photo": fh}, timeout=25)
+        resp.raise_for_status()
+        return True
+    except requests.RequestException as exc:
+        print(f"[WARN] Telegram sendPhoto failed ({exc}); falling back to text.")
+        if len(caption) <= 1000:
+            return send_telegram_message(caption, with_buttons=with_buttons)
+        return True
 
 
 def format_cairo_ts(iso_utc: str | None, include_cairo_word: bool = False) -> str:
@@ -1036,6 +1153,10 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
     non_qualifying: list[dict[str, Any]] = []
     active_by_store: dict[str, dict[str, Any]] = {}
     fetched_merchants: set[str] = set()
+    pdf_hashes: dict[str, str] = {}
+    pdf_urls: dict[str, str] = {}
+    all_doc_links: list[str] = []
+    seen_doc_links: set[str] = set()
 
     checked_urls: set[str] = set()
     candidates = dict(QNB_MERCHANTS)
@@ -1044,38 +1165,45 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
     qnb_fetched_any = soup is not None
     if soup is not None:
         for anchor in soup.find_all("a", href=True):
-            href = urljoin(QNB_PAGE_URL, anchor["href"])
+            href = urljoin(QNB_PAGE_URL, anchor["href"]).split("#")[0]
             label = anchor.get_text(" ", strip=True)
             lower_href = href.lower()
-            if "/document/en/" in lower_href and any(
-                kw in (label + " " + lower_href).lower()
-                for kw in (
-                    "vodaf",
-                    "dubai",
-                    "dream",
-                    "2b",
-                    "raya",
-                    "btech",
-                    "switch",
-                    "mobilaty",
-                    "tradeline",
-                    "etisal",
-                    "cairo",
-                    "araby",
-                    "amazon",
-                    "noon",
-                    "elghazawy",
-                    "games2egypt",
-                    "gamesworld",
-                )
-            ):
-                slug = re.sub(r"[^a-z0-9]+", "_", lower_href.rsplit("/", 1)[-1]).strip("_")
-                if slug not in candidates and href not in {
-                    v["pdf_url"] for v in candidates.values()
-                }:
-                    candidates[slug] = {"name": label or slug, "pdf_url": href}
+            if "/document/en/" in lower_href:
+                if href not in seen_doc_links:
+                    seen_doc_links.add(href)
+                    all_doc_links.append(href)
+                if any(
+                    kw in (label + " " + lower_href).lower()
+                    for kw in (
+                        "vodaf",
+                        "dubai",
+                        "dream",
+                        "2b",
+                        "raya",
+                        "btech",
+                        "switch",
+                        "mobilaty",
+                        "tradeline",
+                        "etisal",
+                        "cairo",
+                        "araby",
+                        "amazon",
+                        "noon",
+                        "elghazawy",
+                        "games2egypt",
+                        "gamesworld",
+                    )
+                ):
+                    slug = re.sub(r"[^a-z0-9]+", "_", lower_href.rsplit("/", 1)[-1]).strip("_")
+                    if slug not in candidates and href not in {
+                        v["pdf_url"] for v in candidates.values()
+                    }:
+                        candidates[slug] = {"name": label or slug, "pdf_url": href}
 
-    summary_text, _ = fetch_document(session, browser, QNB_SUMMARY_PDF_URL)
+    summary_text, summary_sha = fetch_pdf_bytes_and_text(session, browser, QNB_SUMMARY_PDF_URL)
+    if summary_sha:
+        pdf_hashes["enfreeinstallment"] = summary_sha
+        pdf_urls["enfreeinstallment"] = QNB_SUMMARY_PDF_URL
     if summary_text:
         qnb_fetched_any = True
         print(f"[INFO] Fetched QNB summary document ({len(summary_text)} chars).")
@@ -1086,7 +1214,11 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
         if url in checked_urls:
             continue
         checked_urls.add(url)
-        text, _ = fetch_document(session, browser, url, prefer_browser_if_html_empty=False)
+        text, sha = fetch_pdf_bytes_and_text(session, browser, url)
+        slug_key = url.rstrip("/").rsplit("/", 1)[-1]
+        if sha:
+            pdf_hashes[slug_key] = sha
+            pdf_urls[slug_key] = url
         if not text:
             continue
         qnb_fetched_any = True
@@ -1116,7 +1248,64 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
         "active_by_store": active_by_store,
         "fetched_merchants": fetched_merchants,
         "qnb_fetched_any": qnb_fetched_any,
+        "pdf_hashes": pdf_hashes,
+        "pdf_urls": pdf_urls,
+        "all_doc_links": sorted(all_doc_links),
     }
+
+
+def detect_qnb_flyer_and_partner_changes(
+    prev_seen_offers: dict[str, Any],
+    curr_pdf_hashes: dict[str, str],
+    curr_doc_links: list[str],
+    pdf_urls: dict[str, str] | None = None,
+) -> tuple[list[dict[str, str]], list[str], dict[str, str], list[str]]:
+    """Compare QNB PDF SHA256 hashes and page doc links against baseline; return alerts + updated baselines."""
+    prev_hashes_raw = prev_seen_offers.get("qnb_pdf_hashes") if isinstance(prev_seen_offers, dict) else {}
+    prev_hashes: dict[str, str] = (
+        {str(k): str(v).upper() for k, v in prev_hashes_raw.items() if k and v}
+        if isinstance(prev_hashes_raw, dict)
+        else {}
+    )
+    changed_flyers: list[dict[str, str]] = []
+    updated_hashes = dict(prev_hashes)
+    seed_hashes = len(prev_hashes) == 0
+    for k, raw_hash in (curr_pdf_hashes or {}).items():
+        new_h = str(raw_hash or "").upper()
+        if not new_h:
+            continue
+        if not seed_hashes and k in prev_hashes and prev_hashes[k] != new_h:
+            default_u = f"https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/{k}"
+            u = (pdf_urls or {}).get(k, default_u)
+            changed_flyers.append(
+                {
+                    "key": k,
+                    "name": QNB_PDF_LABELS.get(k, k),
+                    "url": u,
+                    "old_hash": prev_hashes[k],
+                    "new_hash": new_h,
+                }
+            )
+        updated_hashes[k] = new_h
+
+    prev_links_raw = prev_seen_offers.get("qnb_known_doc_links") if isinstance(prev_seen_offers, dict) else []
+    prev_links: set[str] = (
+        {str(u).strip() for u in prev_links_raw if str(u).strip()}
+        if isinstance(prev_links_raw, list)
+        else set()
+    )
+    new_partner_links: list[str] = []
+    updated_links = set(prev_links)
+    seed_links = len(prev_links) == 0
+    for u in (curr_doc_links or []):
+        clean_u = str(u).strip()
+        if not clean_u:
+            continue
+        if not seed_links and clean_u not in prev_links:
+            new_partner_links.append(clean_u)
+        updated_links.add(clean_u)
+
+    return changed_flyers, new_partner_links, updated_hashes, sorted(updated_links)
 
 
 def extract_qnb_context(page_text: str, window_chars: int = 450) -> str:
@@ -1273,6 +1462,20 @@ def is_valid_ps5_slim_disc_1tb(
         "pre-owned",
         "used",
         "open box",
+        "open sealed",
+        "open-sealed",
+        "opensealed",
+        "open-box",
+        "display unit",
+        "display-unit",
+        "demo unit",
+        "demo-unit",
+        "floor model",
+        "pre owned",
+        "preowned",
+        "like new",
+        "second hand",
+        "secondhand",
         "ps5 pro",
         "playstation 5 pro",
         "portable ssd",
@@ -1291,6 +1494,10 @@ def is_valid_ps5_slim_disc_1tb(
         "مستعمل",
         "ديجيتال",
         "نسخة رقمية",
+        "مفتوح",
+        "جهاز عرض",
+        "قطعة عرض",
+        "كسر زيرو",
     )
     has_rejected = any(term in lower for term in rejected_terms) or ("ps4" in lower and not has_ps5)
     if is_verified_direct:
@@ -1689,6 +1896,20 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
         "pre-owned",
         "used",
         "open box",
+        "open sealed",
+        "open-sealed",
+        "opensealed",
+        "open-box",
+        "display unit",
+        "display-unit",
+        "demo unit",
+        "demo-unit",
+        "floor model",
+        "pre owned",
+        "preowned",
+        "like new",
+        "second hand",
+        "secondhand",
         "controller for",
         "controller-for",
         "charging",
@@ -1727,6 +1948,10 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
         "مستعمل",
         "ديجيتال",
         "نسخة رقمية",
+        "مفتوح",
+        "جهاز عرض",
+        "قطعة عرض",
+        "كسر زيرو",
     )
     if any(bad in lower for bad in hard_rejects):
         return False, -1
@@ -2210,6 +2435,39 @@ def merge_stock_entry(
     }
 
 
+def update_store_failure_watchdog(
+    state: dict[str, Any],
+    blocked_store_keys: list[str] | set[str],
+    today_cairo: str,
+) -> list[str]:
+    """Track per-store consecutive failure streaks and warn once per day at >=3 strikes."""
+    blocked_set = {str(k) for k in (blocked_store_keys or []) if str(k)}
+    counts = state.get("consecutive_store_failures")
+    if not isinstance(counts, dict):
+        counts = {}
+    alert_dates = state.get("store_failure_alerted_date")
+    if not isinstance(alert_dates, dict):
+        alert_dates = {}
+
+    warnings: list[str] = []
+    for store_key, label in STORE_DISPLAY_ORDER:
+        if store_key in blocked_set:
+            new_count = int(counts.get(store_key) or 0) + 1
+            counts[store_key] = new_count
+            if new_count >= 3 and alert_dates.get(store_key) != today_cairo:
+                alert_dates[store_key] = today_cairo
+                warnings.append(
+                    f"- {label} could not be checked {new_count} times in a row "
+                    "(the store may have changed its website or temporarily blocked automated checks)."
+                )
+        else:
+            counts[store_key] = 0
+
+    state["consecutive_store_failures"] = counts
+    state["store_failure_alerted_date"] = alert_dates
+    return warnings
+
+
 def run_health_watchdog(state: dict[str, Any], stores: dict[str, dict[str, Any]], now: datetime) -> None:
     """Alert the user on Telegram if checks missed >4 hours or stores repeatedly fail to load."""
     cairo_today = now.astimezone(CAIRO_TZ).strftime("%Y-%m-%d")
@@ -2299,8 +2557,41 @@ def main() -> int:
     )
 
     alerts_to_send: list[str] = []
+    photo_alerts_to_send: list[dict[str, str]] = []
     alert_summaries: list[str] = []
     real_deal_alerted = False
+
+    changed_flyers, new_partner_links, updated_pdf_hashes, updated_doc_links = detect_qnb_flyer_and_partner_changes(
+        prev_seen_offers=state["seen_offers"],
+        curr_pdf_hashes=qnb.get("pdf_hashes") or {},
+        curr_doc_links=qnb.get("all_doc_links") or [],
+        pdf_urls=qnb.get("pdf_urls") or {},
+    )
+    state["seen_offers"]["qnb_pdf_hashes"] = updated_pdf_hashes
+    state["seen_offers"]["qnb_known_doc_links"] = updated_doc_links
+    for cf in changed_flyers:
+        alerts_to_send.append(
+            "\n".join(
+                [
+                    "<b>QNB BANK FLYER UPDATED!</b>",
+                    f"<b>Flyer:</b> {html.escape(cf['name'])}",
+                    "QNB just replaced this official installment flyer on their website. Tap the link below to check if new 18/24-month 0% offers are live (even if the flyer is a scanned image).",
+                    f"<b>Direct QNB Link:</b> {cf['url']}",
+                ]
+            )
+        )
+        alert_summaries.append(f"QNB flyer updated: {cf['name']}")
+    for npl in new_partner_links:
+        alerts_to_send.append(
+            "\n".join(
+                [
+                    "<b>NEW QNB INSTALLMENT PARTNER LINK ADDED!</b>",
+                    "QNB just added a new flyer link to their Free Installments page. Tap below to see if it's a new store with 18/24-month 0% plans:",
+                    f"<b>Link:</b> {npl}",
+                ]
+            )
+        )
+        alert_summaries.append(f"New QNB partner link: {npl}")
 
     seen_news = set(state["seen_offers"].get("qnb_news_alerts", []))
     for article in qnb_news:
@@ -2398,26 +2689,32 @@ def main() -> int:
             alert_key = f"{store_key}:{int(st['price_egp'])}:{tenure}"
             if alert_key != last_alerted_key:
                 last_alerted_key = alert_key
-                alerts_to_send.append(
-                    "\n".join(
-                        [
-                            "<b>PS5 SLIM DISC 1TB IN STOCK + QNB TRIPLE ZERO</b>",
-                            f"<b>Store:</b> {html.escape(st['store_name'])}",
-                            f"<b>Availability:</b> {html.escape(channel)}",
-                            f"<b>Model:</b> {html.escape(st['model'])}",
-                            f"<b>Price:</b> {st['price_egp']:,.0f} EGP",
-                            f"<b>QNB Tenure:</b> {tenure} months (0% Interest, 0% Admin Fee, 0% Down)",
-                            f"<b>Monthly Payment:</b> {monthly:,.2f} EGP/month",
-                            f"<b>Offer Expiry:</b> {offer['expiry']} ({html.escape(offer['activation'])})",
-                            f"<b>Product URL:</b> {st['url']}",
-                            f"<b>QNB Offer URL:</b> {offer['url']}",
-                            "",
-                            "<b>Quick Buy Checklist:</b>",
-                            "1. Confirm the box says brand-new PS5 Slim Disc (CD) 1TB (not Digital or 825GB).",
-                            "2. Pay with your QNB Visa Platinum (QNB First) credit card.",
-                            "3. Confirm 0% interest &amp; 0% admin fee at checkout (or send the SMS code to 1177 if required).",
-                        ]
-                    )
+                full_caption = "\n".join(
+                    [
+                        "<b>PS5 SLIM DISC 1TB IN STOCK + QNB TRIPLE ZERO</b>",
+                        f"<b>Store:</b> {html.escape(st['store_name'])}",
+                        f"<b>Availability:</b> {html.escape(channel)}",
+                        f"<b>Model:</b> {html.escape(st['model'])}",
+                        f"<b>Price:</b> {st['price_egp']:,.0f} EGP",
+                        f"<b>QNB Tenure:</b> {tenure} months (0% Interest, 0% Admin Fee, 0% Down)",
+                        f"<b>Monthly Payment:</b> {monthly:,.2f} EGP/month",
+                        f"<b>Offer Expiry:</b> {offer['expiry']} ({html.escape(offer['activation'])})",
+                        f"<b>Product URL:</b> {st['url']}",
+                        f"<b>QNB Offer URL:</b> {offer['url']}",
+                        "",
+                        "<b>Quick Buy Checklist:</b>",
+                        "1. Confirm the box says brand-new PS5 Slim Disc (CD) 1TB (not Digital or 825GB).",
+                        "2. Pay with your QNB Visa Platinum (QNB First) credit card.",
+                        "3. Confirm 0% interest &amp; 0% admin fee at checkout (or send the SMS code to 1177 if required).",
+                    ]
+                )
+                photo_alerts_to_send.append(
+                    {
+                        "store_key": store_key,
+                        "store_name": st["store_name"],
+                        "url": st.get("url") or "",
+                        "caption": full_caption,
+                    }
                 )
                 alert_summaries.append(
                     f"{st['store_name']} in stock at {st['price_egp']:,.0f} EGP ({monthly:,.2f} EGP/mo x {tenure}M)"
@@ -2465,18 +2762,24 @@ def main() -> int:
             ):
                 savings = float(prev_lowest) - float(current_price)
                 last_drop_alerted = int(current_price)
-                alerts_to_send.append(
-                    "\n".join(
-                        [
-                            f"<b>BIG PRICE DROP ALERT (-{savings:,.0f} EGP)</b>",
-                            f"<b>Store:</b> {html.escape(st['store_name'])}",
-                            f"<b>Availability:</b> {html.escape(channel)}",
-                            f"<b>Model:</b> {html.escape(st['model'])}",
-                            f"<b>Previous Lowest:</b> {float(prev_lowest):,.0f} EGP",
-                            f"<b>New Price:</b> {current_price:,.0f} EGP",
-                            f"<b>Product URL:</b> {st['url']}",
-                        ]
-                    )
+                drop_caption = "\n".join(
+                    [
+                        f"<b>BIG PRICE DROP ALERT (-{savings:,.0f} EGP)</b>",
+                        f"<b>Store:</b> {html.escape(st['store_name'])}",
+                        f"<b>Availability:</b> {html.escape(channel)}",
+                        f"<b>Model:</b> {html.escape(st['model'])}",
+                        f"<b>Previous Lowest:</b> {float(prev_lowest):,.0f} EGP",
+                        f"<b>New Price:</b> {current_price:,.0f} EGP",
+                        f"<b>Product URL:</b> {st['url']}",
+                    ]
+                )
+                photo_alerts_to_send.append(
+                    {
+                        "store_key": store_key,
+                        "store_name": st["store_name"],
+                        "url": st.get("url") or "",
+                        "caption": drop_caption,
+                    }
                 )
                 alert_summaries.append(
                     f"Price drop at {st['store_name']}: {current_price:,.0f} EGP (-{savings:,.0f} EGP)"
@@ -2494,6 +2797,33 @@ def main() -> int:
             early_alerted_key=early_alerted_key,
         )
 
+    store_failure_warnings = update_store_failure_watchdog(
+        state, audit_report.get("blocked_stores") or [], today_cairo
+    )
+    if store_failure_warnings:
+        alerts_to_send.append(
+            "<b>Store Website Check Warning</b>\n"
+            + "\n".join(store_failure_warnings)
+            + "\nI'll keep retrying automatically and keeping the last confirmed status safe until it loads normally again."
+        )
+
+    photo_sent_any = False
+    if photo_alerts_to_send:
+        shot_browser = BrowserFetcher()
+        try:
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                for idx, pa in enumerate(photo_alerts_to_send):
+                    shot_path = Path(tmp_dir) / f"proof_{idx}_{pa['store_key']}.png"
+                    slow = bool(TARGET_STORES.get(pa["store_key"], {}).get("slow_site"))
+                    captured = bool(pa["url"]) and shot_browser.capture_screenshot(pa["url"], shot_path, slow_site=slow)
+                    if captured:
+                        ok_photo = send_telegram_photo(shot_path, pa["caption"], store_name=pa["store_name"])
+                    else:
+                        ok_photo = send_telegram_message(pa["caption"])
+                    photo_sent_any = photo_sent_any or ok_photo
+        finally:
+            shot_browser.close()
+
     if alerts_to_send:
         combined = "\n\n---\n\n".join(alerts_to_send)
         sent = send_telegram_message(combined)
@@ -2501,6 +2831,11 @@ def main() -> int:
             state["pending_github_alert"] = True
             state["last_github_alert_summary"] = "; ".join(alert_summaries)
         print(f"[ALERT] Triggered {len(alerts_to_send)} alert(s) (telegram_sent={sent}).")
+    elif photo_alerts_to_send:
+        if real_deal_alerted:
+            state["pending_github_alert"] = True
+            state["last_github_alert_summary"] = "; ".join(alert_summaries)
+        print(f"[ALERT] Triggered {len(photo_alerts_to_send)} photo alert(s) (telegram_sent={photo_sent_any}).")
     else:
         print("[INFO] No new qualifying PS5 Slim Disc 1TB stock or December QNB Triple Zero offers found.")
 
@@ -2512,7 +2847,7 @@ def main() -> int:
     state["has_changes_from_previous"] = bool(changes)
     state["last_run_source"] = "github"
     state["last_run_timestamp"] = format_utc(now)
-    maybe_send_daily_checkin(state, now, alerts_sent_today=bool(alerts_to_send))
+    maybe_send_daily_checkin(state, now, alerts_sent_today=bool(alerts_to_send or photo_alerts_to_send))
     save_state(state)
     if args.notify_status:
         send_telegram_message(format_status_message(state, force_full=False, now=now))

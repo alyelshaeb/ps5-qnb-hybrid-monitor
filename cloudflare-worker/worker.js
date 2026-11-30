@@ -419,12 +419,42 @@ async function handleTelegramCommand(env, cmd) {
   }
 }
 
+function evaluateStaleWatchdog(state, nowMs = Date.now()) {
+  const iso = state?.last_run_timestamp;
+  const lastMs = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(lastMs)) {
+    return { isStale: false, ageMinutes: null, shouldAlert: false, message: null };
+  }
+  const ageMinutes = Math.floor((nowMs - lastMs) / 60000);
+  if (ageMinutes < 120) {
+    return { isStale: false, ageMinutes, shouldAlert: false, message: null };
+  }
+  const slot = Math.floor(ageMinutes / 30);
+  const shouldAlert = slot === 4 || (slot >= 12 && slot % 8 === 4);
+  if (!shouldAlert) {
+    return { isStale: true, ageMinutes, shouldAlert: false, message: null };
+  }
+
+  const hours = Math.floor(ageMinutes / 60);
+  const mins = ageMinutes % 60;
+  const elapsedLabel = hours > 0 ? `${hours}h ${mins}m` : `${mins} minutes`;
+  const lastLabel = formatCairoTimestamp(iso, true);
+  const sourceLabel = state?.last_run_source === "laptop" ? "Laptop" : "Online Backup";
+  const message = [
+    "<b>PS5 Watcher Silent-Failure Alert</b>",
+    `No new store check has saved a report in <b>${escapeHtml(elapsedLabel)}</b> (since ${escapeHtml(lastLabel)} from ${escapeHtml(sourceLabel)}).`,
+    "Both your laptop check and the hourly online backup seem delayed. Tap <b>Check Now</b> below to force a fresh online check right away.",
+  ].join("\n");
+
+  return { isStale: true, ageMinutes, shouldAlert: true, message };
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.4" });
+      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.5" });
     }
 
     if (request.method === "POST" && url.pathname === "/telegram") {
@@ -502,6 +532,24 @@ export default {
       );
     } else {
       console.log(JSON.stringify({ event: "cron_dispatch_ok", status: res.status }));
+    }
+
+    try {
+      const state = await fetchLiveState(env);
+      const watchdog = evaluateStaleWatchdog(state, Date.now());
+      console.log(
+        JSON.stringify({
+          event: "watchdog_check",
+          ageMinutes: watchdog.ageMinutes,
+          isStale: watchdog.isStale,
+          shouldAlert: watchdog.shouldAlert,
+        })
+      );
+      if (watchdog.shouldAlert && watchdog.message) {
+        await sendTelegram(env, watchdog.message, true);
+      }
+    } catch (err) {
+      console.log(JSON.stringify({ event: "watchdog_error", error: String(err) }));
     }
   },
 };

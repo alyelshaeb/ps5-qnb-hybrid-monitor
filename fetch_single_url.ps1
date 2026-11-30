@@ -4,7 +4,8 @@ param(
     [string]$Url,
     [int]$TimeoutMs = 22000,
     [int]$BudgetMs = 8000,
-    [switch]$IsSearch
+    [switch]$IsSearch,
+    [switch]$AllowHttp2
 )
 
 $ErrorActionPreference = "Continue"
@@ -256,7 +257,7 @@ function Extract-Ps5Candidates {
         if ($parts.Count -eq 2) {
             $abs = $parts[1].Trim()
             $low = ($parts[0] + " " + $abs).ToLower()
-            if ($low -match "playstation|ps5" -and $low -notmatch "digital|825|ps5 pro|ps5-pro|playstation 5 pro|playstation-5-pro|playstation 4|playstation-4|playstation4|\bps4\b|digital-console|digital console|controller-for|charging|cooling|stand|cover|headset|ssd|vr2|portal|psn|fc-27|fc24|fifa|wolverine|onimusha|control-resonant|used") {
+            if ($low -match "playstation|ps5" -and $low -notmatch "digital|825|ps5 pro|ps5-pro|playstation 5 pro|playstation-5-pro|playstation 4|playstation-4|playstation4|\bps4\b|digital-console|digital console|controller-for|charging|cooling|stand|cover|headset|ssd|vr2|portal|psn|fc-27|fc24|fifa|wolverine|onimusha|control-resonant|used|open sealed|open-sealed|opensealed|open-box|display unit|display-unit|demo unit|demo-unit|floor model|pre owned|preowned|like new|second hand|secondhand|مفتوح|جهاز عرض|قطعة عرض|كسر زيرو") {
                 if ($seen.Add($abs)) { $links.Add($entry) }
             }
         }
@@ -285,7 +286,7 @@ function Extract-Ps5Candidates {
         $combined = "$inner $altText $slug".ToLower()
 
         if ($combined -notmatch "playstation 5|playstation-5|ps5|بلايستيشن 5") { continue }
-        if ($combined -match "digital edition|digital-edition|825gb|825 gb|825-gb|ps5 pro|ps5-pro|playstation 5 pro|playstation-5-pro|playstation 4|playstation-4|playstation4|\bps4\b|digital-console|digital console|refurbished|pre-owned|used|open box|controller for|controller-for|charging|cooling|stand|plate|cover|headset|portable ssd|external ssd|sandisk|vr2|ps-vr2|portal|psn|gift card|lunchbox|fc 27|fc24|fifa|wolverine|onimusha|control resonant|gran turismo|sackboy|uncharted|ratchet|xbox|nintendo|switch|meta quest|مستعمل|ديجيتال") { continue }
+        if ($combined -match "digital edition|digital-edition|825gb|825 gb|825-gb|ps5 pro|ps5-pro|playstation 5 pro|playstation-5-pro|playstation 4|playstation-4|playstation4|\bps4\b|digital-console|digital console|refurbished|pre-owned|used|open box|open sealed|open-sealed|opensealed|open-box|display unit|display-unit|demo unit|demo-unit|floor model|pre owned|preowned|like new|second hand|secondhand|controller for|controller-for|charging|cooling|stand|plate|cover|headset|portable ssd|external ssd|sandisk|vr2|ps-vr2|portal|psn|gift card|lunchbox|fc 27|fc24|fifa|wolverine|onimusha|control resonant|gran turismo|sackboy|uncharted|ratchet|xbox|nintendo|switch|meta quest|مستعمل|ديجيتال|مفتوح|جهاز عرض|قطعة عرض|كسر زيرو") { continue }
         if ($combined -notmatch "console|slim|cfi-2|cfi2|1tb|1 tb|standard|disc|cd|جهاز|سليم|1 تيرا|1تيرا|الاقراص|أقراص") { continue }
 
         if ($seen.Add($abs)) {
@@ -303,12 +304,14 @@ function Get-RenderedDom {
         [string]$Url,
         [int]$TimeoutMs = 22000,
         [int]$BudgetMs = 8000,
-        [string]$BrowserPath = $PrimaryBrowser
+        [string]$BrowserPath = $PrimaryBrowser,
+        [bool]$UseHttp2 = $false
     )
     if (-not $BrowserPath) { return $null }
+    $http2Flag = if ($UseHttp2) { "" } else { "--disable-http2 " }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $BrowserPath
-    $psi.Arguments = "--headless=new --disable-gpu --no-first-run --disable-extensions --disable-http2 --disable-blink-features=AutomationControlled --user-agent=`"$UserAgent`" --window-size=1366,900 --virtual-time-budget=$BudgetMs --dump-dom `"$Url`""
+    $psi.Arguments = "--headless=new --disable-gpu --no-first-run --disable-extensions ${http2Flag}--disable-blink-features=AutomationControlled --user-agent=`"$UserAgent`" --window-size=1366,900 --virtual-time-budget=$BudgetMs --dump-dom `"$Url`""
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
     $psi.UseShellExecute = $false
@@ -330,9 +333,13 @@ function Get-RenderedDom {
     return $outTask.Result
 }
 
-$html = Get-RenderedDom -Url $Url -TimeoutMs $TimeoutMs -BudgetMs $BudgetMs -BrowserPath $PrimaryBrowser
+$useHttp2 = $AllowHttp2.IsPresent -or ($Url -match "vodafone\.com\.eg")
+$effTimeout = if ($Url -match "vodafone\.com\.eg" -and $TimeoutMs -lt 30000) { 30000 } else { $TimeoutMs }
+$effBudget = if ($Url -match "vodafone\.com\.eg" -and $BudgetMs -gt 6000) { 6000 } else { $BudgetMs }
+
+$html = Get-RenderedDom -Url $Url -TimeoutMs $effTimeout -BudgetMs $effBudget -BrowserPath $PrimaryBrowser -UseHttp2 $useHttp2
 if ((-not $html -or $html.Length -lt 500) -and $EdgeExe -and $EdgeExe -ne $PrimaryBrowser) {
-    $html = Get-RenderedDom -Url $Url -TimeoutMs $TimeoutMs -BudgetMs $BudgetMs -BrowserPath $EdgeExe
+    $html = Get-RenderedDom -Url $Url -TimeoutMs $effTimeout -BudgetMs $effBudget -BrowserPath $EdgeExe -UseHttp2 $useHttp2
 }
 if (-not $html -or $html.Length -lt 500) {
     $html = (& $CurlExe -sSL --max-time 15 -A $UserAgent $Url 2>$null) -join "`n"

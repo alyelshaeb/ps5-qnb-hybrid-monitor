@@ -9,11 +9,18 @@ param()
 $ErrorActionPreference = "Stop"
 $RepoRoot = $PSScriptRoot
 $LogDir = Join-Path $RepoRoot "logs"
+$PdfDir = Join-Path $LogDir "qnb_pdfs"
 $DraftFile = Join-Path $LogDir "phase1_draft.json"
 $AuditFile = Join-Path $LogDir "phase2_audit.json"
 $SingleUrlScript = Join-Path $RepoRoot "fetch_single_url.ps1"
+$CaptureScreenshotScript = Join-Path $RepoRoot "capture_screenshot.ps1"
 $StateFile = Join-Path $RepoRoot "state.json"
 $EnvFile = Join-Path $RepoRoot ".env"
+$CurlExe = "C:\Windows\System32\curl.exe"
+
+if (-not (Test-Path $PdfDir)) {
+    New-Item -ItemType Directory -Path $PdfDir -Force | Out-Null
+}
 
 $StoreDefaults = [ordered]@{
     "dubai_phone"    = @{ Name = "Dubai Phone"; DirectUrl = "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)"; SearchUrl = "https://www.dubaiphone.net/en/shop?search=playstation+5" }
@@ -77,6 +84,76 @@ function Send-VerifiedTelegram {
     }
 }
 
+function Invoke-CaptureProofScreenshot {
+    param(
+        [string]$Url,
+        [string]$StoreKey
+    )
+    if (-not $Url -or (-not (Test-Path $CaptureScreenshotScript))) { return $null }
+    $outPath = Join-Path $LogDir "proof_${StoreKey}.png"
+    try {
+        $args = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $CaptureScreenshotScript, "-Url", $Url, "-OutPath", $outPath)
+        if ($StoreKey -eq "vodafone_egypt" -or $Url -match "vodafone\.com\.eg") {
+            $args += "-AllowHttp2"
+        }
+        $null = & powershell.exe @args 2>$null
+        if ($LASTEXITCODE -eq 0 -and (Test-Path $outPath) -and ((Get-Item $outPath).Length -ge 5000)) {
+            return $outPath
+        }
+    } catch {}
+    return $null
+}
+
+function Send-VerifiedTelegramPhoto {
+    param(
+        [string]$PhotoPath,
+        [string]$CaptionHtml,
+        [string]$StoreName = ""
+    )
+    $creds = Get-TelegramCreds
+    if (-not $creds) { return $false }
+    if (-not $PhotoPath -or (-not (Test-Path $PhotoPath))) {
+        return (Send-VerifiedTelegram -MessageHtml $CaptionHtml)
+    }
+
+    $captionToSend = $CaptionHtml
+    if ($CaptionHtml.Length -gt 1000) {
+        $null = Send-VerifiedTelegram -MessageHtml $CaptionHtml
+        $labelPart = if ($StoreName) { " - $(Escape-HtmlText $StoreName)" } else { "" }
+        $captionToSend = "<b>Live Page Screenshot Proof${labelPart}</b>`nCaptured right now from your laptop."
+    }
+
+    $row = New-Object System.Collections.ArrayList
+    $null = $row.Add(@{ text = "Status"; callback_data = "cmd_status" })
+    $null = $row.Add(@{ text = "Full Report"; callback_data = "cmd_full" })
+    $null = $row.Add(@{ text = "Check Now"; callback_data = "cmd_check" })
+    $keyboard = New-Object System.Collections.ArrayList
+    $null = $keyboard.Add($row)
+    $kbJson = (@{ inline_keyboard = $keyboard } | ConvertTo-Json -Depth 6 -Compress)
+
+    $capTmp = [System.IO.Path]::GetTempFileName()
+    $kbTmp = [System.IO.Path]::GetTempFileName()
+    try {
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($capTmp, $captionToSend, $utf8NoBom)
+        [System.IO.File]::WriteAllText($kbTmp, $kbJson, $utf8NoBom)
+        $rawResp = & $CurlExe -sS --max-time 25 -F "chat_id=$($creds.ChatId)" -F "parse_mode=HTML" -F "caption=<$capTmp" -F "reply_markup=<$kbTmp" -F "photo=@$PhotoPath" "https://api.telegram.org/bot$($creds.Token)/sendPhoto" 2>$null
+        $parsedResp = $rawResp | ConvertFrom-Json -ErrorAction Stop
+        if ($parsedResp.ok -eq $true) {
+            return $true
+        }
+    } catch {
+        Write-Host "WARNING: Verified Telegram photo send failed: $_"
+    } finally {
+        if (Test-Path $capTmp) { Remove-Item -Path $capTmp -Force -ErrorAction SilentlyContinue }
+        if (Test-Path $kbTmp) { Remove-Item -Path $kbTmp -Force -ErrorAction SilentlyContinue }
+    }
+    if ($CaptionHtml.Length -le 1000) {
+        return (Send-VerifiedTelegram -MessageHtml $CaptionHtml)
+    }
+    return $true
+}
+
 function Test-ValidPs5SlimDisc1Tb {
     param([string]$TitleAndSpecs, [bool]$IsVerifiedDirect = $false, [string]$StoreKey = "")
     if (-not $TitleAndSpecs) { return $false }
@@ -87,10 +164,12 @@ function Test-ValidPs5SlimDisc1Tb {
     $hasDisc = $lower.Contains("disc") -or $lower.Contains("disk") -or [regex]::IsMatch($lower, "\bcd\b") -or $lower.Contains("standard") -or $lower.Contains("cfi-2000a") -or $lower.Contains("cfi-2016a") -or $lower.Contains("cfi-2116")
     $rejected = @(
         "digital edition", "825gb", "825 gb", "825-gb", "refurbished", "pre-owned", "used", "open box",
+        "open sealed", "open-sealed", "opensealed", "open-box", "display unit", "display-unit",
+        "demo unit", "demo-unit", "floor model", "pre owned", "preowned", "like new", "second hand", "secondhand",
         "ps5 pro", "playstation 5 pro", "portable ssd", "external ssd", "sandisk", "headset",
         "charging station", "charging dock only", "faceplate", "console cover", "carrying bag",
         "controller for playstation", "wireless controller for", "gift card", "voucher only",
-        "مستعمل", "ديجيتال", "نسخة رقمية"
+        "مستعمل", "ديجيتال", "نسخة رقمية", "مفتوح", "جهاز عرض", "قطعة عرض", "كسر زيرو"
     )
     foreach ($term in $rejected) { if ($lower.Contains($term)) { return $false } }
     if ($lower.Contains("ps4") -and (-not $hasPs5)) { return $false }
@@ -107,6 +186,7 @@ function Invoke-LiveSingleUrlRecheck {
     )
     $args = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $SingleUrlScript, "-Url", $Url)
     if ($IsSearch) { $args += "-IsSearch" }
+    if ($StoreKey -eq "vodafone_egypt" -or $Url -match "vodafone\.com\.eg") { $args += "-AllowHttp2" }
     $rawLines = & powershell.exe @args 2>$null
     $parsed = @{ FetchStatus = ""; Title = ""; JsonLd = ""; Price_Stock_Signals = ""; Alexandria_Branch_Matches = ""; VisibleText = ""; PS5_Console_Candidates = "" }
     foreach ($l in $rawLines) {
@@ -210,6 +290,95 @@ $blockedStores = New-Object System.Collections.Generic.List[string]
 $newAdsFound = New-Object System.Collections.Generic.List[string]
 $verifiedAlertsSent = New-Object System.Collections.Generic.List[string]
 $alertsToSend = New-Object System.Collections.Generic.List[string]
+$photoAlertsToSend = New-Object System.Collections.Generic.List[object]
+
+$QnbPdfFriendlyNames = [ordered]@{
+    "enfreeinstallment" = "QNB Free Installment Summary"
+    "envodaf"           = "Vodafone Egypt"
+    "endubaiphone"      = "Dubai Phone"
+    "endream2000"       = "Dream 2000"
+    "en2B"              = "2B Egypt"
+    "enraya"            = "Raya Shop"
+    "enbtech"           = "B.TECH"
+    "enAmazon"          = "Amazon Egypt"
+    "encairosales"      = "Cairo Sales"
+    "enSwitchPlus"      = "Switch Plus"
+}
+
+$prevPdfHashes = [ordered]@{}
+if ($State.seen_offers -and $State.seen_offers.qnb_pdf_hashes) {
+    foreach ($hp in $State.seen_offers.qnb_pdf_hashes.PSObject.Properties) {
+        $prevPdfHashes[$hp.Name] = ([string]$hp.Value).ToUpperInvariant()
+    }
+}
+$pdfSeededFirstTime = ($prevPdfHashes.Count -eq 0)
+if ($Draft.qnb_pdf_hashes) {
+    foreach ($dp in $Draft.qnb_pdf_hashes.PSObject.Properties) {
+        $pdfKey = $dp.Name
+        $newHash = ([string]$dp.Value).ToUpperInvariant()
+        if (-not $newHash) { continue }
+        $pdfUrl = "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/$pdfKey"
+        if ($Draft.qnb_pdf_meta -and $Draft.qnb_pdf_meta.$pdfKey -and $Draft.qnb_pdf_meta.$pdfKey.url) {
+            $pdfUrl = [string]$Draft.qnb_pdf_meta.$pdfKey.url
+        }
+        if ($pdfSeededFirstTime) {
+            $prevPdfHashes[$pdfKey] = $newHash
+        } elseif ($prevPdfHashes.Contains($pdfKey) -and $prevPdfHashes[$pdfKey] -ne $newHash) {
+            $verifyPath = Join-Path $PdfDir "${pdfKey}_p2verify.pdf"
+            $ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            $code = (& $CurlExe -sSL --max-time 15 -A $ua -w "%{http_code}" -o $verifyPath $pdfUrl 2>$null)
+            $confirmedChanged = $false
+            if ($code -eq "200" -and (Test-Path $verifyPath)) {
+                $p2Hash = (Get-FileHash -Path $verifyPath -Algorithm SHA256).Hash.ToUpperInvariant()
+                if ($p2Hash -eq $newHash -or $p2Hash -ne $prevPdfHashes[$pdfKey]) {
+                    $newHash = $p2Hash
+                    $confirmedChanged = $true
+                }
+            } else {
+                $confirmedChanged = $true
+            }
+            if (Test-Path $verifyPath) { Remove-Item -Path $verifyPath -Force -ErrorAction SilentlyContinue }
+            if ($confirmedChanged) {
+                $friendly = if ($QnbPdfFriendlyNames.Contains($pdfKey)) { $QnbPdfFriendlyNames[$pdfKey] } else { $pdfKey }
+                $alertsToSend.Add((
+                    "<b>QNB BANK FLYER UPDATED!</b>`n" +
+                    "<b>Flyer:</b> $(Escape-HtmlText $friendly)`n" +
+                    "QNB just replaced this official installment flyer on their website. Tap the link below to check if new 18/24-month 0% offers are live (even if the flyer is a scanned image).`n" +
+                    "<b>Direct QNB Link:</b> $pdfUrl"
+                ))
+                $verifiedAlertsSent.Add("QNB Flyer Updated: $friendly")
+            }
+            $prevPdfHashes[$pdfKey] = $newHash
+        } else {
+            $prevPdfHashes[$pdfKey] = $newHash
+        }
+    }
+}
+
+$prevKnownDocLinks = New-Object System.Collections.Generic.HashSet[string]
+if ($State.seen_offers -and $State.seen_offers.qnb_known_doc_links) {
+    foreach ($lu in @($State.seen_offers.qnb_known_doc_links)) {
+        $slu = ([string]$lu).Trim()
+        if ($slu) { $null = $prevKnownDocLinks.Add($slu) }
+    }
+}
+$docLinksSeededFirstTime = ($prevKnownDocLinks.Count -eq 0)
+if ($Draft.qnb_all_doc_links) {
+    foreach ($du in @($Draft.qnb_all_doc_links)) {
+        $sdu = ([string]$du).Trim()
+        if (-not $sdu) { continue }
+        if ($docLinksSeededFirstTime) {
+            $null = $prevKnownDocLinks.Add($sdu)
+        } elseif ($prevKnownDocLinks.Add($sdu)) {
+            $alertsToSend.Add((
+                "<b>NEW QNB INSTALLMENT PARTNER LINK ADDED!</b>`n" +
+                "QNB just added a new flyer link to their Free Installments page. Tap below to see if it's a new store with 18/24-month 0% plans:`n" +
+                "<b>Link:</b> $sdu"
+            ))
+            $verifiedAlertsSent.Add("New QNB Partner Link: $sdu")
+        }
+    }
+}
 
 # 1. Audit QNB Offers (Prune expired, verify tenures in 18/24)
 $qualNov = New-Object System.Collections.Generic.List[string]
@@ -380,7 +549,7 @@ foreach ($storeKey in $StoreDefaults.Keys) {
             $sentFullOrOfferToday = $true
             $priceFmt = $finalPrice.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
             $moFmt = $matchedOffer.monthly.ToString("N2", [System.Globalization.CultureInfo]::InvariantCulture)
-            $alertsToSend.Add((
+            $fullCaption = (
                 "<b>PS5 SLIM DISC 1TB IN STOCK + QNB TRIPLE ZERO</b>`n" +
                 "<b>Store:</b> $(Escape-HtmlText $cfg.Name)`n" +
                 "<b>Availability:</b> $(Escape-HtmlText $finalChannel)`n" +
@@ -394,7 +563,8 @@ foreach ($storeKey in $StoreDefaults.Keys) {
                 "1. Confirm the box says brand-new PS5 Slim Disc (CD) 1TB (not Digital or 825GB).`n" +
                 "2. Pay with your QNB Visa Platinum (QNB First) credit card.`n" +
                 "3. Confirm 0% interest &amp; 0% admin fee at checkout (or send the SMS code to 1177 if required)."
-            ))
+            )
+            $photoAlertsToSend.Add(@{ StoreKey = $storeKey; StoreName = $cfg.Name; Url = $finalUrl; Caption = $fullCaption })
             $verifiedAlertsSent.Add("Full Match: $($cfg.Name) ($priceFmt EGP, $($matchedOffer.tenure)M)")
         }
     } elseif ($finalInStock -and $null -ne $finalPrice -and $finalPrice -ge 30000 -and $finalPrice -lt 54000) {
@@ -423,14 +593,15 @@ foreach ($storeKey in $StoreDefaults.Keys) {
             $sav = ($prevLowest - $finalPrice).ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
             $newFmt = $finalPrice.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
             $oldFmt = $prevLowest.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
-            $alertsToSend.Add((
+            $dropCaption = (
                 "<b>BIG PRICE DROP ALERT (-$sav EGP)</b>`n" +
                 "<b>Store:</b> $(Escape-HtmlText $cfg.Name)`n" +
                 "<b>Model:</b> $(Escape-HtmlText $finalModel)`n" +
                 "<b>Previous Lowest:</b> $oldFmt EGP`n" +
                 "<b>New Price:</b> $newFmt EGP`n" +
                 "<b>Product URL:</b> $finalUrl"
-            ))
+            )
+            $photoAlertsToSend.Add(@{ StoreKey = $storeKey; StoreName = $cfg.Name; Url = $finalUrl; Caption = $dropCaption })
             $verifiedAlertsSent.Add("Price Drop: $($cfg.Name) (-$sav EGP)")
         }
         $newLowest = if ($null -ne $prevLowest) { [Math]::Min($prevLowest, $finalPrice) } else { $finalPrice }
@@ -448,10 +619,52 @@ foreach ($storeKey in $StoreDefaults.Keys) {
     }
 }
 
+# 3. 3-Strike Per-Store Failure Watchdog ("Store Changed Its Website" Early Warning)
+$failCounts = [ordered]@{}
+if ($State.consecutive_store_failures) {
+    foreach ($fp in $State.consecutive_store_failures.PSObject.Properties) {
+        $failCounts[$fp.Name] = [int]$fp.Value
+    }
+}
+$failAlertDates = [ordered]@{}
+if ($State.store_failure_alerted_date) {
+    foreach ($dp in $State.store_failure_alerted_date.PSObject.Properties) {
+        $failAlertDates[$dp.Name] = [string]$dp.Value
+    }
+}
+$storeFailureWarnings = New-Object System.Collections.Generic.List[string]
+foreach ($sk in $StoreDefaults.Keys) {
+    if ($blockedStores.Contains($sk)) {
+        $cur = if ($failCounts.Contains($sk)) { [int]$failCounts[$sk] } else { 0 }
+        $newCount = $cur + 1
+        $failCounts[$sk] = $newCount
+        $lastSentDate = if ($failAlertDates.Contains($sk)) { [string]$failAlertDates[$sk] } else { "" }
+        if ($newCount -ge 3 -and $lastSentDate -ne $TodayCairo) {
+            $failAlertDates[$sk] = $TodayCairo
+            $storeFailureWarnings.Add("- $($StoreDefaults[$sk].Name) could not be checked $newCount times in a row (the store may have changed its website or temporarily blocked automated checks).")
+        }
+    } else {
+        $failCounts[$sk] = 0
+    }
+}
+if ($storeFailureWarnings.Count -gt 0) {
+    $alertsToSend.Add((
+        "<b>Store Website Check Warning</b>`n" +
+        ($storeFailureWarnings -join "`n") + "`n" +
+        "I'll keep retrying automatically and keeping the last confirmed status safe until it loads normally again."
+    ))
+    $verifiedAlertsSent.Add("Store Failure Watchdog ($($storeFailureWarnings.Count) store(s))")
+}
+
 if ($State.pending_github_alert -eq $true) {
     $summaryTxt = if ($State.last_github_alert_summary) { [string]$State.last_github_alert_summary } else { "Online backup alert checked from home." }
     $alertsToSend.Add("<b>Laptop Verification of Online Alert</b>`n$(Escape-HtmlText $summaryTxt)`nDouble-checked directly from home.")
     $verifiedAlertsSent.Add("Confirmed pending online alert")
+}
+
+foreach ($pa in $photoAlertsToSend) {
+    $shotPath = Invoke-CaptureProofScreenshot -Url $pa.Url -StoreKey $pa.StoreKey
+    $null = Send-VerifiedTelegramPhoto -PhotoPath $shotPath -CaptionHtml $pa.Caption -StoreName $pa.StoreName
 }
 
 if ($alertsToSend.Count -gt 0) {
@@ -493,6 +706,10 @@ $State.seen_offers.qnb_nov_2026_18_24m = (New-SortedUniqueList $qualNov)
 $State.seen_offers.qnb_dec_2026_18_24m = (New-SortedUniqueList $qualDec)
 $State.seen_offers.qnb_dec_2026_non_qualifying = (New-SortedUniqueList $nonQual)
 $State.seen_offers.qnb_news_alerts = (New-SortedUniqueList $updatedNews)
+$State.seen_offers | Add-Member -NotePropertyName "qnb_pdf_hashes" -NotePropertyValue $prevPdfHashes -Force
+$State.seen_offers | Add-Member -NotePropertyName "qnb_known_doc_links" -NotePropertyValue (New-SortedUniqueList $prevKnownDocLinks) -Force
+$State | Add-Member -NotePropertyName "consecutive_store_failures" -NotePropertyValue $failCounts -Force
+$State | Add-Member -NotePropertyName "store_failure_alerted_date" -NotePropertyValue $failAlertDates -Force
 $State.pending_github_alert = $false
 $State.last_github_alert_summary = $null
 if ($sentFullOrOfferToday) {

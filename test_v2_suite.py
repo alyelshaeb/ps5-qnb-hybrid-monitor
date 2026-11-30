@@ -1,4 +1,4 @@
-"""Verification suite for PS5 & QNB V2.4 (all 12 cases)."""
+"""Verification suite for PS5 & QNB V2.5 (all 16 cases)."""
 
 from __future__ import annotations
 
@@ -399,7 +399,73 @@ def main() -> None:
     soup_real_alex = BeautifulSoup(real_alex_html, "html.parser")
     assert monitor.detect_alexandria_branch_pickup(soup_real_alex.get_text(" ", strip=True), soup=soup_real_alex) is True
     print("[PASS] Case 13: Games2Egypt footer branch pickup trap blocked while real Alexandria pickup still works")
-    print("ALL 13 V2.4 VERIFICATION CASES PASSED.")
+
+    # Case 14: Stricter condition filter rejects Open Sealed, Display Unit, Demo Unit, Pre Owned, كسر زيرو while allowing valid listings
+    for bad_title in (
+        "Sony PlayStation 5 Slim 1TB Disc Edition - Open Sealed",
+        "Sony PlayStation 5 Slim 1TB Disc Edition Open-Sealed",
+        "Sony PlayStation 5 Slim Console Disc 1TB Display Unit",
+        "Sony PlayStation 5 Slim Console Disc 1TB Demo Unit",
+        "Sony PlayStation 5 Slim Console Disc 1TB Pre Owned",
+        "بلايستيشن 5 سليم 1 تيرا نسخة الاقراص كسر زيرو",
+        "Sony PlayStation 5 Slim 1TB Disc مفتوح",
+    ):
+        assert monitor.is_valid_ps5_slim_disc_1tb(bad_title) is False, f"Should reject: {bad_title}"
+        assert monitor.is_valid_ps5_slim_disc_1tb(bad_title, is_verified_direct=True) is False, f"Direct should reject: {bad_title}"
+        ok_cand, _ = monitor._score_search_candidate(bad_title, "https://example.com/p/1")
+        assert ok_cand is False, f"Search candidate should reject: {bad_title}"
+
+    assert monitor.is_valid_ps5_slim_disc_1tb("Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1Y Warranty") is True
+    assert monitor.is_valid_ps5_slim_disc_1tb("عرض جهاز بلايستيشن 5 سليم 1 تيرا نسخة الاقراص") is True
+    print("[PASS] Case 14: Rejects Open Sealed, Display Unit, Demo Unit, Pre Owned & Arabic equivalents while allowing valid offers")
+
+    # Case 15: 3-strike per-store failure watchdog triggers once at 3 strikes, does not spam same day, resets on recovery
+    wd_state = {"consecutive_store_failures": {}, "store_failure_alerted_date": {}}
+    assert monitor.update_store_failure_watchdog(wd_state, ["vodafone_egypt"], "2026-12-01") == []
+    assert wd_state["consecutive_store_failures"]["vodafone_egypt"] == 1
+    assert monitor.update_store_failure_watchdog(wd_state, ["vodafone_egypt"], "2026-12-01") == []
+    assert wd_state["consecutive_store_failures"]["vodafone_egypt"] == 2
+    warn3 = monitor.update_store_failure_watchdog(wd_state, ["vodafone_egypt"], "2026-12-01")
+    assert len(warn3) == 1 and "Vodafone Egypt" in warn3[0] and "3 times" in warn3[0]
+    assert wd_state["store_failure_alerted_date"]["vodafone_egypt"] == "2026-12-01"
+    assert monitor.update_store_failure_watchdog(wd_state, ["vodafone_egypt"], "2026-12-01") == []
+    assert wd_state["consecutive_store_failures"]["vodafone_egypt"] == 4
+    # Recover cleanly -> resets counter to 0, so a subsequent 3-strike streak on a later day alerts again
+    assert monitor.update_store_failure_watchdog(wd_state, [], "2026-12-01") == []
+    assert wd_state["consecutive_store_failures"]["vodafone_egypt"] == 0
+    assert monitor.update_store_failure_watchdog(wd_state, ["vodafone_egypt"], "2026-12-02") == []
+    assert monitor.update_store_failure_watchdog(wd_state, ["vodafone_egypt"], "2026-12-02") == []
+    warn_again = monitor.update_store_failure_watchdog(wd_state, ["vodafone_egypt"], "2026-12-02")
+    assert len(warn_again) == 1 and "3 times" in warn_again[0]
+    print("[PASS] Case 15: 3-strike store failure watchdog alerts once per day and resets on recovery")
+
+    # Case 16: QNB flyer SHA256 hash change & new partner link detection seeds cleanly and alerts once per change
+    seen_q = {"qnb_pdf_hashes": {}, "qnb_known_doc_links": []}
+    base_hashes = {"envodaf": "AAA111", "enbtech": "BBB222"}
+    base_links = [
+        "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
+        "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enbtech",
+    ]
+    cf0, nl0, uh0, ul0 = monitor.detect_qnb_flyer_and_partner_changes(seen_q, base_hashes, base_links)
+    assert cf0 == [] and nl0 == [] and uh0["envodaf"] == "AAA111" and len(ul0) == 2
+
+    seen_q["qnb_pdf_hashes"] = uh0
+    seen_q["qnb_known_doc_links"] = ul0
+    cf1, nl1, uh1, ul1 = monitor.detect_qnb_flyer_and_partner_changes(seen_q, base_hashes, base_links)
+    assert cf1 == [] and nl1 == []
+
+    updated_hashes_in = {"envodaf": "CCC333", "enbtech": "BBB222"}
+    updated_links_in = base_links + ["https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enNewStore"]
+    cf2, nl2, uh2, ul2 = monitor.detect_qnb_flyer_and_partner_changes(seen_q, updated_hashes_in, updated_links_in)
+    assert len(cf2) == 1 and cf2[0]["key"] == "envodaf" and cf2[0]["name"] == "Vodafone Egypt"
+    assert nl2 == ["https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enNewStore"]
+
+    seen_q["qnb_pdf_hashes"] = uh2
+    seen_q["qnb_known_doc_links"] = ul2
+    cf3, nl3, _, _ = monitor.detect_qnb_flyer_and_partner_changes(seen_q, updated_hashes_in, updated_links_in)
+    assert cf3 == [] and nl3 == []
+    print("[PASS] Case 16: QNB flyer SHA256 diff & new partner link alert once without duplicate spam")
+    print("ALL 16 V2.5 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":
