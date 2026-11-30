@@ -7,28 +7,45 @@
     "last_github_alert_summary":  null,
     "seen_offers":  {
                         "qnb_dec_2026_18_24m":  [
+                                                    {
+                                                        "value":  [
 
+                                                                  ],
+                                                        "Count":  0
+                                                    }
                                                 ],
                         "qnb_nov_2026_18_24m":  [
-                                                    "2b_egypt:2026-11-30:18",
-                                                    "dream_2000:2026-11-30:18",
-                                                    "dubai_phone:2026-11-30:18,24",
-                                                    "vodafone_egypt:2026-11-30:18,24"
+                                                    {
+                                                        "value":  [
+
+                                                                  ],
+                                                        "Count":  0
+                                                    }
                                                 ],
                         "qnb_dec_2026_non_qualifying":  [
-                                                            "btech:2026-12-31:6,12",
-                                                            "raya:2026-12-31:6,12"
+                                                            {
+                                                                "value":  [
+
+                                                                          ],
+                                                                "Count":  0
+                                                            }
                                                         ],
                         "qnb_news_alerts":  [
-                                                "https://news.google.com/rss/articles/CBMipwJBVV95cUxNRWFPYnB2Y0J2WFNlYzRGVjI5WTVXR2hSQ1pKVmU0QlI0OS13UW1BV3QyQUpZWjVjS09YSDdyZDR5QlJJbVBUelg1cF91S25OeFp6WHZicEZpMzR3MjZTUEpvb3V2cXM0YWg4UUE3RE5RSkh6TGJMNlpJQmlfR3EyLUtqa2FVaHBnNk1NODIyQlltaDVGYk1PNUw0dHZocDRqSnFUc2tWUWw0VXlhcHdhTEpXdVFscjY2MGdxeEpHaGh1b2h1ZDNxeGoyZlpXVGFqZjlveS1RMV9VVlRKbnI2bF9URko3VlNMaWppQlNRemJpLWZILTFWTzIzYUhvTkVhUW0wSmhMWUlUakZaTlZYMC1rY2RmdWt5Z1FEc2ZSOFpETmhOSEZn?oc=5"
+                                                {
+                                                    "value":  [
+                                                                  "@{value=System.Object[]; Count=0}",
+                                                                  "https://news.google.com/rss/articles/CBMipwJBVV95cUxNRWFPYnB2Y0J2WFNlYzRGVjI5WTVXR2hSQ1pKVmU0QlI0OS13UW1BV3QyQUpZWjVjS09YSDdyZDR5QlJJbVBUelg1cF91S25OeFp6WHZicEZpMzR3MjZTUEpvb3V2cXM0YWg4UUE3RE5RSkh6TGJMNlpJQmlfR3EyLUtqa2FVaHBnNk1NODIyQlltaDVGYk1PNUw0dHZocDRqSnFUc2tWUWw0VXlhcHdhTEpXdVFscjY2MGdxeEpHaGh1b2h1ZDNxeGoyZlpXVGFqZjlveS1RMV9VVlRKbnI2bF9URko3VlNMaWppQlNRemJpLWZILTFWTzIzYUhvTkVhUW0wSmhMWUlUakZaTlZYMC1rY2RmdWt5Z1FEc2ZSOFpETmhOSEZn?oc=5"
+                                                              ],
+                                                    "Count":  2
+                                                }
                                             ]
                     },
     "seen_stock":  {
                        "dubai_phone":  {
                                            "model":  "Sony PlayStation 5 Slim Standard Edition 1TB with Wireless Controller",
-                                           "price_egp":  51999.0,
+                                           "price_egp":  51999,
                                            "url":  "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)",
-                                           "lowest_seen_price_egp":  51999.0,
+                                           "lowest_seen_price_egp":  51999,
                                            "last_price_drop_alerted_egp":  null,
                                            "in_stock":  false,
                                            "last_alerted_key":  null,
@@ -36,9 +53,9 @@
                                        },
                        "vodafone_egypt":  {
                                               "model":  "No PS5 Slim Disc 1TB listed",
-                                              "price_egp":  49999.0,
-                                              "url":  null,
-                                              "lowest_seen_price_egp":  49999.0,
+                                              "price_egp":  49999,
+                                              "url":  "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty",
+                                              "lowest_seen_price_egp":  49999,
                                               "last_price_drop_alerted_egp":  null,
                                               "in_stock":  false,
                                               "last_alerted_key":  null,
@@ -46,9 +63,9 @@
                                           },
                        "2b_egypt":  {
                                         "model":  "Sony Playstation 5 Standard Slim  (1 year warranty)",
-                                        "price_egp":  48999.0,
+                                        "price_egp":  48999,
                                         "url":  "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
-                                        "lowest_seen_price_egp":  48999.0,
+                                        "lowest_seen_price_egp":  48999,
                                         "last_price_drop_alerted_egp":  null,
                                         "in_stock":  false,
                                         "last_alerted_key":  null,
@@ -56,9 +73,9 @@
                                     },
                        "dream_2000":  {
                                           "model":  "Sony PlayStation 5 Slim Edition Console 1TB Hard Disk – CD Version - ibs egypt",
-                                          "price_egp":  57999.0,
+                                          "price_egp":  57999,
                                           "url":  "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
-                                          "lowest_seen_price_egp":  57999.0,
+                                          "lowest_seen_price_egp":  57999,
                                           "last_price_drop_alerted_egp":  null,
                                           "in_stock":  false,
                                           "last_alerted_key":  null,
@@ -66,9 +83,9 @@
                                       },
                        "btech":  {
                                      "model":  "Sony Playstation 5 Slim 1 TB ,1 Controllers ,White - with DualSense Wireless Controller",
-                                     "price_egp":  51999.0,
+                                     "price_egp":  51999,
                                      "url":  "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
-                                     "lowest_seen_price_egp":  51999.0,
+                                     "lowest_seen_price_egp":  51999,
                                      "last_price_drop_alerted_egp":  null,
                                      "in_stock":  true,
                                      "last_alerted_key":  null,
@@ -85,29 +102,29 @@
                                     "early_stock_alerted_key":  null
                                 },
                        "amazon_eg":  {
-                                         "model":  "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
-                                         "price_egp":  46959.0,
+                                         "model":  "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]: Buy Online at Best Price in Egypt - Souq is now Amazon.eg",
+                                         "price_egp":  46959,
                                          "url":  "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
-                                         "lowest_seen_price_egp":  46959.0,
+                                         "lowest_seen_price_egp":  46959,
                                          "last_price_drop_alerted_egp":  null,
-                                         "in_stock":  false,
+                                         "in_stock":  true,
                                          "last_alerted_key":  null,
                                          "early_stock_alerted_key":  "amazon_eg:46959"
                                      },
                        "noon_eg":  {
                                        "model":  "Sony PlayStation 5 Slim Disc 1TB (International/UAE)",
-                                       "price_egp":  46882.0,
+                                       "price_egp":  46882,
                                        "url":  "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
-                                       "lowest_seen_price_egp":  46882.0,
+                                       "lowest_seen_price_egp":  46882,
                                        "last_price_drop_alerted_egp":  null,
                                        "in_stock":  false,
                                        "last_alerted_key":  null,
                                        "early_stock_alerted_key":  "noon_eg:46882"
                                    },
                        "cairo_sales":  {
-                                           "model":  "No PS5 Slim Disc 1TB listed",
-                                           "price_egp":  null,
-                                           "url":  null,
+                                           "model":  "Search results for \"PlayStation 5\"",
+                                           "price_egp":  43990,
+                                           "url":  "https://cairosales.com/en/find?search_query=PlayStation+5\u0026orderby=quantity\u0026orderway=desc",
                                            "lowest_seen_price_egp":  null,
                                            "last_price_drop_alerted_egp":  null,
                                            "in_stock":  false,
@@ -116,7 +133,7 @@
                                        },
                        "games2egypt":  {
                                            "model":  "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1Y Warranty",
-                                           "price_egp":  48499.0,
+                                           "price_egp":  48499,
                                            "url":  "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
                                            "lowest_seen_price_egp":  48499,
                                            "last_price_drop_alerted_egp":  null,
@@ -125,9 +142,9 @@
                                            "early_stock_alerted_key":  "games2egypt:48499"
                                        },
                        "games_world_eg":  {
-                                              "model":  "No PS5 Slim Disc 1TB listed",
-                                              "price_egp":  null,
-                                              "url":  "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty",
+                                              "model":  "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - IBS 1Y Warranty",
+                                              "price_egp":  43499,
+                                              "url":  "https://www.gamesworldegypt.com/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty",
                                               "lowest_seen_price_egp":  null,
                                               "last_price_drop_alerted_egp":  null,
                                               "in_stock":  false,
@@ -136,42 +153,58 @@
                                           },
                        "elghazawy":  {
                                          "model":  "Sony Playstation 5 PS5 Slim , 1TB SSD Storage , 4K 120Hz TVs , 8K TVs , ( International Warranty) , White , CFI-2000 A01",
-                                         "price_egp":  32500.0,
+                                         "price_egp":  32500,
                                          "url":  "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
-                                         "lowest_seen_price_egp":  32500.0,
+                                         "lowest_seen_price_egp":  32500,
                                          "last_price_drop_alerted_egp":  null,
                                          "in_stock":  false,
                                          "last_alerted_key":  null,
                                          "early_stock_alerted_key":  null
                                      }
                    },
-    "previous_check_timestamp":  "2026-11-30T03:20:38Z",
+    "previous_check_timestamp":  "2026-11-30T03:28:05Z",
     "last_changes":  [
-                         "Games2Egypt: price changed from 40,499 EGP to 48,499 EGP"
+                         "Amazon Egypt: back IN STOCK — 46,959 EGP",
+                         "QNB 18/24M offer ended at Dubai Phone",
+                         "QNB 18/24M offer ended at Vodafone Egypt",
+                         "QNB 18/24M offer ended at 2B Egypt",
+                         "QNB 18/24M offer ended at Dream 2000"
                      ],
     "has_changes_from_previous":  true,
-    "last_laptop_heartbeat":  "2026-11-30T01:13:00Z",
-    "last_run_source":  "github",
-    "last_run_timestamp":  "2026-11-30T03:28:05Z",
     "last_audit":  {
                        "phase2_passed":  true,
-                       "audited_at_utc":  "2026-11-30T03:32:25Z",
+                       "audited_at_utc":  "2026-11-30T03:48:00Z",
                        "stores_rechecked":  [
-                                                "amazon_eg",
-                                                "btech",
-                                                "games2egypt",
-                                                "vodafone_egypt"
+                                                {
+                                                    "value":  [
+                                                                  "amazon_eg",
+                                                                  "btech",
+                                                                  "cairo_sales",
+                                                                  "games_world_eg",
+                                                                  "games2egypt"
+                                                              ],
+                                                    "Count":  5
+                                                }
                                             ],
                        "corrections_made":  [
-                                                "Amazon Egypt: Phase 2 hit block during re-verify; kept previous verified status"
+                                                "Cairo Sales: Phase 2 corrected stock from IN STOCK to Out of stock"
                                             ],
                        "blocked_stores":  [
-                                              "amazon_eg",
-                                              "games_world_eg",
-                                              "noon_eg"
+                                              {
+                                                  "value":  [
+                                                                "vodafone_egypt"
+                                                            ],
+                                                  "Count":  1
+                                              }
                                           ],
                        "new_ads_found":  [
+                                             "Games World Egypt: https://www.gamesworldegypt.com/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty"
+                                         ],
+                       "verified_alerts_sent":  [
 
-                                         ]
-                   }
+                                                ]
+                   },
+    "last_laptop_heartbeat":  "2026-11-30T03:48:00Z",
+    "last_run_source":  "laptop",
+    "last_run_timestamp":  "2026-11-30T03:48:00Z"
 }
