@@ -162,13 +162,13 @@
     },
     "games2egypt": {
       "model": "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1Y Warranty",
-      "price_egp": 48499.0,
+      "price_egp": 48999.0,
       "url": "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
       "lowest_seen_price_egp": 48499.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": true,
       "last_alerted_key": null,
-      "early_stock_alerted_key": "games2egypt:48499"
+      "early_stock_alerted_key": "games2egypt:48999"
     },
     "games_world_eg": {
       "model": "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - IBS 1Y Warranty",
@@ -196,13 +196,13 @@
     "vodafone_egypt": 0,
     "2b_egypt": 0,
     "dream_2000": 0,
-    "btech": 0,
+    "btech": 1,
     "raya": 0,
-    "amazon_eg": 0,
-    "noon_eg": 13,
+    "amazon_eg": 1,
+    "noon_eg": 14,
     "cairo_sales": 0,
     "games2egypt": 0,
-    "games_world_eg": 13,
+    "games_world_eg": 14,
     "elghazawy": 0
   },
   "store_failure_alerted_date": {
@@ -210,22 +210,26 @@
     "noon_eg": "2026-11-30",
     "games_world_eg": "2026-11-30"
   },
-  "previous_check_timestamp": "2026-11-30T11:20:55Z",
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "previous_check_timestamp": "2026-11-30T11:50:56Z",
+  "last_changes": [
+    "Games2Egypt: price changed from 48,499 EGP to 48,999 EGP"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-11-30T11:57:01Z",
+    "audited_at_utc": "2026-11-30T12:26:37Z",
     "stores_rechecked": [
-      "amazon_eg",
       "btech",
       "games2egypt",
       "vodafone_egypt"
     ],
     "corrections_made": [
+      "Amazon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)",
       "Noon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
+      "amazon_eg",
+      "btech",
       "games_world_eg",
       "noon_eg"
     ],
@@ -233,5 +237,5 @@
   },
   "last_laptop_heartbeat": "2026-11-30T04:36:13Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-11-30T11:50:56Z"
+  "last_run_timestamp": "2026-11-30T12:20:50Z"
 }
