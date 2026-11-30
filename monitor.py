@@ -162,6 +162,41 @@ TARGET_STORES = {
     },
 }
 
+STORE_DEFAULT_URLS = {
+    "btech": "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
+    "amazon_eg": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
+    "noon_eg": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
+    "dubai_phone": "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)",
+    "vodafone_egypt": "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty",
+    "2b_egypt": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
+    "dream_2000": "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
+    "raya": "https://www.rayashop.com/en/game-consoles",
+    "cairo_sales": "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc",
+}
+
+STORE_QNB_OFFER_PAGES = {
+    "2b_egypt": {
+        "name": "2B Egypt",
+        "url": "https://2b.com.eg/en/bank-installment",
+    },
+    "dubai_phone": {
+        "name": "Dubai Phone",
+        "url": "https://www.dubaiphone.net/en/qnb",
+    },
+    "dream_2000": {
+        "name": "Dream 2000",
+        "url": "https://dream2000.com/en/pages/new-installment-design",
+    },
+    "raya": {
+        "name": "Raya Shop",
+        "url": "https://www.rayashop.com/en/installment-with-qnb-triple-zero",
+    },
+    "btech": {
+        "name": "B.TECH",
+        "url": "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
+    },
+}
+
 STORE_DISPLAY_ORDER = [
     ("btech", "B.TECH"),
     ("amazon_eg", "Amazon Egypt"),
@@ -625,7 +660,12 @@ def format_status_message(
         price = st.get("price_egp") if st else None
         status_txt = ("IN STOCK" if in_stock else "Out of stock") if st else "Not checked yet"
         price_txt = f" — {float(price):,.0f} EGP" if price is not None else ""
-        lines.append(f"- <b>{html.escape(label)}:</b> {status_txt}{html.escape(price_txt)}")
+        store_url = (st.get("url") if st else None) or STORE_DEFAULT_URLS.get(store_key, "")
+        if in_stock and store_url:
+            store_head = f'<a href="{html.escape(store_url, quote=True)}">{html.escape(label)}</a>'
+        else:
+            store_head = html.escape(label)
+        lines.append(f"- <b>{store_head}:</b> {status_txt}{html.escape(price_txt)}")
 
         q_offer = qualifying.get(store_key)
         nq_offer = non_qualifying.get(store_key)
@@ -644,7 +684,11 @@ def format_status_message(
             hit = choose_qualifying_tenure(float(price), q_offer["tenures"])
             if hit is not None:
                 tenure, monthly = hit
-                matches.append(f"{label} — {round(monthly):,} EGP/mo ({tenure}M) ✅")
+                match_text = f"{html.escape(label)} — {round(monthly):,} EGP/mo ({tenure}M)"
+                if store_url:
+                    matches.append(f'<a href="{html.escape(store_url, quote=True)}">{match_text}</a> ✅')
+                else:
+                    matches.append(f"{match_text} ✅")
 
     lines.extend(["", "<b>Changes Since Previous Check</b>"])
     if state.get("previous_check_timestamp"):
@@ -661,7 +705,7 @@ def format_status_message(
     lines.extend(["", "<b>Full Deal Match:</b>"])
     if matches:
         for m in matches:
-            lines.append(html.escape(m))
+            lines.append(m)
     else:
         lines.append("Not yet❌")
 
@@ -894,6 +938,65 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
         "active_by_store": active_by_store,
         "fetched_merchants": fetched_merchants,
         "qnb_fetched_any": qnb_fetched_any,
+    }
+
+
+def extract_qnb_context(page_text: str, window_chars: int = 450) -> str:
+    """Return text snippets +/- window_chars around each 'QNB' mention so other banks don't leak in."""
+    if not page_text:
+        return ""
+    lower = page_text.lower()
+    snippets: list[str] = []
+    idx = lower.find("qnb")
+    last_end = -1
+    while idx != -1:
+        start = max(0, idx - window_chars)
+        end = min(len(page_text), idx + window_chars)
+        if start <= last_end and snippets:
+            snippets[-1] = snippets[-1] + page_text[last_end:end]
+        else:
+            snippets.append(page_text[start:end])
+        last_end = end
+        idx = lower.find("qnb", idx + 3)
+    return " ... ".join(snippets)
+
+
+def check_store_qnb_pages(session: requests.Session, browser: BrowserFetcher, now: datetime) -> dict[str, Any]:
+    """Check retailers' own bank-installment pages when QNB's site blocks overseas cloud IPs."""
+    nov_qualifying: list[dict[str, Any]] = []
+    dec_qualifying: list[dict[str, Any]] = []
+    non_qualifying: list[dict[str, Any]] = []
+    active_by_store: dict[str, dict[str, Any]] = {}
+    today_date = now.astimezone(CAIRO_TZ).date()
+
+    for store_key, cfg in STORE_QNB_OFFER_PAGES.items():
+        url = cfg["url"]
+        text, _ = fetch_document(session, browser, url)
+        if not text:
+            continue
+        qnb_snippet = extract_qnb_context(text)
+        if not qnb_snippet:
+            continue
+        parsed = parse_qnb_offer_text(qnb_snippet, store_key, cfg["name"], url)
+        expiry_date = None
+        if parsed["expiry"] != "unknown":
+            expiry_date = datetime.strptime(parsed["expiry"], "%Y-%m-%d").date()
+        if expiry_date is not None and expiry_date < today_date:
+            continue
+        if parsed["qualifies_18_24"]:
+            active_by_store[store_key] = parsed
+            if parsed["is_dec_2026"]:
+                dec_qualifying.append(parsed)
+            else:
+                nov_qualifying.append(parsed)
+        elif parsed["all_tenures"]:
+            non_qualifying.append(parsed)
+
+    return {
+        "nov_2026_qualifying": nov_qualifying,
+        "dec_2026_qualifying": dec_qualifying,
+        "non_qualifying": non_qualifying,
+        "active_by_store": active_by_store,
     }
 
 
@@ -1291,13 +1394,19 @@ def choose_qualifying_tenure(price_egp: float | None, tenures: list[int]) -> tup
     return None
 
 
+def build_daily_checkin_message(state: dict[str, Any], now: datetime) -> str:
+    """Build the 9:00 AM Cairo morning check-in using the full V2 status layout."""
+    return "<b>Good Morning — Daily 9:00 AM Check-In</b>\n\n" + format_status_message(
+        state, force_full=True, now=now
+    )
+
+
 def maybe_send_daily_checkin(
     state: dict[str, Any],
-    stores: dict[str, dict[str, Any]],
     now: datetime,
     alerts_sent_today: bool,
 ) -> None:
-    """Send one short plain-English morning check-in on Telegram after 9:00 AM Cairo time."""
+    """Send one daily morning check-in in V2 format on Telegram after 9:00 AM Cairo time."""
     cairo_now = now.astimezone(CAIRO_TZ)
     cairo_today = cairo_now.strftime("%Y-%m-%d")
     if state.get("last_daily_ping_date") == cairo_today or cairo_now.hour < 9:
@@ -1307,23 +1416,43 @@ def maybe_send_daily_checkin(
         state["last_daily_ping_date"] = cairo_today
         return
 
-    in_stock_names = [
-        f"{st['store_name']} ({st['price_egp']:,.0f} EGP)"
-        for st in stores.values()
-        if st.get("valid_model") and st.get("in_stock") and st.get("price_egp") is not None
-    ]
-    stock_line = ", ".join(in_stock_names) if in_stock_names else "None"
-    msg = "\n".join(
-        [
-            "<b>Daily Check-In: PS5 &amp; QNB Watcher is Running</b>",
-            f"Checked all {len(stores)} stores and QNB Egypt.",
-            "No qualifying 18/24-month zero-fee deal under 3,000 EGP/month yet.",
-            f"<b>In stock right now (pending QNB 18/24M offer):</b> {html.escape(stock_line)}",
-        ]
-    )
+    msg = build_daily_checkin_message(state, now)
     if send_telegram_message(msg):
         state["last_daily_ping_date"] = cairo_today
-        print("[INFO] Sent daily 9:00 AM Cairo check-in message.")
+        print("[INFO] Sent daily 9:00 AM Cairo check-in message (V2).")
+
+
+def merge_stock_entry(
+    prev_entry: dict[str, Any],
+    st: dict[str, Any],
+    new_lowest: float | None,
+    last_drop_alerted: Any,
+    last_alerted_key: Any,
+    early_alerted_key: Any,
+) -> dict[str, Any]:
+    """Preserve prior valid PS5 model/price/url when a non-PS5 or fallback page is fetched."""
+    if st.get("valid_model"):
+        current_price = st.get("price_egp")
+        return {
+            "model": st.get("model") or prev_entry.get("model"),
+            "price_egp": current_price if current_price is not None else prev_entry.get("price_egp"),
+            "url": st.get("url") or prev_entry.get("url"),
+            "lowest_seen_price_egp": new_lowest,
+            "last_price_drop_alerted_egp": last_drop_alerted,
+            "in_stock": bool(st.get("in_stock")),
+            "last_alerted_key": last_alerted_key,
+            "early_stock_alerted_key": early_alerted_key,
+        }
+    return {
+        "model": prev_entry.get("model") or st.get("model"),
+        "price_egp": prev_entry.get("price_egp"),
+        "url": prev_entry.get("url"),
+        "lowest_seen_price_egp": prev_entry.get("lowest_seen_price_egp"),
+        "last_price_drop_alerted_egp": last_drop_alerted,
+        "in_stock": False if st.get("reachable") else bool(prev_entry.get("in_stock")),
+        "last_alerted_key": last_alerted_key,
+        "early_stock_alerted_key": early_alerted_key,
+    }
 
 
 def run_health_watchdog(state: dict[str, Any], stores: dict[str, dict[str, Any]], now: datetime) -> None:
@@ -1385,10 +1514,24 @@ def main() -> int:
     browser = BrowserFetcher()
     try:
         qnb = check_qnb_offers(session, browser, now)
+        store_qnb = check_store_qnb_pages(session, browser, now)
         qnb_news = check_qnb_news_announcements(session)
         stores = check_stores(session, browser)
     finally:
         browser.close()
+
+    for m_key, s_offer in store_qnb["active_by_store"].items():
+        if m_key not in qnb["active_by_store"]:
+            qnb["active_by_store"][m_key] = s_offer
+            if s_offer["is_dec_2026"]:
+                qnb["dec_2026_qualifying"].append(s_offer)
+            else:
+                qnb["nov_2026_qualifying"].append(s_offer)
+    for nq_offer in store_qnb["non_qualifying"]:
+        if nq_offer["merchant_key"] not in qnb["active_by_store"] and all(
+            x["merchant_key"] != nq_offer["merchant_key"] for x in qnb["non_qualifying"]
+        ):
+            qnb["non_qualifying"].append(nq_offer)
 
     alerts_to_send: list[str] = []
     alert_summaries: list[str] = []
@@ -1421,43 +1564,43 @@ def main() -> int:
         kept_dec = {k for k in prev_dec if k.split(":")[0] not in fetched_merchants}
         kept_nov = {k for k in prev_nov if k.split(":")[0] not in fetched_merchants}
         kept_nq = {k for k in prev_nq if k.split(":")[0] not in fetched_merchants}
-
-        for offer in qnb["nov_2026_qualifying"]:
-            offer_key = f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, offer['tenures']))}"
-            kept_nov.add(offer_key)
-
-        for offer in qnb["dec_2026_qualifying"]:
-            offer_key = f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, offer['tenures']))}"
-            kept_dec.add(offer_key)
-            if offer_key not in prev_dec:
-                tenures_str = "/".join(f"{t}M" for t in offer["tenures"])
-                alerts_to_send.append(
-                    "\n".join(
-                        [
-                            "<b>NEW QNB DEC 2026 TRIPLE ZERO OFFER</b>",
-                            f"<b>Store:</b> {html.escape(offer['merchant_name'])}",
-                            f"<b>Tenure:</b> {tenures_str} (0% Interest, 0% Admin Fee, 0% Down)",
-                            f"<b>Expiry:</b> {offer['expiry']}",
-                            f"<b>Activation:</b> {html.escape(offer['activation'])}",
-                            f"<b>Offer URL:</b> {offer['url']}",
-                        ]
-                    )
-                )
-                alert_summaries.append(f"New Dec 2026 QNB offer at {offer['merchant_name']} ({tenures_str})")
-                real_deal_alerted = True
-
-        for offer in qnb["non_qualifying"]:
-            nq_tenures = [t for t in offer["all_tenures"] if t not in (18, 24)]
-            if nq_tenures:
-                kept_nq.add(f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, nq_tenures))}")
-
-        state["seen_offers"]["qnb_dec_2026_18_24m"] = sorted(kept_dec)
-        state["seen_offers"]["qnb_nov_2026_18_24m"] = sorted(kept_nov)
-        state["seen_offers"]["qnb_dec_2026_non_qualifying"] = sorted(kept_nq)
     else:
-        state["seen_offers"]["qnb_dec_2026_18_24m"] = sorted(prev_dec)
-        state["seen_offers"]["qnb_nov_2026_18_24m"] = sorted(prev_nov)
-        state["seen_offers"]["qnb_dec_2026_non_qualifying"] = sorted(prev_nq)
+        kept_dec = set(prev_dec)
+        kept_nov = set(prev_nov)
+        kept_nq = set(prev_nq)
+
+    for offer in qnb["nov_2026_qualifying"]:
+        offer_key = f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, offer['tenures']))}"
+        kept_nov.add(offer_key)
+
+    for offer in qnb["dec_2026_qualifying"]:
+        offer_key = f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, offer['tenures']))}"
+        kept_dec.add(offer_key)
+        if offer_key not in prev_dec:
+            tenures_str = "/".join(f"{t}M" for t in offer["tenures"])
+            alerts_to_send.append(
+                "\n".join(
+                    [
+                        "<b>NEW QNB DEC 2026 TRIPLE ZERO OFFER</b>",
+                        f"<b>Store:</b> {html.escape(offer['merchant_name'])}",
+                        f"<b>Tenure:</b> {tenures_str} (0% Interest, 0% Admin Fee, 0% Down)",
+                        f"<b>Expiry:</b> {offer['expiry']}",
+                        f"<b>Activation:</b> {html.escape(offer['activation'])}",
+                        f"<b>Offer URL:</b> {offer['url']}",
+                    ]
+                )
+            )
+            alert_summaries.append(f"New Dec 2026 QNB offer at {offer['merchant_name']} ({tenures_str})")
+            real_deal_alerted = True
+
+    for offer in qnb["non_qualifying"]:
+        nq_tenures = [t for t in offer["all_tenures"] if t not in (18, 24)]
+        if nq_tenures:
+            kept_nq.add(f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, nq_tenures))}")
+
+    state["seen_offers"]["qnb_dec_2026_18_24m"] = sorted(kept_dec)
+    state["seen_offers"]["qnb_nov_2026_18_24m"] = sorted(kept_nov)
+    state["seen_offers"]["qnb_dec_2026_non_qualifying"] = sorted(kept_nq)
 
     active_by_store = dict(qnb["active_by_store"])
     saved_qualifying, _ = get_active_qnb_maps(state, today_cairo)
@@ -1577,15 +1720,14 @@ def main() -> int:
         else:
             new_lowest = prev_lowest
 
-        state["seen_stock"][store_key] = {
-            "model": st.get("model") or prev_entry.get("model"),
-            "price_egp": current_price if current_price is not None else prev_entry.get("price_egp"),
-            "lowest_seen_price_egp": new_lowest,
-            "last_price_drop_alerted_egp": last_drop_alerted,
-            "in_stock": bool(st["in_stock"]),
-            "last_alerted_key": last_alerted_key,
-            "early_stock_alerted_key": early_alerted_key,
-        }
+        state["seen_stock"][store_key] = merge_stock_entry(
+            prev_entry=prev_entry,
+            st=st,
+            new_lowest=new_lowest,
+            last_drop_alerted=last_drop_alerted,
+            last_alerted_key=last_alerted_key,
+            early_alerted_key=early_alerted_key,
+        )
 
     if alerts_to_send:
         combined = "\n\n---\n\n".join(alerts_to_send)
@@ -1597,7 +1739,6 @@ def main() -> int:
     else:
         print("[INFO] No new qualifying PS5 Slim Disc 1TB stock or December QNB Triple Zero offers found.")
 
-    maybe_send_daily_checkin(state, stores, now, alerts_sent_today=bool(alerts_to_send))
     run_health_watchdog(state, stores, now)
 
     changes = compute_state_changes(prev_state, state, today_cairo)
@@ -1606,6 +1747,7 @@ def main() -> int:
     state["has_changes_from_previous"] = bool(changes)
     state["last_run_source"] = "github"
     state["last_run_timestamp"] = format_utc(now)
+    maybe_send_daily_checkin(state, now, alerts_sent_today=bool(alerts_to_send))
     save_state(state)
     if args.notify_status:
         send_telegram_message(format_status_message(state, force_full=False, now=now))

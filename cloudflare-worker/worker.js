@@ -23,6 +23,18 @@ const QNB_DISPLAY_ORDER = [
   ["switch_plus", "Switch Plus"],
 ];
 
+const STORE_DEFAULT_URLS = {
+  btech: "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
+  amazon_eg: "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
+  noon_eg: "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
+  dubai_phone: "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)",
+  vodafone_egypt: "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty",
+  "2b_egypt": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
+  dream_2000: "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
+  raya: "https://www.rayashop.com/en/game-consoles",
+  cairo_sales: "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc",
+};
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function escapeHtml(value) {
@@ -225,8 +237,13 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
       price !== null && price !== undefined
         ? ` — ${Math.round(Number(price)).toLocaleString("en-US")} EGP`
         : "";
+    const storeUrl = entry?.url || STORE_DEFAULT_URLS[key] || "";
+    const storeHead =
+      inStock && storeUrl
+        ? `<a href="${escapeHtml(storeUrl)}">${escapeHtml(label)}</a>`
+        : escapeHtml(label);
 
-    lines.push(`- <b>${escapeHtml(label)}:</b> ${stockStr}${escapeHtml(priceStr)}`);
+    lines.push(`- <b>${storeHead}:</b> ${stockStr}${escapeHtml(priceStr)}`);
 
     const qOffer = qualifying.get(key);
     const nqOffer = nonQualifying.get(key);
@@ -246,7 +263,12 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
       for (const tenure of [24, 18]) {
         if (qOffer.tenures.includes(tenure) && numericPrice / tenure < 3000) {
           const monthly = Math.round(numericPrice / tenure).toLocaleString("en-US");
-          matches.push(`${label} — ${monthly} EGP/mo (${tenure}M) ✅`);
+          const matchText = `${escapeHtml(label)} — ${escapeHtml(monthly)} EGP/mo (${tenure}M)`;
+          matches.push(
+            storeUrl
+              ? `<a href="${escapeHtml(storeUrl)}">${matchText}</a> ✅`
+              : `${matchText} ✅`
+          );
           break;
         }
       }
@@ -272,7 +294,7 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
   lines.push("<b>Full Deal Match:</b>");
   if (matches.length > 0) {
     for (const m of matches) {
-      lines.push(escapeHtml(m));
+      lines.push(m);
     }
   } else {
     lines.push("Not yet❌");
@@ -352,7 +374,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2" });
+      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.1" });
     }
 
     if (request.method === "POST" && url.pathname === "/telegram") {

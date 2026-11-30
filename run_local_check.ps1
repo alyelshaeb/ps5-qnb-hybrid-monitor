@@ -104,7 +104,8 @@ function Send-TelegramDirect {
         disable_web_page_preview = $true
     } | ConvertTo-Json -Compress
     try {
-        $resp = Invoke-RestMethod -Uri "https://api.telegram.org/bot$($creds.Token)/sendMessage" -Method Post -ContentType "application/json" -Body $body -TimeoutSec 15
+        $utf8Bytes = [System.Text.Encoding]::UTF8.GetBytes($body)
+        $resp = Invoke-RestMethod -Uri "https://api.telegram.org/bot$($creds.Token)/sendMessage" -Method Post -ContentType "application/json; charset=utf-8" -Body $utf8Bytes -TimeoutSec 15
         return ($resp.ok -eq $true)
     } catch {
         Write-Log "WARNING: Failed to send Telegram message: $_"
@@ -138,6 +139,168 @@ function Update-LocalHealth {
     } | ConvertTo-Json | ForEach-Object { [System.IO.File]::WriteAllText($HealthFile, $_, (New-Object System.Text.UTF8Encoding($false))) }
 }
 
+function Escape-HtmlText {
+    param([string]$Value)
+    if ($null -eq $Value) { return "" }
+    return ($Value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace('"', "&quot;"))
+}
+
+function Format-CairoTsLabel {
+    param(
+        [string]$IsoUtc,
+        [bool]$IncludeCairoWord = $false
+    )
+    if (-not $IsoUtc) { return "Unknown" }
+    try {
+        $dtCairo = [datetime]::Parse($IsoUtc, [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::AdjustToUniversal).AddHours(2)
+        $suffix = if ($IncludeCairoWord) { " Cairo" } else { "" }
+        $hour12 = if ($dtCairo.Hour % 12 -eq 0) { 12 } else { $dtCairo.Hour % 12 }
+        $ampm = if ($dtCairo.Hour -ge 12) { "PM" } else { "AM" }
+        return ($dtCairo.ToString("MMM", [System.Globalization.CultureInfo]::InvariantCulture) + " " + $dtCairo.Day + ", " + $hour12 + ":" + $dtCairo.ToString("mm") + " " + $ampm + $suffix)
+    } catch {
+        return "Unknown"
+    }
+}
+
+function Format-V2FullStatusHtml {
+    param(
+        [object]$StateObj,
+        [string]$TodayCairo
+    )
+    $defaultUrls = @{
+        "btech"          = "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white"
+        "amazon_eg"      = "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ"
+        "noon_eg"        = "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab"
+        "dubai_phone"    = "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)"
+        "vodafone_egypt" = "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty"
+        "2b_egypt"       = "https://2b.com.eg/en/sony-playstation-5-standard-slim.html"
+        "dream_2000"     = "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version"
+        "raya"           = "https://www.rayashop.com/en/game-consoles"
+        "cairo_sales"    = "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc"
+    }
+    $storeOrder = [ordered]@{
+        "btech"          = "B.TECH"
+        "amazon_eg"      = "Amazon Egypt"
+        "noon_eg"        = "Noon Egypt"
+        "dubai_phone"    = "Dubai Phone"
+        "vodafone_egypt" = "Vodafone Egypt"
+        "2b_egypt"       = "2B Egypt"
+        "dream_2000"     = "Dream 2000"
+        "raya"           = "Raya Shop"
+        "cairo_sales"    = "Cairo Sales"
+    }
+    $qnbOrder = [ordered]@{
+        "dubai_phone"    = "Dubai Phone"
+        "vodafone_egypt" = "Vodafone Egypt"
+        "2b_egypt"       = "2B Egypt"
+        "dream_2000"     = "Dream 2000"
+        "btech"          = "B.TECH"
+        "amazon_eg"      = "Amazon Egypt"
+        "noon_eg"        = "Noon Egypt"
+        "raya"           = "Raya Shop"
+        "cairo_sales"    = "Cairo Sales"
+        "switch_plus"    = "Switch Plus"
+    }
+
+    $qualMap = Get-ActiveQnbMap -StateObj $StateObj -TodayCairo $TodayCairo
+    $nqMap = [ordered]@{}
+    if ($StateObj -and $StateObj.seen_offers -and $StateObj.seen_offers.qnb_dec_2026_non_qualifying) {
+        foreach ($raw in @($StateObj.seen_offers.qnb_dec_2026_non_qualifying)) {
+            $parts = ([string]$raw).Split(":")
+            if ($parts.Count -lt 3) { continue }
+            $k = $parts[0].Trim(); $exp = $parts[1].Trim(); $tens = $parts[2].Trim()
+            if ($exp -ne "unknown" -and $exp -lt $TodayCairo) { continue }
+            $nqMap[$k] = @{ Expiry = $exp; Tenures = $tens }
+        }
+    }
+
+    $lastTimeText = Format-CairoTsLabel -IsoUtc ([string]$StateObj.last_run_timestamp) -IncludeCairoWord $false
+    $sourceText = if ($StateObj.last_run_source -eq "laptop") { "Laptop" } else { "Online Backup" }
+
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add("<b>Current PS5 &amp; QNB Status</b>")
+    $lines.Add("<b>Last Checked:</b> $(Escape-HtmlText $lastTimeText) ($(Escape-HtmlText $sourceText))")
+    $lines.Add("")
+    $lines.Add("<b>Active QNB 18/24M Offers Today:</b>")
+
+    $activeCount = 0
+    foreach ($k in $qnbOrder.Keys) {
+        if (-not $qualMap.Contains($k)) { continue }
+        $activeCount += 1
+        $o = $qualMap[$k]
+        $tStr = ($o.Tenures -split ",") -join "/"
+        $expStr = Format-OfferExpiryShort $o.Expiry
+        $untilPart = if ($expStr -eq "Active") { "active" } else { "until $expStr" }
+        $lines.Add("$(Escape-HtmlText $qnbOrder[$k]) (${tStr}M $(Escape-HtmlText $untilPart))")
+    }
+    if ($activeCount -eq 0) { $lines.Add("None today") }
+
+    $lines.Add("")
+    $lines.Add("<b>Hourly Check:</b>")
+
+    $matches = New-Object System.Collections.Generic.List[string]
+    foreach ($k in $storeOrder.Keys) {
+        $label = $storeOrder[$k]
+        $entry = if ($StateObj.seen_stock) { $StateObj.seen_stock.$k } else { $null }
+        $inStock = if ($entry) { [bool]$entry.in_stock } else { $false }
+        $price = if ($entry -and $null -ne $entry.price_egp) { [double]$entry.price_egp } else { $null }
+        $stockStr = if ($entry) { if ($inStock) { "IN STOCK" } else { "Out of stock" } } else { "Not checked yet" }
+        $priceStr = if ($null -ne $price) { " — " + $price.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture) + " EGP" } else { "" }
+        $storeUrl = if ($entry -and $entry.url) { [string]$entry.url } else { $defaultUrls[$k] }
+        $storeHead = if ($inStock -and $storeUrl) { "<a href=`"$(Escape-HtmlText $storeUrl)`">$(Escape-HtmlText $label)</a>" } else { Escape-HtmlText $label }
+        $lines.Add("- <b>${storeHead}:</b> ${stockStr}$(Escape-HtmlText $priceStr)")
+
+        if ($qualMap.Contains($k)) {
+            $q = $qualMap[$k]
+            $tStr = ($q.Tenures -split ",") -join "/"
+            $expStr = Format-OfferExpiryShort $q.Expiry
+            $qnbNote = if ($expStr -eq "Active") { "${tStr}M active" } else { "${tStr}M active until $expStr" }
+            $lines.Add("<i>(QNB: $(Escape-HtmlText $qnbNote))</i>")
+            if ($inStock -and $null -ne $price -and $price -ge 30000) {
+                $offered = @($q.Tenures -split "," | ForEach-Object { [int]$_.Trim() })
+                foreach ($tenure in @(24, 18)) {
+                    if ($offered -contains $tenure -and ($price / $tenure) -lt 3000.0) {
+                        $monthly = [Math]::Round($price / $tenure).ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
+                        $mText = "$(Escape-HtmlText $label) — $(Escape-HtmlText $monthly) EGP/mo (${tenure}M)"
+                        if ($storeUrl) {
+                            $matches.Add("<a href=`"$(Escape-HtmlText $storeUrl)`">$mText</a> ✅")
+                        } else {
+                            $matches.Add("$mText ✅")
+                        }
+                        break
+                    }
+                }
+            }
+        } elseif ($nqMap.Contains($k)) {
+            $tStr = ($nqMap[$k].Tenures -split ",") -join "/"
+            $lines.Add("<i>(QNB: $(Escape-HtmlText $tStr)M only)</i>")
+        } else {
+            $lines.Add("<i>(QNB: No offer)</i>")
+        }
+    }
+
+    $lines.Add("")
+    $lines.Add("<b>Changes Since Previous Check</b>")
+    if ($StateObj.previous_check_timestamp) {
+        $prevText = Format-CairoTsLabel -IsoUtc ([string]$StateObj.previous_check_timestamp) -IncludeCairoWord $true
+        $lines.Add("<b>($(Escape-HtmlText $prevText)):</b>")
+    }
+    if ($StateObj.last_changes -and @($StateObj.last_changes).Count -gt 0) {
+        foreach ($ch in @($StateObj.last_changes)) { $lines.Add("- $(Escape-HtmlText ([string]$ch))") }
+    } else {
+        $lines.Add("- No changes happened from the last update")
+    }
+
+    $lines.Add("")
+    $lines.Add("<b>Full Deal Match:</b>")
+    if ($matches.Count -gt 0) {
+        foreach ($m in $matches) { $lines.Add($m) }
+    } else {
+        $lines.Add("Not yet❌")
+    }
+    return ($lines -join "`n")
+}
+
 function Send-DailyCheckInIfDue {
     param([object]$StateObj)
     $cairoNow = (Get-Date).ToUniversalTime().AddHours(2)
@@ -146,22 +309,7 @@ function Send-DailyCheckInIfDue {
         return $false
     }
 
-    $inStockList = @()
-    if ($StateObj.seen_stock) {
-        foreach ($prop in $StateObj.seen_stock.PSObject.Properties) {
-            $st = $prop.Value
-            if ($st.in_stock -eq $true -and $st.price_egp) {
-                $priceFmt = ([double]$st.price_egp).ToString("N0")
-                $inStockList += "$($prop.Name) ($priceFmt EGP)"
-            }
-        }
-    }
-    $stockSummary = if ($inStockList.Count -gt 0) { $inStockList -join ", " } else { "None" }
-
-    $msg = "<b>Daily Check-In: PS5 &amp; QNB Watcher is Running</b>`n" +
-           "Checked all 9 stores and QNB Egypt from your laptop.`n" +
-           "No qualifying 18/24-month zero-fee deal under 3,000 EGP/month yet.`n" +
-           "<b>In stock right now (pending QNB 18/24M offer):</b> $stockSummary"
+    $msg = "<b>Good Morning — Daily 9:00 AM Check-In</b>`n`n" + (Format-V2FullStatusHtml -StateObj $StateObj -TodayCairo $cairoToday)
 
     if (Send-TelegramDirect $msg) {
         $StateObj | Add-Member -NotePropertyName "last_daily_ping_date" -NotePropertyValue $cairoToday -Force

@@ -1,4 +1,4 @@
-"""Verification suite for PS5 & QNB V2 formatting, diff tracking, matching, and expiry rollover."""
+"""Verification suite for PS5 & QNB V2.1 (all 7 cases)."""
 
 from __future__ import annotations
 
@@ -34,7 +34,12 @@ def build_base_state() -> dict:
             "amazon_eg": {"price_egp": 46959.0, "in_stock": True},
             "noon_eg": {"price_egp": 46882.0, "in_stock": False},
             "dubai_phone": {"price_egp": 51999.0, "in_stock": False},
-            "vodafone_egypt": {"price_egp": 49999.0, "in_stock": False},
+            "vodafone_egypt": {
+                "model": "No PS5 Slim Disc 1TB listed",
+                "price_egp": 49999.0,
+                "lowest_seen_price_egp": 49999.0,
+                "in_stock": False,
+            },
             "2b_egypt": {"price_egp": 48999.0, "in_stock": False},
             "dream_2000": {"price_egp": 57999.0, "in_stock": False},
             "raya": {"price_egp": None, "in_stock": False},
@@ -47,19 +52,19 @@ def main() -> None:
     nov30_utc = datetime(2026, 11, 29, 23, 10, 0, tzinfo=timezone.utc)  # Nov 30 01:10 Cairo
     dec01_utc = datetime(2026, 12, 1, 8, 0, 0, tzinfo=timezone.utc)    # Dec 1 10:00 Cairo
 
-    # Case 1: Changes present -> full V2 format with active Nov 30 offers, QNB notes & Not yet match
+    # Case 1: Changes present -> full V2 format with active Nov 30 offers, clickable in-stock links & Not yet match
     s1 = build_base_state()
     msg1 = monitor.format_status_message(s1, force_full=False, now=nov30_utc)
     assert "<b>Current PS5 &amp; QNB Status</b>" in msg1
     assert "<b>Last Checked:</b> Nov 30, 1:10 AM (Laptop)" in msg1
     assert "<b>Active QNB 18/24M Offers Today:</b>\nDubai Phone (18/24M until Nov 30)" in msg1
     assert "Vodafone Egypt (18/24M until Nov 30)" in msg1
-    assert "- <b>B.TECH:</b> IN STOCK — 51,999 EGP\n<i>(QNB: 6/12M only)</i>" in msg1
+    assert '<a href="https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white">B.TECH</a>' in msg1
     assert "- <b>Cairo Sales:</b> Out of stock\n<i>(QNB: No offer)</i>" in msg1
     assert "<b>Changes Since Previous Check</b>\n<b>(Nov 30, 12:17 AM Cairo):</b>" in msg1
     assert "- Noon Egypt: changed from IN STOCK to Out of stock (46,882 EGP)" in msg1
     assert "<b>Full Deal Match:</b>\nNot yet❌" in msg1
-    print("[PASS] Case 1: Full V2 format with changes & active Nov 30 offers")
+    print("[PASS] Case 1: Full V2 format with changes, active Nov 30 offers, and clickable stock links")
 
     # Case 2: Identical pull (no changes) -> exact compact message; force_full=True still shows table
     s2_prev = build_base_state()
@@ -85,15 +90,12 @@ def main() -> None:
 
     # Case 3: Live QNB cross-reference match & strict rejections
     s3 = build_base_state()
-    # Dubai Phone back in stock at 51,999 EGP with active 18/24M -> 2,167 EGP/mo on 24M (< 3,000) -> MATCH!
     s3["seen_stock"]["dubai_phone"]["in_stock"] = True
-    # Dream 2000 back in stock at 57,999 EGP with active 18M only -> 3,222 EGP/mo (>= 3,000) -> MUST REJECT!
     s3["seen_stock"]["dream_2000"]["in_stock"] = True
-    # B.TECH in stock at 51,999 EGP with 6/12M only -> MUST REJECT!
     changes3 = monitor.compute_state_changes(build_base_state(), s3, "2026-11-30")
     assert any("Dubai Phone: back IN STOCK" in c for c in changes3)
     msg3 = monitor.format_status_message(s3, force_full=True, now=nov30_utc)
-    assert "Dubai Phone — 2,167 EGP/mo (24M) ✅" in msg3, f"Expected match missing:\n{msg3}"
+    assert "Dubai Phone — 2,167 EGP/mo (24M)</a> ✅" in msg3, f"Expected match missing:\n{msg3}"
     assert "Dream 2000 —" not in msg3, "Dream 2000 over-budget 18M should not match"
     assert "B.TECH —" not in msg3, "B.TECH 6/12M should not match"
     print("[PASS] Case 3: Full Deal Match & over-budget / 6-12M rejections")
@@ -101,11 +103,63 @@ def main() -> None:
     # Case 4: Dec 1 rollover -> Nov 30 offers automatically expire and no longer match
     msg4 = monitor.format_status_message(s3, force_full=True, now=dec01_utc)
     assert "<b>Active QNB 18/24M Offers Today:</b>\nNone today" in msg4
-    assert "<i>(QNB: 6/12M only)</i>" in msg4  # Dec 31 non-qualifying offers remain active
+    assert "<i>(QNB: 6/12M only)</i>" in msg4
     assert "<b>Full Deal Match:</b>\nNot yet❌" in msg4
     assert "Dubai Phone — 2,167 EGP/mo" not in msg4
     print("[PASS] Case 4: Dec 1 automatic Nov 30 offer expiry rollover")
-    print("ALL 4 V2 VERIFICATION CASES PASSED.")
+
+    # Case 5: False price protection when fallback/category page is not valid PS5 Slim Disc 1TB
+    s5 = build_base_state()
+    prev_vf = s5["seen_stock"]["vodafone_egypt"]
+    fake_scrape = {
+        "model": "Gaming  | Vodafone Egypt Shop",
+        "price_egp": 56999.0,
+        "url": "https://eshop.vodafone.com.eg/en/list?categoryUrls=%2Fgaming",
+        "reachable": True,
+        "valid_model": False,
+        "in_stock": False,
+    }
+    merged_vf = monitor.merge_stock_entry(
+        prev_entry=prev_vf,
+        st=fake_scrape,
+        new_lowest=prev_vf["lowest_seen_price_egp"],
+        last_drop_alerted=None,
+        last_alerted_key=None,
+        early_alerted_key=None,
+    )
+    assert merged_vf["price_egp"] == 49999.0, f"Expected preserved 49999.0, got {merged_vf['price_egp']}"
+    assert merged_vf["model"] == "No PS5 Slim Disc 1TB listed"
+    s5_after = copy.deepcopy(s5)
+    s5_after["seen_stock"]["vodafone_egypt"] = merged_vf
+    assert monitor.compute_state_changes(s5, s5_after, "2026-11-30") == []
+    print("[PASS] Case 5: False price change blocked when page is not valid PS5 Slim Disc 1TB")
+
+    # Case 6: Store bank-installment page parser isolates QNB terms from other banks (e.g. CIB 36M)
+    sample_bank_page = (
+        "CIB Credit Cards: Installment up to 36 months with 0% interest until December 31, 2026. "
+        + ("padding " * 80)
+        + "QNB Egypt Free Installment Campaign: Pay with QNB Visa Platinum or all QNB individual credit cards "
+        "on 18 or 24 months with 0% interest, 0% administrative fees, and 0% down payment. "
+        "Offer valid until December 31, 2026. Send SMS to 1177."
+    )
+    qnb_snippet = monitor.extract_qnb_context(sample_bank_page)
+    assert "36 months" not in qnb_snippet, "Other bank terms leaked into QNB snippet"
+    parsed_qnb = monitor.parse_qnb_offer_text(qnb_snippet, "2b_egypt", "2B Egypt", "https://2b.com.eg/en/bank-installment")
+    assert parsed_qnb["qualifies_18_24"] is True
+    assert parsed_qnb["tenures"] == [18, 24]
+    assert parsed_qnb["is_dec_2026"] is True
+    assert parsed_qnb["expiry"] == "2026-12-31"
+    print("[PASS] Case 6: Store bank-installment QNB parser detects Dec 2026 18/24M without leaking other banks")
+
+    # Case 7: Clickable links only on IN STOCK / Full Deal Match + V2 9:00 AM daily check-in format
+    assert '<a href="https://btech.com/' in msg3 and '<a href="https://www.amazon.eg/' in msg3
+    assert '<a href="https://cairosales.com/' not in msg3
+    assert '<a href="https://www.rayashop.com/' not in msg3
+    daily_msg = monitor.build_daily_checkin_message(s3, nov30_utc)
+    assert daily_msg.startswith("<b>Good Morning — Daily 9:00 AM Check-In</b>\n\n<b>Current PS5 &amp; QNB Status</b>")
+    assert "<b>Hourly Check:</b>" in daily_msg and "Dubai Phone — 2,167 EGP/mo (24M)</a> ✅" in daily_msg
+    print("[PASS] Case 7: Clickable IN STOCK / Deal Match links & V2 9:00 AM daily check-in")
+    print("ALL 7 V2.1 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":
