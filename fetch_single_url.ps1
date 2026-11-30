@@ -209,8 +209,12 @@ function Extract-PriceStockSignals {
 }
 
 function Extract-AlexandriaSnippets {
-    param([string]$FullText)
-    if (-not $FullText) { return @() }
+    param(
+        [string]$FullText,
+        [string]$BodyText = ""
+    )
+    $srcText = if ($BodyText) { $BodyText } else { $FullText }
+    if (-not $srcText) { return @() }
     $keywords = @(
         "alexandria", "smouha", "semouha", "san stefano", "sanstefano",
         "city centre", "gleem", "louran", "stanley", "sidi gaber",
@@ -221,11 +225,12 @@ function Extract-AlexandriaSnippets {
     $seen = New-Object System.Collections.Generic.HashSet[string]
     foreach ($kw in $keywords) {
         $pattern = [regex]::Escape($kw)
-        $matches = [regex]::Matches($FullText, $pattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+        $matches = [regex]::Matches($srcText, $pattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
         foreach ($m in $matches) {
             $start = [Math]::Max(0, $m.Index - 50)
-            $len = [Math]::Min($FullText.Length - $start, 140)
-            $snip = $FullText.Substring($start, $len).Trim()
+            $len = [Math]::Min($srcText.Length - $start, 140)
+            $snip = $srcText.Substring($start, $len).Trim()
+            if ($snip -match "(?i)all stores|our stores|store locator|call directions|hotline") { continue }
             if ($seen.Add($snip)) {
                 $snippets.Add($snip)
                 if ($snippets.Count -ge 6) { return $snippets }
@@ -251,7 +256,7 @@ function Extract-Ps5Candidates {
         if ($parts.Count -eq 2) {
             $abs = $parts[1].Trim()
             $low = ($parts[0] + " " + $abs).ToLower()
-            if ($low -match "playstation|ps5" -and $low -notmatch "digital|825|ps5 pro|ps5-pro|controller-for|charging|cooling|stand|cover|headset|ssd|vr2|portal|psn|fc-27|fc24|fifa|wolverine|onimusha|control-resonant|used") {
+            if ($low -match "playstation|ps5" -and $low -notmatch "digital|825|ps5 pro|ps5-pro|playstation 5 pro|playstation-5-pro|playstation 4|playstation-4|playstation4|\bps4\b|digital-console|digital console|controller-for|charging|cooling|stand|cover|headset|ssd|vr2|portal|psn|fc-27|fc24|fifa|wolverine|onimusha|control-resonant|used") {
                 if ($seen.Add($abs)) { $links.Add($entry) }
             }
         }
@@ -280,7 +285,7 @@ function Extract-Ps5Candidates {
         $combined = "$inner $altText $slug".ToLower()
 
         if ($combined -notmatch "playstation 5|playstation-5|ps5|بلايستيشن 5") { continue }
-        if ($combined -match "digital edition|digital-edition|825gb|825 gb|825-gb|ps5 pro|ps5-pro|playstation 5 pro|refurbished|pre-owned|used|open box|controller for|controller-for|charging|cooling|stand|plate|cover|headset|portable ssd|external ssd|sandisk|vr2|ps-vr2|portal|psn|gift card|lunchbox|fc 27|fc24|fifa|wolverine|onimusha|control resonant|gran turismo|sackboy|uncharted|ratchet|xbox|nintendo|switch|meta quest|مستعمل|ديجيتال") { continue }
+        if ($combined -match "digital edition|digital-edition|825gb|825 gb|825-gb|ps5 pro|ps5-pro|playstation 5 pro|playstation-5-pro|playstation 4|playstation-4|playstation4|\bps4\b|digital-console|digital console|refurbished|pre-owned|used|open box|controller for|controller-for|charging|cooling|stand|plate|cover|headset|portable ssd|external ssd|sandisk|vr2|ps-vr2|portal|psn|gift card|lunchbox|fc 27|fc24|fifa|wolverine|onimusha|control resonant|gran turismo|sackboy|uncharted|ratchet|xbox|nintendo|switch|meta quest|مستعمل|ديجيتال") { continue }
         if ($combined -notmatch "console|slim|cfi-2|cfi2|1tb|1 tb|standard|disc|cd|جهاز") { continue }
 
         if ($seen.Add($abs)) {
@@ -350,7 +355,7 @@ if ($blockReason) {
 $meta = Extract-Metadata -Html $html -BaseUrl $Url
 $cleanBody = Decode-FullText -Html $html -StripChrome
 $signals = Extract-PriceStockSignals -FullText $fullTextRaw
-$alexMatches = Extract-AlexandriaSnippets -FullText $fullTextRaw
+$alexMatches = Extract-AlexandriaSnippets -FullText $fullTextRaw -BodyText $cleanBody
 
 Write-Output "FetchStatus: OK"
 Write-Output "Title: $($meta.Title)"

@@ -8,8 +8,8 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = $PSScriptRoot
 $LogDir = Join-Path $RepoRoot "logs"
 $LogFile = Join-Path $LogDir "local_check.log"
-$Phase1PromptFile = Join-Path $RepoRoot "phase1_search_prompt.txt"
-$Phase2PromptFile = Join-Path $RepoRoot "phase2_audit_prompt.txt"
+$Phase1Script = Join-Path $RepoRoot "run_local_phase1.ps1"
+$Phase2Script = Join-Path $RepoRoot "run_local_phase2.ps1"
 $Phase1DraftFile = Join-Path $LogDir "phase1_draft.json"
 $Phase2AuditFile = Join-Path $LogDir "phase2_audit.json"
 $LockFile = Join-Path $LogDir "local_check.lock"
@@ -101,19 +101,21 @@ function Send-TelegramDirect {
     param([string]$MessageHtml)
     $creds = Get-TelegramCreds
     if (-not $creds) { return $false }
+
+    $row = New-Object System.Collections.ArrayList
+    $null = $row.Add(@{ text = "Status"; callback_data = "cmd_status" })
+    $null = $row.Add(@{ text = "Full Report"; callback_data = "cmd_full" })
+    $null = $row.Add(@{ text = "Check Now"; callback_data = "cmd_check" })
+    $keyboard = New-Object System.Collections.ArrayList
+    $null = $keyboard.Add($row)
+
     $body = @{
         chat_id                  = $creds.ChatId
         text                     = $MessageHtml
         parse_mode               = "HTML"
         disable_web_page_preview = $true
         reply_markup             = @{
-            inline_keyboard = @(
-                @(
-                    @{ text = "Status"; callback_data = "cmd_status" },
-                    @{ text = "Full Report"; callback_data = "cmd_full" },
-                    @{ text = "Check Now"; callback_data = "cmd_check" }
-                )
-            )
+            inline_keyboard = $keyboard
         }
     } | ConvertTo-Json -Depth 6 -Compress
     try {
@@ -550,15 +552,9 @@ try {
         } catch {}
     }
 
-    if (-not $AgyExe) {
-        Write-Log "ERROR: Antigravity CLI ('agy') is not installed. Run: irm https://antigravity.google/cli/install.ps1 | iex"
-        Update-LocalHealth -Succeeded $false -Reason "agy CLI missing"
-        exit 1
-    }
-
-    if (-not (Test-Path $Phase1PromptFile) -or -not (Test-Path $Phase2PromptFile)) {
-        Write-Log "ERROR: Missing phase1_search_prompt.txt or phase2_audit_prompt.txt"
-        Update-LocalHealth -Succeeded $false -Reason "Phase prompt files missing"
+    if (-not (Test-Path $Phase1Script) -or -not (Test-Path $Phase2Script)) {
+        Write-Log "ERROR: Missing run_local_phase1.ps1 or run_local_phase2.ps1"
+        Update-LocalHealth -Succeeded $false -Reason "Phase scripts missing"
         exit 1
     }
 
@@ -573,9 +569,8 @@ try {
         if (Test-Path $staleFile) { Remove-Item -Path $staleFile -Force -ErrorAction SilentlyContinue }
     }
 
-    Write-Log "Step 3 (Phase 1 Searcher): Running Smart Store & QNB Searcher..."
-    $Phase1Prompt = "Trigger: $TriggerReason. PHASE 1 SEARCHER ONLY: Read state.json and logs/latest_snapshot.txt first, follow phase1_search_prompt.txt strictly, inspect any missing store or newly listed PS5 ad via fetch_single_url.ps1, write logs/phase1_draft.json, and DO NOT modify state.json or send Telegram alerts."
-    $p1Exit = Invoke-Native -FilePath $AgyExe -Arguments @("--model", "gemini-3.8-flash-high", "--dangerously-skip-permissions", "--print-timeout", "5m", "-p", $Phase1Prompt) -LogPrefix "phase1"
+    Write-Log "Step 3 (Phase 1 Searcher): Running Smart Store & QNB Searcher (0 AI credits)..."
+    $p1Exit = Invoke-Native -FilePath "powershell.exe" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $Phase1Script) -LogPrefix "phase1"
 
     if ((Test-Path $StateFile) -and $PreRunStateHash) {
         $afterP1Hash = (Get-FileHash -Path $StateFile -Algorithm SHA256).Hash
@@ -599,8 +594,7 @@ try {
     }
 
     Write-Log "Step 4 (Phase 2 Independent Auditor): Independently rechecking prices, stock, new ads & QNB math..."
-    $Phase2Prompt = "Trigger: $TriggerReason. PHASE 2 INDEPENDENT AUDITOR: Read logs/phase1_draft.json, state.json, and logs/latest_snapshot.txt, follow phase2_audit_prompt.txt strictly, run live fetch_single_url.ps1 rechecks for every in-stock/changed/new-ad store, write logs/phase2_audit.json, and only then update state.json and send verified Telegram alerts."
-    $p2Exit = Invoke-Native -FilePath $AgyExe -Arguments @("--model", "gemini-3.8-flash-high", "--dangerously-skip-permissions", "--print-timeout", "5m", "-p", $Phase2Prompt) -LogPrefix "phase2"
+    $p2Exit = Invoke-Native -FilePath "powershell.exe" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $Phase2Script) -LogPrefix "phase2"
 
     $AuditObj = $null
     if (Test-Path $Phase2AuditFile) {

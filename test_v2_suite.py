@@ -370,7 +370,36 @@ def main() -> None:
     full_12_clean = monitor.format_status_message(s12, force_full=True, now=nov30_utc)
     assert "<i>Double-checked by Phase 2 (all 12 stores verified)</i>" in full_12_clean
     print("[PASS] Case 12: Phase 2 audit line in full message while preserving compact 3-line message")
-    print("ALL 12 V2.4 VERIFICATION CASES PASSED.")
+
+    # Case 13: Games2Egypt 38699 footer trap & explicit OutOfStock + Notify me rejection vs real Alexandria pickup
+    g2e_38699_html = """
+    <html><head><title>Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1M Warranty</title>
+    <script type="application/ld+json">
+    {"@type":"Product","name":"Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1M Warranty",
+     "offers":{"@type":"Offer","price":"40499.00","availability":"https://schema.org/OutOfStock"}}
+    </script></head><body>
+    <h1>Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1M Warranty</h1>
+    <div>EGP 40,499 Notify me when available</div>
+    <div>Alexandria City Centre City Centre Alexandria Mall Not available Call Directions</div>
+    <footer>Our stores Maadi Point 90 Alexandria City Centre City Stars All stores Contact 16280</footer>
+    </body></html>
+    """
+    soup_38699 = BeautifulSoup(g2e_38699_html, "html.parser")
+    txt_38699 = soup_38699.get_text(" ", strip=True)
+    prods_38699 = monitor.extract_json_ld_products(soup_38699)
+    assert monitor.detect_in_stock("games2egypt", soup_38699, txt_38699, prods_38699) is False
+    assert monitor.detect_alexandria_branch_pickup(txt_38699, soup=soup_38699) is False
+    assert monitor._has_explicit_out_of_stock_metadata_and_notify(txt_38699, prods_38699) is True
+
+    gw_neg_html = "<html><body><div>Store Mall Of Arab 6 October City Ready for Pick Up On: Today غير متاح حالياً Alexandria</div></body></html>"
+    soup_gw_neg = BeautifulSoup(gw_neg_html, "html.parser")
+    assert monitor.detect_alexandria_branch_pickup(soup_gw_neg.get_text(" ", strip=True), soup=soup_gw_neg) is False
+
+    real_alex_html = "<html><body><div>Alexandria City Centre: In stock — Available for pickup today</div><footer>All stores Contact 16280</footer></body></html>"
+    soup_real_alex = BeautifulSoup(real_alex_html, "html.parser")
+    assert monitor.detect_alexandria_branch_pickup(soup_real_alex.get_text(" ", strip=True), soup=soup_real_alex) is True
+    print("[PASS] Case 13: Games2Egypt footer branch pickup trap blocked while real Alexandria pickup still works")
+    print("ALL 13 V2.4 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

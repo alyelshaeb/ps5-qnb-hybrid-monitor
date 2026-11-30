@@ -1438,6 +1438,7 @@ def detect_in_stock(store_key: str, soup: BeautifulSoup, page_text: str, product
         "this device is out of stock",
         "currently unavailable",
         "no stores available",
+        "notify me when available",
     )
     if any(phrase in lower for phrase in strict_oos_phrases):
         if store_key == "2b_egypt" and "alexandria" in lower and "portsaid" not in lower:
@@ -1471,27 +1472,79 @@ def detect_in_stock(store_key: str, soup: BeautifulSoup, page_text: str, product
     return bool(add_to_cart)
 
 
-def detect_alexandria_branch_pickup(page_text: str) -> bool:
-    """Detect whether text indicates an Alexandria store branch has pickup stock."""
-    lower = re.sub(r"\s+", " ", page_text.lower())
+def _extract_main_body_text(page_text: str, soup: BeautifulSoup | None) -> str:
+    """Extract page text with header/nav/footer removed when BeautifulSoup is provided."""
+    if soup is None:
+        return page_text
+    try:
+        soup_copy = BeautifulSoup(str(soup), "html.parser")
+        for tag in soup_copy.find_all(["footer", "header", "nav"]):
+            tag.decompose()
+        cleaned = soup_copy.get_text(" ", strip=True)
+        return cleaned if len(cleaned) >= 200 else page_text
+    except Exception:
+        return page_text
+
+
+def detect_alexandria_branch_pickup(page_text: str, soup: BeautifulSoup | None = None) -> bool:
+    """Detect whether non-footer page text indicates an Alexandria store branch has live pickup stock."""
+    body_text = _extract_main_body_text(page_text, soup)
+    lower = re.sub(r"\s+", " ", body_text.lower())
+    positive_phrases = (
+        "in stock",
+        "available now",
+        "available for pickup",
+        "available at",
+        "ready for pick up",
+        "ready for pickup",
+        "متاح في",
+        "متوفر في",
+        "متاح للاستلام",
+    )
     negations = (
         "no stores available",
-        "not available in alexandria",
-        "out of stock in alexandria",
-        "store pickup unavailable",
-        "pickup is not available",
-        "unavailable for store pickup",
+        "not available",
+        "out of stock",
+        "unavailable",
+        "our stores",
+        "all stores",
+        "store locator",
+        "call directions",
+        "hotline",
+        "whatsapp",
+        "غير متاح",
+        "نفد",
+        "نفذ",
     )
     for kw in ALEXANDRIA_BRANCH_KEYWORDS:
         idx = lower.find(kw)
         while idx != -1:
-            window = lower[max(0, idx - 100):min(len(lower), idx + 140)]
+            window = lower[max(0, idx - 80):min(len(lower), idx + 120)]
             if (
-                any(pos in window for pos in ("in stock", "available", "pickup", "pick up", "branch", "store", "reserve", "متاح", "استلام"))
+                any(pos in window for pos in positive_phrases)
                 and not any(neg in window for neg in negations)
             ):
                 return True
             idx = lower.find(kw, idx + len(kw))
+    return False
+
+
+def _has_explicit_out_of_stock_metadata_and_notify(page_text: str, products: list[dict[str, Any]]) -> bool:
+    """Return True if page explicitly declares OutOfStock in JSON-LD AND shows notify/quantity OOS copy."""
+    lower = page_text.lower()
+    has_oos_notify = any(
+        phrase in lower
+        for phrase in ("notify me when available", "notify me", "quantity not available")
+    )
+    if not has_oos_notify:
+        return False
+    for prod in products:
+        offers = prod.get("offers")
+        offer_list = offers if isinstance(offers, list) else ([offers] if isinstance(offers, dict) else [])
+        for offer in offer_list:
+            avail = str(offer.get("availability", "")).lower()
+            if "outofstock" in avail or "soldout" in avail:
+                return True
     return False
 
 
@@ -1549,7 +1602,14 @@ def inspect_product_url(
         valid_model = False
 
     online_in_stock = detect_in_stock(store_key, soup, page_text, products) if valid_model else False
-    branch_pickup = detect_alexandria_branch_pickup(page_text) if (valid_model and not online_in_stock) else False
+    skip_branch_pickup = (
+        store_key != "2b_egypt" and _has_explicit_out_of_stock_metadata_and_notify(page_text, products)
+    )
+    branch_pickup = (
+        detect_alexandria_branch_pickup(page_text, soup=soup)
+        if (valid_model and not online_in_stock and not skip_branch_pickup)
+        else False
+    )
     in_stock = online_in_stock or branch_pickup
     stock_channel = (
         "Online / Alexandria Delivery"
@@ -1613,6 +1673,12 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
         "ps5 pro",
         "ps5-pro",
         "playstation 5 pro",
+        "playstation-5-pro",
+        "playstation 4",
+        "playstation-4",
+        "playstation4",
+        "digital-console",
+        "digital console",
         "refurbished",
         "pre-owned",
         "used",
@@ -1986,12 +2052,16 @@ def run_phase2_audit(
                     f"{store_name}: rejected invalid model/price ({p2_price}) claimed in stock"
                 )
 
-            if bool(st.get("in_stock")) != p2_in_stock:
+            if st.get("stock_channel") == "Alexandria Branch Pickup" and not p2_in_stock:
+                corrections_made.append(
+                    f"{store_name}: rejected false Alexandria branch pickup (page shows OutOfStock / Notify me)"
+                )
+            elif bool(st.get("in_stock")) != p2_in_stock:
                 corrections_made.append(
                     f"{store_name}: Phase 2 corrected stock from {'IN STOCK' if st.get('in_stock') else 'Out of stock'} to {'IN STOCK' if p2_in_stock else 'Out of stock'}"
                 )
-                st["in_stock"] = p2_in_stock
-                st["stock_channel"] = p2.get("stock_channel") or ("Online / Alexandria Delivery" if p2_in_stock else "Out of stock")
+            st["in_stock"] = p2_in_stock
+            st["stock_channel"] = p2.get("stock_channel") or ("Online / Alexandria Delivery" if p2_in_stock else "Out of stock")
 
             if (
                 p2_price is not None
