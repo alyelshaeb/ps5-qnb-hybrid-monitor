@@ -263,7 +263,7 @@ function Extract-Ps5Candidates {
         if ($parts.Count -eq 2) {
             $abs = $parts[1].Trim()
             $low = ($parts[0] + " " + $abs).ToLower()
-            if ($low -match "playstation|ps5" -and $low -notmatch "digital|825|ps5 pro|ps5-pro|playstation 5 pro|playstation-5-pro|playstation 4|playstation-4|playstation4|\bps4\b|digital-console|digital console|controller-for|charging|cooling|stand|cover|headset|ssd|vr2|portal|psn|fc-27|fc24|fifa|wolverine|onimusha|control-resonant|used|open sealed|open-sealed|opensealed|open-box|display unit|display-unit|demo unit|demo-unit|floor model|pre owned|preowned|like new|second hand|secondhand|مفتوح|جهاز عرض|قطعة عرض|كسر زيرو") {
+            if ($low -match "playstation|ps5" -and $low -notmatch "digital|825|ps5 pro|ps5-pro|playstation 5 pro|playstation-5-pro|playstation 4|playstation-4|playstation4|\bps4\b|digital-console|digital console|controller-for|charging|cooling|\bstand\b|cover|headset|ssd|vr2|portal|psn|fc-27|fc24|fifa|wolverine|onimusha|control-resonant|used|open sealed|open-sealed|opensealed|open-box|display unit|display-unit|demo unit|demo-unit|floor model|pre owned|preowned|like new|second hand|secondhand|مفتوح|جهاز عرض|قطعة عرض|كسر زيرو") {
                 if ($seen.Add($abs)) { $links.Add($entry) }
             }
         }
@@ -292,7 +292,7 @@ function Extract-Ps5Candidates {
         $combined = "$inner $altText $slug".ToLower()
 
         if ($combined -notmatch "playstation 5|playstation-5|ps5|بلايستيشن 5") { continue }
-        if ($combined -match "digital edition|digital-edition|825gb|825 gb|825-gb|ps5 pro|ps5-pro|playstation 5 pro|playstation-5-pro|playstation 4|playstation-4|playstation4|\bps4\b|digital-console|digital console|refurbished|pre-owned|used|open box|open sealed|open-sealed|opensealed|open-box|display unit|display-unit|demo unit|demo-unit|floor model|pre owned|preowned|like new|second hand|secondhand|controller for|controller-for|charging|cooling|stand|plate|cover|headset|portable ssd|external ssd|sandisk|vr2|ps-vr2|portal|psn|gift card|lunchbox|fc 27|fc24|fifa|wolverine|onimusha|control resonant|gran turismo|sackboy|uncharted|ratchet|xbox|nintendo|switch|meta quest|مستعمل|ديجيتال|مفتوح|جهاز عرض|قطعة عرض|كسر زيرو") { continue }
+        if ($combined -match "digital edition|digital-edition|825gb|825 gb|825-gb|ps5 pro|ps5-pro|playstation 5 pro|playstation-5-pro|playstation 4|playstation-4|playstation4|\bps4\b|digital-console|digital console|refurbished|pre-owned|used|open box|open sealed|open-sealed|opensealed|open-box|display unit|display-unit|demo unit|demo-unit|floor model|pre owned|preowned|like new|second hand|secondhand|controller for|controller-for|charging|cooling|\bstand\b|plate|cover|headset|portable ssd|external ssd|sandisk|vr2|ps-vr2|portal|psn|gift card|lunchbox|fc 27|fc24|fifa|wolverine|onimusha|control resonant|gran turismo|sackboy|uncharted|ratchet|xbox|nintendo|switch|meta quest|مستعمل|ديجيتال|مفتوح|جهاز عرض|قطعة عرض|كسر زيرو") { continue }
         if ($combined -notmatch "console|slim|cfi-2|cfi2|1tb|1 tb|standard|disc|cd|جهاز|سليم|1 تيرا|1تيرا|الاقراص|أقراص") { continue }
 
         if ($seen.Add($abs)) {

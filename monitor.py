@@ -1995,7 +1995,6 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
         "controller-for",
         "charging",
         "cooling",
-        "stand",
         "plate",
         "cover",
         "headset",
@@ -2034,7 +2033,7 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
         "قطعة عرض",
         "كسر زيرو",
     )
-    if any(bad in lower for bad in hard_rejects):
+    if any(bad in lower for bad in hard_rejects) or re.search(r"\bstand\b", lower):
         return False, -1
 
     has_console_context = any(
