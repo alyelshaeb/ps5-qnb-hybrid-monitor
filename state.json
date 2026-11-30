@@ -196,13 +196,13 @@
     "vodafone_egypt": 0,
     "2b_egypt": 0,
     "dream_2000": 0,
-    "btech": 1,
+    "btech": 0,
     "raya": 0,
-    "amazon_eg": 1,
-    "noon_eg": 14,
+    "amazon_eg": 0,
+    "noon_eg": 15,
     "cairo_sales": 0,
     "games2egypt": 0,
-    "games_world_eg": 14,
+    "games_world_eg": 15,
     "elghazawy": 0
   },
   "store_failure_alerted_date": {
@@ -210,26 +210,21 @@
     "noon_eg": "2026-11-30",
     "games_world_eg": "2026-11-30"
   },
-  "previous_check_timestamp": "2026-11-30T11:50:56Z",
-  "last_changes": [
-    "Games2Egypt: price changed from 48,499 EGP to 48,999 EGP"
-  ],
-  "has_changes_from_previous": true,
+  "previous_check_timestamp": "2026-11-30T12:20:50Z",
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-11-30T12:26:37Z",
+    "audited_at_utc": "2026-11-30T12:55:30Z",
     "stores_rechecked": [
+      "amazon_eg",
       "btech",
-      "games2egypt",
-      "vodafone_egypt"
+      "games2egypt"
     ],
     "corrections_made": [
-      "Amazon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)",
       "Noon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
-      "amazon_eg",
-      "btech",
       "games_world_eg",
       "noon_eg"
     ],
@@ -237,5 +232,5 @@
   },
   "last_laptop_heartbeat": "2026-11-30T04:36:13Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-11-30T12:20:50Z"
+  "last_run_timestamp": "2026-11-30T12:50:46Z"
 }
