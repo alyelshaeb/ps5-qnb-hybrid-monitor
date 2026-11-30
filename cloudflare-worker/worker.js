@@ -334,6 +334,22 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
     lines.push("Not yet❌");
   }
 
+  if (state?.last_audit?.phase2_passed === true) {
+    const storeLabels = Object.fromEntries(STORE_ORDER);
+    const blockedKeys = Array.isArray(state.last_audit.blocked_stores)
+      ? state.last_audit.blocked_stores.filter(Boolean)
+      : [];
+    lines.push("");
+    if (blockedKeys.length > 0) {
+      const blockedNames = blockedKeys.map((k) => storeLabels[k] || k);
+      lines.push(
+        `<i>Double-checked by Phase 2 (online blocked: ${escapeHtml(blockedNames.join(", "))} — kept last confirmed status)</i>`
+      );
+    } else {
+      lines.push("<i>Double-checked by Phase 2 (all 12 stores verified)</i>");
+    }
+  }
+
   return lines.join("\n");
 }
 
@@ -408,7 +424,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.3" });
+      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.4" });
     }
 
     if (request.method === "POST" && url.pathname === "/telegram") {

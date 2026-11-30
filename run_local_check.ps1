@@ -8,7 +8,11 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = $PSScriptRoot
 $LogDir = Join-Path $RepoRoot "logs"
 $LogFile = Join-Path $LogDir "local_check.log"
-$PromptFile = Join-Path $RepoRoot "local_check_prompt.txt"
+$Phase1PromptFile = Join-Path $RepoRoot "phase1_search_prompt.txt"
+$Phase2PromptFile = Join-Path $RepoRoot "phase2_audit_prompt.txt"
+$Phase1DraftFile = Join-Path $LogDir "phase1_draft.json"
+$Phase2AuditFile = Join-Path $LogDir "phase2_audit.json"
+$LockFile = Join-Path $LogDir "local_check.lock"
 $StateFile = Join-Path $RepoRoot "state.json"
 $EnvFile = Join-Path $RepoRoot ".env"
 $HealthFile = Join-Path $LogDir "health.json"
@@ -316,6 +320,25 @@ function Format-V2FullStatusHtml {
     } else {
         $lines.Add("Not yet❌")
     }
+
+    if ($StateObj.last_audit -and $StateObj.last_audit.phase2_passed -eq $true) {
+        $blockedList = @()
+        if ($StateObj.last_audit.blocked_stores) {
+            foreach ($bk in @($StateObj.last_audit.blocked_stores)) {
+                $bKey = [string]$bk
+                if ($bKey) {
+                    $bName = if ($storeOrder.Contains($bKey)) { $storeOrder[$bKey] } else { $bKey }
+                    $blockedList += $bName
+                }
+            }
+        }
+        $lines.Add("")
+        if ($blockedList.Count -gt 0) {
+            $lines.Add("<i>Double-checked by Phase 2 (online blocked: $(Escape-HtmlText ($blockedList -join ', ')) — kept last confirmed status)</i>")
+        } else {
+            $lines.Add("<i>Double-checked by Phase 2 (all 12 stores verified)</i>")
+        }
+    }
     return ($lines -join "`n")
 }
 
@@ -492,6 +515,22 @@ if ($TriggerReason -eq "OnUnlock") {
     }
 }
 
+# Single-instance guard so overlapping OnUnlock/Hourly/Manual triggers cannot collide.
+if (Test-Path $LockFile) {
+    try {
+        $existingPidRaw = (Get-Content -Path $LockFile -Raw -Encoding UTF8).Trim()
+        $existingPid = 0
+        if ([int]::TryParse($existingPidRaw, [ref]$existingPid) -and $existingPid -ne $PID) {
+            $existingProc = Get-Process -Id $existingPid -ErrorAction SilentlyContinue
+            if ($existingProc) {
+                Write-Log "Another run_local_check.ps1 instance (PID $existingPid) is already running; skipping duplicate run."
+                exit 0
+            }
+        }
+    } catch {}
+}
+[System.IO.File]::WriteAllText($LockFile, [string]$PID, (New-Object System.Text.UTF8Encoding($false)))
+
 Push-Location $RepoRoot
 try {
     Write-Log "Step 1: Syncing latest state.json from GitHub..."
@@ -501,9 +540,13 @@ try {
     }
 
     $PrevStateObj = $null
+    $PreRunStateRaw = $null
+    $PreRunStateHash = $null
     if (Test-Path $StateFile) {
         try {
-            $PrevStateObj = Get-Content -Path $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            $PreRunStateRaw = Get-Content -Path $StateFile -Raw -Encoding UTF8
+            $PreRunStateHash = (Get-FileHash -Path $StateFile -Algorithm SHA256).Hash
+            $PrevStateObj = $PreRunStateRaw | ConvertFrom-Json
         } catch {}
     }
 
@@ -513,32 +556,107 @@ try {
         exit 1
     }
 
-    if (-not (Test-Path $PromptFile)) {
-        Write-Log "ERROR: Missing prompt file at $PromptFile"
-        Update-LocalHealth -Succeeded $false -Reason "local_check_prompt.txt missing"
+    if (-not (Test-Path $Phase1PromptFile) -or -not (Test-Path $Phase2PromptFile)) {
+        Write-Log "ERROR: Missing phase1_search_prompt.txt or phase2_audit_prompt.txt"
+        Update-LocalHealth -Succeeded $false -Reason "Phase prompt files missing"
         exit 1
     }
 
-    Write-Log "Step 2: Capturing live home-IP snapshot of QNB and all 9 stores..."
+    Write-Log "Step 2: Capturing live home-IP snapshot of QNB, store bank pages, and all 12 stores..."
     $SnapshotScript = Join-Path $RepoRoot "fetch_local_snapshot.ps1"
     if (Test-Path $SnapshotScript) {
         $snapExit = Invoke-Native -FilePath "powershell.exe" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $SnapshotScript) -LogPrefix "snapshot"
         Write-Log "Snapshot capture finished (exit=$snapExit)."
     }
 
-    Write-Log "Step 3: Running fast Antigravity AI verification on snapshot..."
-    $ShortPrompt = "Trigger: $TriggerReason. Read state.json and logs/latest_snapshot.txt first, follow local_check_prompt.txt strictly, do NOT take screenshots, and finish within 2 minutes."
-
-    $agyExit = Invoke-Native -FilePath $AgyExe -Arguments @("--model", "gemini-3.8-flash-high", "--dangerously-skip-permissions", "--print-timeout", "5m", "-p", $ShortPrompt) -LogPrefix "agy"
-    if ($agyExit -ne 0) {
-        Write-Log "ERROR: agy exited with code $agyExit; skipping heartbeat push so GitHub Actions stays active."
-        Update-LocalHealth -Succeeded $false -Reason "AI check exited with code $agyExit"
-        exit $agyExit
+    foreach ($staleFile in @($Phase1DraftFile, $Phase2AuditFile)) {
+        if (Test-Path $staleFile) { Remove-Item -Path $staleFile -Force -ErrorAction SilentlyContinue }
     }
 
-    Write-Log "Step 4: Ensuring fresh laptop heartbeat, V2 change log & daily check-in in state.json..."
+    Write-Log "Step 3 (Phase 1 Searcher): Running Smart Store & QNB Searcher..."
+    $Phase1Prompt = "Trigger: $TriggerReason. PHASE 1 SEARCHER ONLY: Read state.json and logs/latest_snapshot.txt first, follow phase1_search_prompt.txt strictly, inspect any missing store or newly listed PS5 ad via fetch_single_url.ps1, write logs/phase1_draft.json, and DO NOT modify state.json or send Telegram alerts."
+    $p1Exit = Invoke-Native -FilePath $AgyExe -Arguments @("--model", "gemini-3.8-flash-high", "--dangerously-skip-permissions", "--print-timeout", "5m", "-p", $Phase1Prompt) -LogPrefix "phase1"
+
+    if ((Test-Path $StateFile) -and $PreRunStateHash) {
+        $afterP1Hash = (Get-FileHash -Path $StateFile -Algorithm SHA256).Hash
+        if ($afterP1Hash -ne $PreRunStateHash -and $PreRunStateRaw) {
+            Write-Log "WARNING: Phase 1 modified state.json unexpectedly; restoring pre-Phase-1 state.json before Phase 2."
+            [System.IO.File]::WriteAllText($StateFile, $PreRunStateRaw, (New-Object System.Text.UTF8Encoding($false)))
+        }
+    }
+
+    if ($p1Exit -ne 0 -or -not (Test-Path $Phase1DraftFile)) {
+        Write-Log "ERROR: Phase 1 failed (exit=$p1Exit, draftExists=$(Test-Path $Phase1DraftFile)); skipping push."
+        Update-LocalHealth -Succeeded $false -Reason "Phase 1 exited with code $p1Exit"
+        exit $(if ($p1Exit -ne 0) { $p1Exit } else { 1 })
+    }
+    try {
+        $null = Get-Content -Path $Phase1DraftFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+    } catch {
+        Write-Log "ERROR: logs/phase1_draft.json is invalid JSON: $_"
+        Update-LocalHealth -Succeeded $false -Reason "Phase 1 draft invalid JSON"
+        exit 1
+    }
+
+    Write-Log "Step 4 (Phase 2 Independent Auditor): Independently rechecking prices, stock, new ads & QNB math..."
+    $Phase2Prompt = "Trigger: $TriggerReason. PHASE 2 INDEPENDENT AUDITOR: Read logs/phase1_draft.json, state.json, and logs/latest_snapshot.txt, follow phase2_audit_prompt.txt strictly, run live fetch_single_url.ps1 rechecks for every in-stock/changed/new-ad store, write logs/phase2_audit.json, and only then update state.json and send verified Telegram alerts."
+    $p2Exit = Invoke-Native -FilePath $AgyExe -Arguments @("--model", "gemini-3.8-flash-high", "--dangerously-skip-permissions", "--print-timeout", "5m", "-p", $Phase2Prompt) -LogPrefix "phase2"
+
+    $AuditObj = $null
+    if (Test-Path $Phase2AuditFile) {
+        try {
+            $AuditObj = Get-Content -Path $Phase2AuditFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        } catch {}
+    }
+
+    if ($p2Exit -ne 0 -or -not $AuditObj -or $AuditObj.phase2_passed -ne $true) {
+        Write-Log "ERROR: Phase 2 audit failed or did not pass (exit=$p2Exit). Restoring pre-run state.json so unverified data is NOT pushed."
+        if ($PreRunStateRaw) {
+            [System.IO.File]::WriteAllText($StateFile, $PreRunStateRaw, (New-Object System.Text.UTF8Encoding($false)))
+        }
+        Update-LocalHealth -Succeeded $false -Reason "Phase 2 audit failed (exit=$p2Exit)"
+        exit $(if ($p2Exit -ne 0) { $p2Exit } else { 1 })
+    }
+
+    Write-Log "Step 5: Deterministic validation, heartbeat, V2 change log & daily check-in in state.json..."
     if (Test-Path $StateFile) {
-        $StateObj = Get-Content -Path $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        try {
+            $StateObj = Get-Content -Path $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        } catch {
+            Write-Log "ERROR: state.json is invalid JSON after Phase 2; restoring pre-run state.json."
+            if ($PreRunStateRaw) {
+                [System.IO.File]::WriteAllText($StateFile, $PreRunStateRaw, (New-Object System.Text.UTF8Encoding($false)))
+            }
+            Update-LocalHealth -Succeeded $false -Reason "state.json invalid after Phase 2"
+            exit 1
+        }
+
+        $requiredStores = @(
+            "btech", "amazon_eg", "noon_eg", "dubai_phone", "vodafone_egypt", "2b_egypt",
+            "dream_2000", "raya", "cairo_sales", "games2egypt", "games_world_eg", "elghazawy"
+        )
+        $sanityOk = $true
+        foreach ($rk in $requiredStores) {
+            $entry = $StateObj.seen_stock.$rk
+            if (-not $entry) {
+                Write-Log "ERROR: state.json missing store '$rk' after Phase 2."
+                $sanityOk = $false
+                break
+            }
+            if ($entry.in_stock -eq $true -and ($null -eq $entry.price_egp -or [double]$entry.price_egp -lt 30000.0)) {
+                Write-Log "ERROR: Deterministic guard rejected invalid in-stock price for '$rk': $($entry.price_egp)"
+                $sanityOk = $false
+                break
+            }
+        }
+        if (-not $sanityOk) {
+            if ($PreRunStateRaw) {
+                [System.IO.File]::WriteAllText($StateFile, $PreRunStateRaw, (New-Object System.Text.UTF8Encoding($false)))
+            }
+            Update-LocalHealth -Succeeded $false -Reason "Deterministic validation failed"
+            exit 1
+        }
+
         $UtcNow = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
         $TodayCairo = (Get-Date).ToUniversalTime().AddHours(2).ToString("yyyy-MM-dd")
         $prevTs = if ($PrevStateObj -and $PrevStateObj.last_run_timestamp) { [string]$PrevStateObj.last_run_timestamp } else { $null }
@@ -551,6 +669,7 @@ try {
         $StateObj | Add-Member -NotePropertyName "previous_check_timestamp" -NotePropertyValue $prevTs -Force
         $StateObj | Add-Member -NotePropertyName "last_changes" -NotePropertyValue $changesList -Force
         $StateObj | Add-Member -NotePropertyName "has_changes_from_previous" -NotePropertyValue $hasChanges -Force
+        $StateObj | Add-Member -NotePropertyName "last_audit" -NotePropertyValue $AuditObj -Force
         $StateObj | Add-Member -NotePropertyName "last_laptop_heartbeat" -NotePropertyValue $UtcNow -Force
         $StateObj | Add-Member -NotePropertyName "last_run_source" -NotePropertyValue "laptop" -Force
         $StateObj | Add-Member -NotePropertyName "last_run_timestamp" -NotePropertyValue $UtcNow -Force
@@ -562,7 +681,7 @@ try {
     $null = Invoke-Native -FilePath $GitExe -Arguments @("add", "state.json") -LogPrefix "git add"
     $diffExit = Invoke-Native -FilePath $GitExe -Arguments @("diff", "--cached", "--quiet") -LogPrefix "git diff"
     if ($diffExit -ne 0) {
-        $null = Invoke-Native -FilePath $GitExe -Arguments @("commit", "-m", "heartbeat: laptop check ($TriggerReason)") -LogPrefix "git commit"
+        $null = Invoke-Native -FilePath $GitExe -Arguments @("commit", "-m", "heartbeat: laptop 2-phase check ($TriggerReason)") -LogPrefix "git commit"
         $pushExit = Invoke-Native -FilePath $GitExe -Arguments @("push", "origin", "main") -LogPrefix "git push"
         if ($pushExit -ne 0) {
             Write-Log "Push rejected; pulling with rebase and retrying once..."
@@ -581,5 +700,6 @@ try {
 
     Update-LocalHealth -Succeeded $true
 } finally {
+    if (Test-Path $LockFile) { Remove-Item -Path $LockFile -Force -ErrorAction SilentlyContinue }
     Pop-Location
 }

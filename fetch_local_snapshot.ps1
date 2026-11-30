@@ -7,6 +7,7 @@ $LogDir = Join-Path $RepoRoot "logs"
 $PdfDir = Join-Path $LogDir "qnb_pdfs"
 $SnapshotFile = Join-Path $LogDir "latest_snapshot.txt"
 $HashFile = Join-Path $LogDir "qnb_pdf_hashes.json"
+$StateFile = Join-Path $RepoRoot "state.json"
 
 foreach ($d in @($LogDir, $PdfDir)) {
     if (-not (Test-Path $d)) {
@@ -30,10 +31,21 @@ $ChromeExe = @(
 $PrimaryBrowser = if ($ChromeExe) { $ChromeExe } else { $EdgeExe }
 
 function Decode-FullText {
-    param([string]$Html)
+    param(
+        [string]$Html,
+        [switch]$StripChrome
+    )
     if (-not $Html) { return "" }
-    $noScripts = [regex]::Replace($Html, "(?is)<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>|<noscript\b[^>]*>.*?</noscript>", " ")
-    $textOnly = [regex]::Replace($noScripts, "(?s)<[^>]+>", " ")
+    $work = [regex]::Replace($Html, "(?is)<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>|<noscript\b[^>]*>.*?</noscript>|<svg\b[^>]*>.*?</svg>", " ")
+    if ($StripChrome) {
+        $mainStripped = [regex]::Replace($work, "(?is)<header\b[^>]*>.*?</header>|<nav\b[^>]*>.*?</nav>|<footer\b[^>]*>.*?</footer>", " ")
+        $textStripped = [regex]::Replace($mainStripped, "(?s)<[^>]+>", " ")
+        $decodedStripped = [regex]::Replace([System.Net.WebUtility]::HtmlDecode($textStripped), "\s+", " ").Trim()
+        if ($decodedStripped.Length -ge 400) {
+            return $decodedStripped
+        }
+    }
+    $textOnly = [regex]::Replace($work, "(?s)<[^>]+>", " ")
     $decoded = [System.Net.WebUtility]::HtmlDecode($textOnly)
     return [regex]::Replace($decoded, "\s+", " ").Trim()
 }
@@ -41,13 +53,166 @@ function Decode-FullText {
 function Clean-HtmlText {
     param(
         [string]$FullText,
-        [int]$MaxChars = 3500
+        [int]$MaxChars = 6000
     )
     if (-not $FullText) { return "" }
     if ($FullText.Length -gt $MaxChars) {
         return $FullText.Substring(0, $MaxChars)
     }
     return $FullText
+}
+
+function Test-BlockedPage {
+    param(
+        [string]$Html,
+        [string]$FullText
+    )
+    if (-not $FullText -or $FullText.Trim().Length -lt 250) {
+        return "empty_or_short_page"
+    }
+    $combined = ($Html + "`n" + $FullText).ToLower()
+    $markers = @(
+        "sorry! something went wrong",
+        "dogs of amazon",
+        "to discuss automated access",
+        "enter the characters you see below",
+        "type the characters you see in this image",
+        "robot check",
+        "api-services-support@amazon.com",
+        "verify you are human",
+        "cf-turnstile",
+        "just a moment...",
+        "attention required! | cloudflare",
+        "checking your browser",
+        "enable javascript and cookies to continue",
+        "access denied",
+        "request blocked",
+        "you have been blocked",
+        "pardon our interruption",
+        "403 forbidden"
+    )
+    foreach ($m in $markers) {
+        if ($combined.Contains($m)) { return "marker:$m" }
+    }
+    return $null
+}
+
+function Collect-JsonLdNodes {
+    param(
+        [object]$Node,
+        [System.Collections.Generic.List[object]]$OutList
+    )
+    if ($null -eq $Node) { return }
+    if ($Node -is [System.Array]) {
+        foreach ($item in $Node) { Collect-JsonLdNodes -Node $item -OutList $OutList }
+    } elseif ($Node -is [psobject] -or $Node -is [System.Collections.IDictionary]) {
+        $OutList.Add($Node)
+        if ($Node.PSObject.Properties["@graph"]) {
+            Collect-JsonLdNodes -Node $Node."@graph" -OutList $OutList
+        }
+    }
+}
+
+function Extract-Metadata {
+    param(
+        [string]$Html,
+        [string]$BaseUrl
+    )
+    if (-not $Html) { return @{ Title = ""; JsonLd = ""; ItemListUrls = @() } }
+    $titleMatch = [regex]::Match($Html, "(?is)<title\b[^>]*>(.*?)</title>")
+    $title = if ($titleMatch.Success) { [System.Net.WebUtility]::HtmlDecode($titleMatch.Groups[1].Value.Trim()) } else { "" }
+
+    $ldMatches = [regex]::Matches($Html, '(?is)<script[^>]*type=["'']application/ld\+json["''][^>]*>(.*?)</script>')
+    $ldSummaries = New-Object System.Collections.Generic.List[string]
+    $itemListUrls = New-Object System.Collections.Generic.List[string]
+    $seenItemUrls = New-Object System.Collections.Generic.HashSet[string]
+    $baseUri = $null
+    try { $baseUri = [Uri]$BaseUrl } catch {}
+
+    foreach ($m in $ldMatches) {
+        $raw = $m.Groups[1].Value.Trim()
+        if (-not $raw) { continue }
+        try {
+            $parsed = $raw | ConvertFrom-Json -ErrorAction Stop
+        } catch {
+            continue
+        }
+        $nodes = New-Object System.Collections.Generic.List[object]
+        Collect-JsonLdNodes -Node $parsed -OutList $nodes
+        foreach ($node in $nodes) {
+            $types = @($node."@type") -join ","
+            if ($types -match "Product") {
+                $offers = @($node.offers)
+                $offerSummaries = @()
+                foreach ($of in $offers) {
+                    if ($null -eq $of) { continue }
+                    $offerSummaries += (@{
+                        price         = $of.price
+                        priceCurrency = $of.priceCurrency
+                        availability  = $of.availability
+                        itemCondition = $of.itemCondition
+                    } | ConvertTo-Json -Compress)
+                }
+                $compact = [ordered]@{
+                    name   = $node.name
+                    sku    = $node.sku
+                    url    = $node.url
+                    offers = $offerSummaries
+                } | ConvertTo-Json -Compress
+                $ldSummaries.Add($compact)
+                if ($node.url -and $baseUri) {
+                    try {
+                        $abs = (New-Object Uri($baseUri, [string]$node.url)).AbsoluteUri.Split("#")[0]
+                        if ($seenItemUrls.Add($abs)) {
+                            $itemListUrls.Add("$($node.name) => $abs")
+                        }
+                    } catch {}
+                }
+            } elseif ($types -match "ItemList" -and $node.itemListElement) {
+                foreach ($el in @($node.itemListElement)) {
+                    $itm = if ($el.item) { $el.item } else { $el }
+                    $rawU = if ($itm.url) { [string]$itm.url } elseif ($el.url) { [string]$el.url } else { "" }
+                    if (-not $rawU -or -not $baseUri) { continue }
+                    try {
+                        $abs = (New-Object Uri($baseUri, $rawU)).AbsoluteUri.Split("#")[0]
+                        if ($seenItemUrls.Add($abs) -and $itemListUrls.Count -lt 25) {
+                            $nm = if ($itm.name) { [string]$itm.name } elseif ($el.name) { [string]$el.name } else { "" }
+                            $itemListUrls.Add("$nm => $abs")
+                        }
+                    } catch {}
+                }
+            }
+        }
+    }
+    return @{
+        Title        = $title
+        JsonLd       = ($ldSummaries -join " | ")
+        ItemListUrls = $itemListUrls.ToArray()
+    }
+}
+
+function Extract-PriceStockSignals {
+    param([string]$FullText)
+    if (-not $FullText) { return "" }
+    $signals = New-Object System.Collections.Generic.List[string]
+    $seen = New-Object System.Collections.Generic.HashSet[string]
+
+    $priceRegex = '(?i)(?:egp|le)\s*[0-9]{2},[0-9]{3}(?:\.[0-9]{1,2})?|[0-9]{2},[0-9]{3}(?:\.[0-9]{1,2})?\s*(?:egp|le)'
+    foreach ($m in ([regex]::Matches($FullText, $priceRegex) | Select-Object -First 15)) {
+        $start = [Math]::Max(0, $m.Index - 45)
+        $len = [Math]::Min($FullText.Length - $start, $m.Length + 90)
+        $snip = $FullText.Substring($start, $len).Trim()
+        if ($seen.Add("P:$snip")) { $signals.Add("PRICE: $snip") }
+    }
+
+    $stockRegex = '(?i)\b(?:add to cart|buy now|in stock|out of stock|sold out|quantity not available|notify me|notify when available|currently unavailable|this device is out of stock|available in nearby stores|only \d+ left)\b'
+    foreach ($m in ([regex]::Matches($FullText, $stockRegex) | Select-Object -First 15)) {
+        $start = [Math]::Max(0, $m.Index - 45)
+        $len = [Math]::Min($FullText.Length - $start, $m.Length + 90)
+        $snip = $FullText.Substring($start, $len).Trim()
+        if ($seen.Add("S:$snip")) { $signals.Add("STOCK: $snip") }
+    }
+    return ($signals -join " || ")
 }
 
 function Extract-AlexandriaSnippets {
@@ -70,64 +235,94 @@ function Extract-AlexandriaSnippets {
             $snip = $FullText.Substring($start, $len).Trim()
             if ($seen.Add($snip)) {
                 $snippets.Add($snip)
-                if ($snippets.Count -ge 5) { return $snippets }
+                if ($snippets.Count -ge 6) { return $snippets }
             }
         }
     }
     return $snippets
 }
 
-function Extract-Metadata {
-    param([string]$Html)
-    if (-not $Html) { return @{ Title = ""; JsonLd = "" } }
-    $titleMatch = [regex]::Match($Html, "(?is)<title\b[^>]*>(.*?)</title>")
-    $title = if ($titleMatch.Success) { [System.Net.WebUtility]::HtmlDecode($titleMatch.Groups[1].Value.Trim()) } else { "" }
-    $ldMatches = [regex]::Matches($Html, '(?is)<script[^>]*type=["'']application/ld\+json["''][^>]*>(.*?)</script>')
-    $ldParts = @()
-    foreach ($m in $ldMatches) {
-        $raw = $m.Groups[1].Value.Trim()
-        if ($raw -match '"Product"' -or $raw -match '"offers"') {
-            if ($raw.Length -gt 1200) { $raw = $raw.Substring(0, 1200) }
-            $ldParts += $raw
-        }
-    }
-    return @{
-        Title  = $title
-        JsonLd = ($ldParts -join " | ")
-    }
-}
-
-function Extract-Ps5Links {
+function Extract-Ps5Candidates {
     param(
         [string]$Html,
-        [string]$BaseUrl
+        [string]$BaseUrl,
+        [string[]]$ItemListUrls = @()
     )
     if (-not $Html) { return @() }
     $baseUri = [Uri]$BaseUrl
     $links = New-Object System.Collections.Generic.List[string]
     $seen = New-Object System.Collections.Generic.HashSet[string]
-    $matches = [regex]::Matches($Html, '(?is)<a\b[^>]*href=["'']([^"'']+)["''][^>]*>(.*?)</a>')
-    foreach ($m in $matches) {
-        $hrefRaw = [System.Net.WebUtility]::HtmlDecode($m.Groups[1].Value.Trim())
-        $inner = [regex]::Replace($m.Groups[2].Value, "(?s)<[^>]+>", " ")
-        $inner = [System.Net.WebUtility]::HtmlDecode($inner)
-        $inner = [regex]::Replace($inner, "\s+", " ").Trim()
-        $combined = "$hrefRaw $inner".ToLower()
-        if ($combined -match "playstation|ps5") {
-            if ($hrefRaw -match '^(javascript:|#)') { continue }
-            try {
-                $abs = (New-Object Uri($baseUri, $hrefRaw)).AbsoluteUri
-            } catch {
-                continue
-            }
-            if ($seen.Add($abs)) {
-                $label = if ($inner.Length -gt 90) { $inner.Substring(0, 90) } else { $inner }
-                $links.Add("$label => $abs")
-                if ($links.Count -ge 20) { break }
+
+    foreach ($entry in $ItemListUrls) {
+        $parts = $entry -split " => ", 2
+        if ($parts.Count -eq 2) {
+            $abs = $parts[1].Trim()
+            $low = ($parts[0] + " " + $abs).ToLower()
+            if ($low -match "playstation|ps5" -and $low -notmatch "digital|825|ps5 pro|ps5-pro|controller-for|charging|cooling|stand|cover|headset|ssd|vr2|portal|psn|fc-27|fc24|fifa|wolverine|onimusha|control-resonant|used") {
+                if ($seen.Add($abs)) { $links.Add($entry) }
             }
         }
     }
+
+    $matches = [regex]::Matches($Html, '(?is)<a\b([^>]*)>(.*?)</a>')
+    foreach ($m in $matches) {
+        $attrs = $m.Groups[1].Value
+        $hrefMatch = [regex]::Match($attrs, '(?is)\bhref=["'']([^"'']+)["'']')
+        if (-not $hrefMatch.Success) { continue }
+        $hrefRaw = [System.Net.WebUtility]::HtmlDecode($hrefMatch.Groups[1].Value.Trim())
+        if ($hrefRaw -match '^(javascript:|#|mailto:)') { continue }
+        try {
+            $abs = (New-Object Uri($baseUri, $hrefRaw)).AbsoluteUri.Split("#")[0]
+        } catch {
+            continue
+        }
+        $lowUrl = $abs.ToLower()
+        if ($lowUrl -match 'ap/signin|ap/register|customerreviews|/ar/|members/login|\brh=|\bordered=|\bsort=|search\?page=|/category/|/sub-category/|/collections/|/ps5-games|/ps5-used-games|/digital-card/') { continue }
+
+        $altMatches = [regex]::Matches($m.Groups[2].Value, '(?is)\balt=["'']([^"'']+)["'']')
+        $altText = ($altMatches | ForEach-Object { [System.Net.WebUtility]::HtmlDecode($_.Groups[1].Value.Trim()) }) -join " "
+        $inner = [regex]::Replace($m.Groups[2].Value, "(?s)<[^>]+>", " ")
+        $inner = [regex]::Replace([System.Net.WebUtility]::HtmlDecode($inner), "\s+", " ").Trim()
+        $slug = [System.Net.WebUtility]::UrlDecode(([Uri]$abs).AbsolutePath).Replace("-", " ").Replace("_", " ")
+        $combined = "$inner $altText $slug".ToLower()
+
+        if ($combined -notmatch "playstation 5|playstation-5|ps5|بلايستيشن 5") { continue }
+        if ($combined -match "digital edition|digital-edition|825gb|825 gb|825-gb|ps5 pro|ps5-pro|playstation 5 pro|refurbished|pre-owned|used|open box|controller for|controller-for|charging|cooling|stand|plate|cover|headset|portable ssd|external ssd|sandisk|vr2|ps-vr2|portal|psn|gift card|lunchbox|fc 27|fc24|fifa|wolverine|onimusha|control resonant|gran turismo|sackboy|uncharted|ratchet|xbox|nintendo|switch|meta quest|مستعمل|ديجيتال") { continue }
+        if ($combined -notmatch "console|slim|cfi-2|cfi2|1tb|1 tb|standard|disc|cd|جهاز") { continue }
+
+        if ($seen.Add($abs)) {
+            $labelSrc = if ($inner) { $inner } elseif ($altText) { $altText } else { $slug.Trim() }
+            $label = if ($labelSrc.Length -gt 100) { $labelSrc.Substring(0, 100) } else { $labelSrc }
+            $links.Add("$label => $abs")
+            if ($links.Count -ge 25) { break }
+        }
+    }
     return $links
+}
+
+function Extract-QnbContextSnippets {
+    param(
+        [string]$FullText,
+        [int]$Window = 450
+    )
+    if (-not $FullText) { return "" }
+    $lower = $FullText.ToLower()
+    $snippets = New-Object System.Collections.Generic.List[string]
+    $idx = $lower.IndexOf("qnb")
+    $lastEnd = -1
+    while ($idx -ne -1) {
+        $start = [Math]::Max(0, $idx - $Window)
+        $end = [Math]::Min($FullText.Length, $idx + $Window)
+        if ($start -le $lastEnd -and $snippets.Count -gt 0) {
+            $snippets[$snippets.Count - 1] = $snippets[$snippets.Count - 1] + $FullText.Substring($lastEnd, $end - $lastEnd)
+        } else {
+            $snippets.Add($FullText.Substring($start, $end - $start))
+        }
+        $lastEnd = $end
+        $idx = $lower.IndexOf("qnb", $idx + 3)
+        if ($snippets.Count -ge 6) { break }
+    }
+    return ($snippets -join " ... ")
 }
 
 function Get-RenderedDom {
@@ -137,9 +332,7 @@ function Get-RenderedDom {
         [int]$BudgetMs = 8000,
         [string]$BrowserPath = $PrimaryBrowser
     )
-    if (-not $BrowserPath) {
-        return $null
-    }
+    if (-not $BrowserPath) { return $null }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $BrowserPath
     $psi.Arguments = "--headless=new --disable-gpu --no-first-run --disable-extensions --disable-http2 --disable-blink-features=AutomationControlled --user-agent=`"$UserAgent`" --window-size=1366,900 --virtual-time-budget=$BudgetMs --dump-dom `"$Url`""
@@ -164,6 +357,72 @@ function Get-RenderedDom {
     return $outTask.Result
 }
 
+function Invoke-ParallelDomBatch {
+    param(
+        [object[]]$Jobs,
+        [int]$BatchSize = 3
+    )
+    $results = @{}
+    if (-not $Jobs -or $Jobs.Count -eq 0) { return $results }
+
+    for ($i = 0; $i -lt $Jobs.Count; $i += $BatchSize) {
+        $endIdx = [Math]::Min($Jobs.Count - 1, $i + $BatchSize - 1)
+        $batch = @($Jobs[$i..$endIdx])
+        $procs = @()
+
+        foreach ($j in $batch) {
+            if (-not $PrimaryBrowser) {
+                $procs += @{ Key = $j.Key; Job = $j; Proc = $null; OutTask = $null; Html = $null }
+                continue
+            }
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $PrimaryBrowser
+            $psi.Arguments = "--headless=new --disable-gpu --no-first-run --disable-extensions --disable-http2 --disable-blink-features=AutomationControlled --user-agent=`"$UserAgent`" --window-size=1366,900 --virtual-time-budget=$($j.Budget) --dump-dom `"$($j.Url)`""
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $psi.UseShellExecute = $false
+            $psi.CreateNoWindow = $true
+            $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+
+            $p = New-Object System.Diagnostics.Process
+            $p.StartInfo = $psi
+            $null = $p.Start()
+            $procs += @{
+                Key     = $j.Key
+                Job     = $j
+                Proc    = $p
+                OutTask = $p.StandardOutput.ReadToEndAsync()
+                ErrTask = $p.StandardError.ReadToEndAsync()
+                Start   = Get-Date
+            }
+        }
+
+        foreach ($item in $procs) {
+            $j = $item.Job
+            $html = $null
+            if ($item.Proc) {
+                $elapsed = ((Get-Date) - $item.Start).TotalMilliseconds
+                $remaining = [Math]::Max(500, [int]($j.Timeout - $elapsed))
+                if (-not $item.Proc.WaitForExit($remaining)) {
+                    try { $item.Proc.Kill() } catch {}
+                } else {
+                    $null = $item.OutTask.Wait(2000)
+                    $null = $item.ErrTask.Wait(1000)
+                    $html = $item.OutTask.Result
+                }
+            }
+            if ((-not $html -or $html.Length -lt 500) -and -not $j.NoFallback -and $EdgeExe -and $EdgeExe -ne $PrimaryBrowser) {
+                $html = Get-RenderedDom -Url $j.Url -TimeoutMs $j.Timeout -BudgetMs $j.Budget -BrowserPath $EdgeExe
+            }
+            if ((-not $html -or $html.Length -lt 500) -and -not $j.NoFallback) {
+                $html = (& $CurlExe -sSL --max-time 15 -A $UserAgent $j.Url 2>$null) -join "`n"
+            }
+            $results[$item.Key] = $html
+        }
+    }
+    return $results
+}
+
 $lines = New-Object System.Collections.Generic.List[string]
 $lines.Add("=== LOCAL SNAPSHOT GENERATED AT $((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')) ===")
 $lines.Add("PrimaryBrowser: $PrimaryBrowser | EdgeFallback: $EdgeExe")
@@ -176,12 +435,24 @@ $qnbHtml = (& $CurlExe -sSL --max-time 15 -A $UserAgent $qnbMainUrl 2>$null) -jo
 if (-not $qnbHtml -or $qnbHtml.Length -lt 500) {
     $qnbHtml = Get-RenderedDom -Url $qnbMainUrl
 }
+$knownPdfDocs = @(
+    "enfreeinstallment", "envodaf", "endubaiphone", "endream2000", "en2B",
+    "enraya", "enbtech", "enAmazon", "encairosales", "enSwitchPlus",
+    "enGeideaInstallments", "enMobilaty", "enLinkem", "enelaraby", "enabdelazizstores", "enfresh"
+)
 if ($qnbHtml) {
     $docLinks = [regex]::Matches($qnbHtml, '(?is)href=["'']([^"'']*?/document/en/[^"'']+)["'']') |
         ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
+    $newDocLinks = @($docLinks | Where-Object {
+        $slug = ($_ -split "/")[-1]
+        ($knownPdfDocs -notcontains $slug)
+    })
     $lines.Add("QNB_Doc_Links: " + ($docLinks -join ", "))
-    $qnbFullText = Decode-FullText -Html $qnbHtml
-    $lines.Add("QNB_Page_Text: " + (Clean-HtmlText -FullText $qnbFullText -MaxChars 2500))
+    if ($newDocLinks.Count -gt 0) {
+        $lines.Add("QNB_New_Doc_Links: " + ($newDocLinks -join ", "))
+    }
+    $qnbFullText = Decode-FullText -Html $qnbHtml -StripChrome
+    $lines.Add("QNB_Page_Text: " + (Clean-HtmlText -FullText $qnbFullText -MaxChars 4500))
 } else {
     $lines.Add("QNB_Page_Status: FAILED_TO_FETCH")
 }
@@ -231,7 +502,35 @@ foreach ($k in $qnbDocs.Keys) {
 $newHashes | ConvertTo-Json | Set-Content -Path $HashFile -Encoding UTF8
 $lines.Add("")
 
-# 3. QNB December 2026 News / Early Announcement RSS Feeds
+# 3. Store Bank Installment Pages (QNB Context)
+$storeQnbJobs = @(
+    @{ Key = "2b_qnb"; Url = "https://2b.com.eg/en/bank-installment"; Timeout = 22000; Budget = 8000; NoFallback = $false },
+    @{ Key = "dubai_phone_qnb"; Url = "https://www.dubaiphone.net/en/qnb"; Timeout = 22000; Budget = 8000; NoFallback = $false },
+    @{ Key = "dream_2000_qnb"; Url = "https://dream2000.com/en/pages/new-installment-design"; Timeout = 22000; Budget = 8000; NoFallback = $false },
+    @{ Key = "raya_qnb"; Url = "https://www.rayashop.com/en/installment-with-qnb-triple-zero"; Timeout = 22000; Budget = 8000; NoFallback = $false }
+)
+$storeQnbHtmlMap = Invoke-ParallelDomBatch -Jobs $storeQnbJobs -BatchSize 4
+$lines.Add("=== STORE BANK INSTALLMENT PAGES (QNB CONTEXT) ===")
+foreach ($sj in $storeQnbJobs) {
+    $qHtml = $storeQnbHtmlMap[$sj.Key]
+    $lines.Add("--- QNB_PAGE: $($sj.Key) ($($sj.Url)) ---")
+    if ($qHtml) {
+        $qRaw = Decode-FullText -Html $qHtml
+        $block = Test-BlockedPage -Html $qHtml -FullText $qRaw
+        if ($block) {
+            $lines.Add("FetchStatus: BLOCKED_OR_ERROR ($block)")
+        } else {
+            $ctx = Extract-QnbContextSnippets -FullText $qRaw -Window 450
+            $lines.Add("FetchStatus: OK")
+            if ($ctx) { $lines.Add("QNB_Context: $ctx") } else { $lines.Add("QNB_Context: No QNB mention found on page") }
+        }
+    } else {
+        $lines.Add("FetchStatus: FAILED_TO_FETCH")
+    }
+}
+$lines.Add("")
+
+# 4. QNB December 2026 News / Early Announcement RSS Feeds
 $lines.Add("=== QNB DECEMBER 2026 NEWS HEADLINES ===")
 $rssFeeds = @(
     "https://news.google.com/rss/search?q=QNB+Egypt+installment+December+2026+OR+0%25&hl=en-EG&gl=EG&ceid=EG:en",
@@ -247,7 +546,7 @@ foreach ($feed in $rssFeeds) {
                 $t = "$($item.title)".Trim()
                 $hasInstallment = $t -match "(?i)installment|تقسيط|بدون فوائد|triple zero|free installment"
                 $hasDec = ($t -match "(?i)december|dec|ديسمبر") -or ($t -match "2026" -and $hasInstallment)
-                $hasZeroOrStore = $t -match "(?i)0%|zero|بدون فوائد|بدون مصاريف|\b18\b|\b24\b|vodafone|dubai phone|\b2b\b|dream 2000|raya|b\.?tech|amazon|noon|cairo sales|switch plus"
+                $hasZeroOrStore = $t -match "(?i)0%|zero|بدون فوائد|بدون مصاريف|\b18\b|\b24\b|vodafone|dubai phone|\b2b\b|dream 2000|raya|b\.?tech|amazon|noon|cairo sales|switch plus|games2egypt|elghazawy"
                 if ($t -match "(?i)qnb" -and $hasDec -and $hasInstallment -and $hasZeroOrStore) {
                     $lines.Add("News: $t | $($item.pubDate) | $($item.link)")
                     $newsAdded += 1
@@ -263,65 +562,169 @@ if ($newsAdded -eq 0) {
 }
 $lines.Add("")
 
-# 4. Store Pages: BOTH direct product links AND live store search/catalog pages for all 9 stores
+# 5. Store Pages: Direct URLs + Saved Discovered URLs + Category/Search Pages across all 12 stores
 $stores = [ordered]@{
-    "dubai_phone"        = @{ Url = "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
-    "dubai_phone_search" = @{ Url = "https://www.dubaiphone.net/en/shop?search=playstation+5"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
-    "vodafone_egypt"     = @{ Url = "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty"; Timeout = 15000; Budget = 5000; IsSearch = $false; NoFallback = $true }
-    "vodafone_search"    = @{ Url = "https://eshop.vodafone.com.eg/en/list?categoryUrls=%2Fgaming"; Timeout = 15000; Budget = 5000; IsSearch = $true; NoFallback = $true }
-    "2b_egypt"           = @{ Url = "https://2b.com.eg/en/sony-playstation-5-standard-slim.html"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
-    "2b_search"          = @{ Url = "https://2b.com.eg/en/catalogsearch/result/?q=playstation+5+slim"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
-    "dream_2000"         = @{ Url = "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
-    "dream_2000_search"  = @{ Url = "https://dream2000.com/en/search?q=playstation+5"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
-    "btech"              = @{ Url = "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
-    "btech_search"       = @{ Url = "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
-    "raya"               = @{ Url = "https://www.rayashop.com/en/game-consoles"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
-    "raya_search"        = @{ Url = "https://www.rayashop.com/en/search?q=PlayStation+5"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
-    "amazon_eg"          = @{ Url = "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
-    "amazon_search"      = @{ Url = "https://www.amazon.eg/s?k=PlayStation+5+Slim+Disc+1TB&language=en"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
-    "noon_eg"            = @{ Url = "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab"; Timeout = 25000; Budget = 10000; IsSearch = $false; NoFallback = $false }
-    "noon_search"        = @{ Url = "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Disc+1TB"; Timeout = 25000; Budget = 10000; IsSearch = $true; NoFallback = $false }
-    "cairo_sales"        = @{ Url = "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
-    "games2egypt"        = @{ Url = "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
-    "games2egypt_search" = @{ Url = "https://www.games2egypt.com/playstation-5"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
-    "games_world_eg"     = @{ Url = "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
-    "games_world_search" = @{ Url = "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
-    "elghazawy"          = @{ Url = "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
-    "elghazawy_search"   = @{ Url = "https://elghazawy.com/en/search?keyword=PlayStation+5+Slim"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "dubai_phone"           = @{ Store = "dubai_phone"; Url = "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
+    "dubai_phone_search"    = @{ Store = "dubai_phone"; Url = "https://www.dubaiphone.net/en/shop?search=playstation+5"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "vodafone_egypt"        = @{ Store = "vodafone_egypt"; Url = "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty"; Timeout = 16000; Budget = 5000; IsSearch = $false; NoFallback = $true }
+    "vodafone_search"       = @{ Store = "vodafone_egypt"; Url = "https://eshop.vodafone.com.eg/en/list?categoryUrls=%2Fgaming"; Timeout = 16000; Budget = 5000; IsSearch = $true; NoFallback = $true }
+    "2b_egypt"              = @{ Store = "2b_egypt"; Url = "https://2b.com.eg/en/sony-playstation-5-standard-slim.html"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
+    "2b_category"           = @{ Store = "2b_egypt"; Url = "https://2b.com.eg/en/gaming/playstation.html"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "2b_search"             = @{ Store = "2b_egypt"; Url = "https://2b.com.eg/en/catalogsearch/result/?q=playstation+5+slim"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "dream_2000"            = @{ Store = "dream_2000"; Url = "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
+    "dream_2000_collection" = @{ Store = "dream_2000"; Url = "https://dream2000.com/en/collections/playstation-5"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "dream_2000_search"     = @{ Store = "dream_2000"; Url = "https://dream2000.com/en/search?q=playstation+5"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "btech"                 = @{ Store = "btech"; Url = "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
+    "btech_search"          = @{ Store = "btech"; Url = "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "raya"                  = @{ Store = "raya"; Url = "https://www.rayashop.com/en/game-consoles"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "amazon_eg"             = @{ Store = "amazon_eg"; Url = "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
+    "amazon_search"         = @{ Store = "amazon_eg"; Url = "https://www.amazon.eg/s?k=PlayStation+5+Slim+Disc+1TB&language=en"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "noon_eg"               = @{ Store = "noon_eg"; Url = "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab"; Timeout = 25000; Budget = 10000; IsSearch = $false; NoFallback = $false }
+    "noon_search"           = @{ Store = "noon_eg"; Url = "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Disc+1TB"; Timeout = 25000; Budget = 10000; IsSearch = $true; NoFallback = $false }
+    "cairo_sales"           = @{ Store = "cairo_sales"; Url = "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "games2egypt"           = @{ Store = "games2egypt"; Url = "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
+    "games2egypt_consoles"  = @{ Store = "games2egypt"; Url = "https://www.games2egypt.com/Category/3289/ps5-consoles"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "games2egypt_search"    = @{ Store = "games2egypt"; Url = "https://www.games2egypt.com/playstation-5"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "games_world_eg"        = @{ Store = "games_world_eg"; Url = "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
+    "games_world_search"    = @{ Store = "games_world_eg"; Url = "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "elghazawy"             = @{ Store = "elghazawy"; Url = "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false }
+    "elghazawy_category"    = @{ Store = "elghazawy"; Url = "https://elghazawy.com/en/sub-category/playstation"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
+    "elghazawy_search"      = @{ Store = "elghazawy"; Url = "https://elghazawy.com/en/search?keyword=PlayStation+5+Slim"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false }
 }
 
-$lines.Add("=== TARGET STORE LIVE PAGES (DIRECT + SEARCH) ===")
+$knownUrls = New-Object System.Collections.Generic.HashSet[string]
+foreach ($v in $stores.Values) { $null = $knownUrls.Add(($v.Url -split "#")[0]) }
+
+if (Test-Path $StateFile) {
+    try {
+        $stObj = Get-Content -Path $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($stObj -and $stObj.seen_stock) {
+            foreach ($prop in $stObj.seen_stock.PSObject.Properties) {
+                $savedUrl = [string]$prop.Value.url
+                if ($savedUrl -and $savedUrl.StartsWith("http")) {
+                    $cleanSaved = ($savedUrl -split "#")[0]
+                    if ($knownUrls.Add($cleanSaved)) {
+                        $stores["$($prop.Name)_saved"] = @{
+                            Store      = $prop.Name
+                            Url        = $savedUrl
+                            Timeout    = 22000
+                            Budget     = 8000
+                            IsSearch   = $false
+                            NoFallback = ($prop.Name -eq "vodafone_egypt")
+                        }
+                    }
+                }
+            }
+        }
+    } catch {}
+}
+
+$storeJobs = @()
+foreach ($k in $stores.Keys) {
+    $cfg = $stores[$k]
+    $storeJobs += @{
+        Key        = $k
+        Url        = $cfg.Url
+        Timeout    = $cfg.Timeout
+        Budget     = $cfg.Budget
+        NoFallback = $cfg.NoFallback
+    }
+}
+$storeHtmlMap = Invoke-ParallelDomBatch -Jobs $storeJobs -BatchSize 3
+
+$discoveredNewAds = New-Object System.Collections.Generic.List[object]
+$perStoreCandidateCount = @{}
+
+$lines.Add("=== TARGET STORE LIVE PAGES (DIRECT + CATEGORY/SEARCH) ===")
 foreach ($storeKey in $stores.Keys) {
     $cfg = $stores[$storeKey]
     $storeUrl = $cfg.Url
-    $html = Get-RenderedDom -Url $storeUrl -TimeoutMs $cfg.Timeout -BudgetMs $cfg.Budget -BrowserPath $PrimaryBrowser
-    if ((-not $html -or $html.Length -lt 500) -and -not $cfg.NoFallback -and $EdgeExe -and $EdgeExe -ne $PrimaryBrowser) {
-        $html = Get-RenderedDom -Url $storeUrl -TimeoutMs $cfg.Timeout -BudgetMs $cfg.Budget -BrowserPath $EdgeExe
-    }
-    if ((-not $html -or $html.Length -lt 500) -and -not $cfg.NoFallback) {
-        $html = (& $CurlExe -sSL --max-time 15 -A $UserAgent $storeUrl 2>$null) -join "`n"
-    }
+    $html = $storeHtmlMap[$storeKey]
     $lines.Add("--- STORE: $storeKey ($storeUrl) ---")
     if ($html) {
-        $meta = Extract-Metadata -Html $html
-        $fullText = Decode-FullText -Html $html
-        $lines.Add("Title: $($meta.Title)")
-        if ($meta.JsonLd) { $lines.Add("JsonLd: $($meta.JsonLd)") }
-        if ($cfg.IsSearch) {
-            $ps5Links = Extract-Ps5Links -Html $html -BaseUrl $storeUrl
-            if ($ps5Links.Count -gt 0) {
-                $lines.Add("PS5_Links: " + ($ps5Links -join " | "))
+        $fullTextRaw = Decode-FullText -Html $html
+        $blockReason = Test-BlockedPage -Html $html -FullText $fullTextRaw
+        if ($blockReason) {
+            $lines.Add("FetchStatus: BLOCKED_OR_ERROR ($blockReason)")
+            $lines.Add("VisibleText: " + (Clean-HtmlText -FullText $fullTextRaw -MaxChars 1200))
+        } else {
+            $meta = Extract-Metadata -Html $html -BaseUrl $storeUrl
+            $cleanBody = Decode-FullText -Html $html -StripChrome
+            $signals = Extract-PriceStockSignals -FullText $fullTextRaw
+            $lines.Add("FetchStatus: OK")
+            $lines.Add("Title: $($meta.Title)")
+            if ($meta.JsonLd) { $lines.Add("JsonLd: $($meta.JsonLd)") }
+            if ($signals) { $lines.Add("Price_Stock_Signals: $signals") }
+            if ($cfg.IsSearch) {
+                $ps5Cands = Extract-Ps5Candidates -Html $html -BaseUrl $storeUrl -ItemListUrls $meta.ItemListUrls
+                if ($ps5Cands.Count -gt 0) {
+                    $lines.Add("PS5_Console_Candidates: " + ($ps5Cands -join " | "))
+                    $parentStore = $cfg.Store
+                    if (-not $perStoreCandidateCount.ContainsKey($parentStore)) { $perStoreCandidateCount[$parentStore] = 0 }
+                    foreach ($entry in $ps5Cands) {
+                        if ($perStoreCandidateCount[$parentStore] -ge 2) { break }
+                        $parts = $entry -split " => ", 2
+                        if ($parts.Count -eq 2) {
+                            $candUrl = ($parts[1].Trim() -split "#")[0]
+                            if ($knownUrls.Add($candUrl)) {
+                                $perStoreCandidateCount[$parentStore] += 1
+                                $discoveredNewAds.Add(@{
+                                    Key        = "newad_${parentStore}_$($perStoreCandidateCount[$parentStore])"
+                                    Store      = $parentStore
+                                    Url        = $candUrl
+                                    Timeout    = 22000
+                                    Budget     = 8000
+                                    NoFallback = ($parentStore -eq "vodafone_egypt")
+                                })
+                            }
+                        }
+                    }
+                }
             }
+            $alexMatches = Extract-AlexandriaSnippets -FullText $fullTextRaw
+            if ($alexMatches.Count -gt 0) {
+                $lines.Add("Alexandria_Branch_Matches: " + ($alexMatches -join " || "))
+            }
+            $lines.Add("VisibleText: " + (Clean-HtmlText -FullText $cleanBody -MaxChars 6000))
         }
-        $alexMatches = Extract-AlexandriaSnippets -FullText $fullText
-        if ($alexMatches.Count -gt 0) {
-            $lines.Add("Alexandria_Branch_Matches: " + ($alexMatches -join " || "))
-        }
-        $lines.Add("VisibleText: " + (Clean-HtmlText -FullText $fullText -MaxChars 3500))
     } else {
-        $lines.Add("Status: FAILED_TO_FETCH")
+        $lines.Add("FetchStatus: FAILED_TO_FETCH")
     }
     $lines.Add("")
+}
+
+$lines.Add("=== NEWLY DISCOVERED AD CANDIDATES ===")
+if ($discoveredNewAds.Count -eq 0) {
+    $lines.Add("None beyond already fetched direct/saved URLs.")
+} else {
+    $newAdHtmlMap = Invoke-ParallelDomBatch -Jobs $discoveredNewAds.ToArray() -BatchSize 3
+    foreach ($na in $discoveredNewAds) {
+        $html = $newAdHtmlMap[$na.Key]
+        $lines.Add("--- NEW_AD_CANDIDATE: $($na.Store) ($($na.Url)) ---")
+        if ($html) {
+            $fullTextRaw = Decode-FullText -Html $html
+            $blockReason = Test-BlockedPage -Html $html -FullText $fullTextRaw
+            if ($blockReason) {
+                $lines.Add("FetchStatus: BLOCKED_OR_ERROR ($blockReason)")
+            } else {
+                $meta = Extract-Metadata -Html $html -BaseUrl $na.Url
+                $cleanBody = Decode-FullText -Html $html -StripChrome
+                $signals = Extract-PriceStockSignals -FullText $fullTextRaw
+                $alexMatches = Extract-AlexandriaSnippets -FullText $fullTextRaw
+                $lines.Add("FetchStatus: OK")
+                $lines.Add("Title: $($meta.Title)")
+                if ($meta.JsonLd) { $lines.Add("JsonLd: $($meta.JsonLd)") }
+                if ($signals) { $lines.Add("Price_Stock_Signals: $signals") }
+                if ($alexMatches.Count -gt 0) {
+                    $lines.Add("Alexandria_Branch_Matches: " + ($alexMatches -join " || "))
+                }
+                $lines.Add("VisibleText: " + (Clean-HtmlText -FullText $cleanBody -MaxChars 6000))
+            }
+        } else {
+            $lines.Add("FetchStatus: FAILED_TO_FETCH")
+        }
+        $lines.Add("")
+    }
 }
 
 $lines | Set-Content -Path $SnapshotFile -Encoding UTF8

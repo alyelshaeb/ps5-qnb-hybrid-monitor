@@ -13,8 +13,8 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
-from urllib.parse import urljoin
+from typing import Any, Callable
+from urllib.parse import unquote, urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -110,72 +110,113 @@ TARGET_STORES = {
         "name": "Dubai Phone",
         "direct_url": "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)",
         "search_url": "https://www.dubaiphone.net/en/shop?search=playstation+5",
+        "search_urls": [
+            "https://www.dubaiphone.net/en/shop?search=playstation+5",
+            "https://www.dubaiphone.net/en/shop?search=ps5",
+        ],
         "slow_site": False,
     },
     "vodafone_egypt": {
         "name": "Vodafone Egypt E-Shop",
         "direct_url": "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty",
         "search_url": "https://eshop.vodafone.com.eg/en/list?categoryUrls=%2Fgaming",
+        "search_urls": [
+            "https://eshop.vodafone.com.eg/en/list?categoryUrls=%2Fgaming",
+        ],
         "slow_site": True,
     },
     "2b_egypt": {
         "name": "2B Egypt",
         "direct_url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
         "search_url": "https://2b.com.eg/en/catalogsearch/result/?q=playstation+5+slim",
+        "search_urls": [
+            "https://2b.com.eg/en/gaming/playstation.html",
+            "https://2b.com.eg/en/catalogsearch/result/?q=playstation+5+slim",
+        ],
         "slow_site": False,
     },
     "dream_2000": {
         "name": "Dream 2000",
         "direct_url": "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
         "search_url": "https://dream2000.com/en/search?q=playstation+5",
+        "search_urls": [
+            "https://dream2000.com/en/collections/playstation-5",
+            "https://dream2000.com/en/search?q=playstation+5",
+        ],
         "slow_site": False,
     },
     "btech": {
         "name": "B.TECH",
         "direct_url": "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
         "search_url": "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB",
+        "search_urls": [
+            "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB",
+        ],
         "slow_site": False,
     },
     "raya": {
         "name": "Raya Shop",
         "direct_url": None,
         "search_url": "https://www.rayashop.com/en/game-consoles",
+        "search_urls": [
+            "https://www.rayashop.com/en/game-consoles",
+        ],
         "slow_site": False,
     },
     "amazon_eg": {
         "name": "Amazon Egypt",
         "direct_url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
         "search_url": "https://www.amazon.eg/s?k=PlayStation+5+Slim+Disc+1TB&language=en",
+        "search_urls": [
+            "https://www.amazon.eg/s?k=PlayStation+5+Slim+Disc+1TB&language=en",
+        ],
         "slow_site": False,
     },
     "noon_eg": {
         "name": "Noon Egypt",
         "direct_url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
         "search_url": "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Disc+1TB",
+        "search_urls": [
+            "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Disc+1TB",
+        ],
         "slow_site": False,
     },
     "cairo_sales": {
         "name": "Cairo Sales",
         "direct_url": None,
         "search_url": "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc",
+        "search_urls": [
+            "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc",
+        ],
         "slow_site": False,
     },
     "games2egypt": {
         "name": "Games2Egypt",
         "direct_url": "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
         "search_url": "https://www.games2egypt.com/playstation-5",
+        "search_urls": [
+            "https://www.games2egypt.com/Category/3289/ps5-consoles",
+            "https://www.games2egypt.com/playstation-5",
+        ],
         "slow_site": False,
     },
     "games_world_eg": {
         "name": "Games World Egypt",
         "direct_url": "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty",
         "search_url": "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console",
+        "search_urls": [
+            "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console",
+        ],
         "slow_site": False,
     },
     "elghazawy": {
         "name": "Elghazawy",
         "direct_url": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
         "search_url": "https://elghazawy.com/en/search?keyword=PlayStation+5+Slim",
+        "search_urls": [
+            "https://elghazawy.com/en/sub-category/playstation",
+            "https://elghazawy.com/en/search?keyword=PlayStation+5+Slim",
+        ],
         "slow_site": False,
     },
 }
@@ -274,6 +315,43 @@ BROWSER_HEADERS = {
 }
 
 
+def is_blocked_or_error_page(
+    html_text: str, page_text: str, status_code: int | None = None
+) -> tuple[bool, str]:
+    """Detect bot challenges, WAF blocks, 403/503 errors, or empty/stub responses."""
+    if status_code is not None and status_code in (403, 429, 500, 502, 503, 504):
+        return True, f"http_{status_code}"
+
+    combined = f"{html_text}\n{page_text}".lower()
+    block_markers = (
+        "sorry! something went wrong",
+        "dogs of amazon",
+        "to discuss automated access",
+        "enter the characters you see below",
+        "type the characters you see in this image",
+        "robot check",
+        "api-services-support@amazon.com",
+        "verify you are human",
+        "cf-turnstile",
+        "just a moment...",
+        "attention required! | cloudflare",
+        "checking your browser",
+        "enable javascript and cookies to continue",
+        "access denied",
+        "request blocked",
+        "you have been blocked",
+        "pardon our interruption",
+        "403 forbidden",
+    )
+    for marker in block_markers:
+        if marker in combined:
+            return True, f"marker:{marker}"
+
+    if len(page_text.strip()) < 250:
+        return True, "empty_or_short_page"
+    return False, "ok"
+
+
 class BrowserFetcher:
     """Lazy headless Chromium helper used when plain HTTP requests are blocked or JS-rendered."""
 
@@ -321,12 +399,15 @@ class BrowserFetcher:
         timeout_ms = 45000 if slow_site else 30000
         settle_ms = 5000 if slow_site else 3000
         try:
-            page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+            resp = page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+            status_code = resp.status if resp is not None else None
             page.wait_for_timeout(settle_ms)
             content = page.content()
-            lower = content.lower()
-            if "verify you are human" in lower or "cf-turnstile" in lower:
-                print(f"[WARN] Bot challenge detected on {url}; skipping.")
+            soup = BeautifulSoup(content, "html.parser")
+            text = soup.get_text(" ", strip=True)
+            blocked, reason = is_blocked_or_error_page(content, text, status_code=status_code)
+            if blocked:
+                print(f"[WARN] Bot/error page detected on {url} ({reason}); skipping.")
                 return None
             return content
         except Exception as exc:
@@ -396,6 +477,7 @@ def load_state() -> dict[str, Any]:
             "previous_check_timestamp": None,
             "last_changes": [],
             "has_changes_from_previous": False,
+            "last_audit": None,
             "last_daily_ping_date": None,
             "consecutive_degraded_runs": 0,
             "last_health_alert_date": None,
@@ -415,6 +497,7 @@ def load_state() -> dict[str, Any]:
     data.setdefault("previous_check_timestamp", None)
     data.setdefault("last_changes", [])
     data.setdefault("has_changes_from_previous", False)
+    data.setdefault("last_audit", None)
     data.setdefault("last_daily_ping_date", None)
     data.setdefault("consecutive_degraded_runs", 0)
     data.setdefault("last_health_alert_date", None)
@@ -449,6 +532,69 @@ def extract_pdf_text(content: bytes) -> str:
     return "\n".join(pages)
 
 
+def fetch_document_with_status(
+    session: requests.Session,
+    browser: BrowserFetcher,
+    url: str,
+    prefer_browser_if_html_empty: bool = True,
+    slow_site: bool = False,
+) -> tuple[str, BeautifulSoup | None, str]:
+    """Fetch HTML or PDF and return (text, soup, status) where status is 'ok', 'blocked', or 'error'."""
+    timeout_sec = 30 if slow_site else 20
+    saw_block = False
+    try:
+        resp = session.get(url, timeout=timeout_sec, allow_redirects=True)
+        if resp.status_code in (403, 429, 500, 502, 503, 504):
+            saw_block = True
+            print(f"[INFO] HTTP {resp.status_code} for {url}; trying headless browser.")
+        else:
+            resp.raise_for_status()
+            ctype = resp.headers.get("Content-Type", "").lower()
+            if "pdf" in ctype or resp.content[:4] == b"%PDF":
+                return extract_pdf_text(resp.content), None, "ok"
+            soup = BeautifulSoup(resp.text, "html.parser")
+            text = soup.get_text(" ", strip=True)
+            blocked, reason = is_blocked_or_error_page(resp.text, text, status_code=resp.status_code)
+            if blocked:
+                saw_block = True
+                print(f"[INFO] Blocked/challenge page via HTTP ({reason}) for {url}; retrying in headless browser.")
+            elif not prefer_browser_if_html_empty or len(text) >= 800:
+                return text, soup, "ok"
+            else:
+                print(f"[INFO] Short response ({len(text)} chars) for {url}; retrying in headless browser.")
+    except Exception as exc:
+        print(f"[INFO] HTTP fetch failed for {url} ({exc}); trying headless browser.")
+
+    if "/document/" in url.lower() or url.lower().endswith(".pdf"):
+        fetched = browser.fetch_bytes(url)
+        if fetched is None:
+            return "", None, ("blocked" if saw_block else "error")
+        raw, ctype = fetched
+        if "pdf" in ctype.lower() or raw[:4] == b"%PDF":
+            try:
+                return extract_pdf_text(raw), None, "ok"
+            except Exception as exc:
+                print(f"[WARN] Browser PDF parse failed for {url}: {exc}")
+                return "", None, "error"
+        decoded = raw.decode("utf-8", errors="ignore")
+        soup = BeautifulSoup(decoded, "html.parser")
+        text = soup.get_text(" ", strip=True)
+        blocked, _ = is_blocked_or_error_page(decoded, text)
+        if blocked:
+            return "", None, "blocked"
+        return text, soup, "ok"
+
+    html_doc = browser.fetch_html(url, slow_site=slow_site)
+    if not html_doc:
+        return "", None, "blocked"
+    soup = BeautifulSoup(html_doc, "html.parser")
+    text = soup.get_text(" ", strip=True)
+    blocked, _ = is_blocked_or_error_page(html_doc, text)
+    if blocked:
+        return "", None, "blocked"
+    return text, soup, "ok"
+
+
 def fetch_document(
     session: requests.Session,
     browser: BrowserFetcher,
@@ -457,40 +603,14 @@ def fetch_document(
     slow_site: bool = False,
 ) -> tuple[str, BeautifulSoup | None]:
     """Fetch HTML or PDF via requests first, falling back to Playwright Chromium if blocked or empty."""
-    timeout_sec = 30 if slow_site else 20
-    try:
-        resp = session.get(url, timeout=timeout_sec, allow_redirects=True)
-        resp.raise_for_status()
-        ctype = resp.headers.get("Content-Type", "").lower()
-        if "pdf" in ctype or resp.content[:4] == b"%PDF":
-            return extract_pdf_text(resp.content), None
-        soup = BeautifulSoup(resp.text, "html.parser")
-        text = soup.get_text(" ", strip=True)
-        if not prefer_browser_if_html_empty or len(text) >= 800:
-            return text, soup
-        print(f"[INFO] Short response ({len(text)} chars) for {url}; retrying in headless browser.")
-    except Exception as exc:
-        print(f"[INFO] HTTP fetch failed for {url} ({exc}); trying headless browser.")
-
-    if "/document/" in url.lower() or url.lower().endswith(".pdf"):
-        fetched = browser.fetch_bytes(url)
-        if fetched is None:
-            return "", None
-        raw, ctype = fetched
-        if "pdf" in ctype.lower() or raw[:4] == b"%PDF":
-            try:
-                return extract_pdf_text(raw), None
-            except Exception as exc:
-                print(f"[WARN] Browser PDF parse failed for {url}: {exc}")
-                return "", None
-        soup = BeautifulSoup(raw.decode("utf-8", errors="ignore"), "html.parser")
-        return soup.get_text(" ", strip=True), soup
-
-    html_doc = browser.fetch_html(url, slow_site=slow_site)
-    if not html_doc:
-        return "", None
-    soup = BeautifulSoup(html_doc, "html.parser")
-    return soup.get_text(" ", strip=True), soup
+    text, soup, _ = fetch_document_with_status(
+        session,
+        browser,
+        url,
+        prefer_browser_if_html_empty=prefer_browser_if_html_empty,
+        slow_site=slow_site,
+    )
+    return text, soup
 
 
 def send_telegram_message(text: str, with_buttons: bool = True) -> bool:
@@ -747,6 +867,21 @@ def format_status_message(
             lines.append(m)
     else:
         lines.append("Not yet❌")
+
+    last_audit = state.get("last_audit") if isinstance(state, dict) else None
+    if isinstance(last_audit, dict) and last_audit.get("phase2_passed"):
+        store_labels = dict(STORE_DISPLAY_ORDER)
+        blocked_keys = [str(k) for k in (last_audit.get("blocked_stores") or []) if str(k)]
+        if blocked_keys:
+            blocked_names = [store_labels.get(k, k) for k in blocked_keys]
+            lines.extend(
+                [
+                    "",
+                    f"<i>Double-checked by Phase 2 (online blocked: {html.escape(', '.join(blocked_names))} — kept last confirmed status)</i>",
+                ]
+            )
+        else:
+            lines.extend(["", "<i>Double-checked by Phase 2 (all 12 stores verified)</i>"])
 
     return "\n".join(lines)
 
@@ -1101,10 +1236,32 @@ def check_qnb_news_announcements(session: requests.Session) -> list[dict[str, st
 def is_valid_ps5_slim_disc_1tb(title_and_specs: str, is_verified_direct: bool = False) -> bool:
     """Enforce brand-new PS5 Slim Disc (CD) Edition 1TB (standalone or brand-new 1TB Disc bundle)."""
     lower = title_and_specs.lower()
-    has_ps5 = "playstation 5" in lower or "ps5" in lower
-    has_slim = "slim" in lower or "cfi-2" in lower or "cfi2" in lower
-    has_1tb = bool(re.search(r"\b1\s*(?:tb|terabyte)\b", lower))
-    has_disc = any(word in lower for word in ("disc", "disk", "cd", "standard", "cfi-2000a", "cfi-2016a", "cfi-2116"))
+    has_ps5 = (
+        "playstation 5" in lower
+        or "ps5" in lower
+        or "بلايستيشن 5" in lower
+        or "بلاي ستيشن 5" in lower
+    )
+    has_slim = "slim" in lower or "cfi-2" in lower or "cfi2" in lower or "سليم" in lower
+    has_1tb = bool(
+        re.search(r"\b1\s*(?:tb|terabyte)\b", lower)
+        or "1تيرا" in lower
+        or "1 تيرا" in lower
+    )
+    has_disc = any(
+        word in lower
+        for word in (
+            "disc",
+            "disk",
+            "cd",
+            "standard",
+            "cfi-2000a",
+            "cfi-2016a",
+            "cfi-2116",
+            "مع مشغل اقراص",
+            "اصدار الاقراص",
+        )
+    )
 
     rejected_terms = (
         "digital edition",
@@ -1129,11 +1286,25 @@ def is_valid_ps5_slim_disc_1tb(title_and_specs: str, is_verified_direct: bool = 
         "wireless controller for",
         "gift card",
         "voucher only",
+        "مستعمل",
+        "ديجيتال",
+        "نسخة رقمية",
     )
     has_rejected = any(term in lower for term in rejected_terms) or ("ps4" in lower and not has_ps5)
     if is_verified_direct:
         return has_ps5 and not has_rejected
     return has_ps5 and has_slim and has_1tb and has_disc and not has_rejected
+
+
+def _collect_json_ld_nodes(node: Any, out: list[dict[str, Any]]) -> None:
+    """Recursively collect dict nodes from parsed JSON-LD payloads."""
+    if isinstance(node, list):
+        for item in node:
+            _collect_json_ld_nodes(item, out)
+    elif isinstance(node, dict):
+        out.append(node)
+        if "@graph" in node:
+            _collect_json_ld_nodes(node["@graph"], out)
 
 
 def extract_json_ld_products(soup: BeautifulSoup) -> list[dict[str, Any]]:
@@ -1147,22 +1318,62 @@ def extract_json_ld_products(soup: BeautifulSoup) -> list[dict[str, Any]]:
             payload = json.loads(raw)
         except json.JSONDecodeError:
             continue
-        items = payload if isinstance(payload, list) else [payload]
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            if item.get("@type") == "Product":
+        nodes: list[dict[str, Any]] = []
+        _collect_json_ld_nodes(payload, nodes)
+        for item in nodes:
+            t_val = item.get("@type")
+            types = t_val if isinstance(t_val, list) else [t_val]
+            if "Product" in types:
                 products.append(item)
-            elif isinstance(item.get("@graph"), list):
-                products.extend(
-                    node for node in item["@graph"]
-                    if isinstance(node, dict) and node.get("@type") == "Product"
-                )
     return products
 
 
-def extract_price_egp(soup: BeautifulSoup, page_text: str, products: list[dict[str, Any]]) -> float | None:
-    """Extract realistic EGP price for a PS5 console from JSON-LD, meta tags, or text."""
+def extract_json_ld_itemlist_urls(soup: BeautifulSoup, base_url: str) -> list[tuple[str, str]]:
+    """Extract (label, absolute_url) pairs from schema.org ItemList and Product JSON-LD blocks."""
+    results: list[tuple[str, str]] = []
+    seen_urls: set[str] = set()
+    for script in soup.find_all("script", attrs={"type": "application/ld+json"}):
+        raw = script.string or script.get_text()
+        if not raw:
+            continue
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        nodes: list[dict[str, Any]] = []
+        _collect_json_ld_nodes(payload, nodes)
+        for node in nodes:
+            t_val = node.get("@type")
+            types = t_val if isinstance(t_val, list) else [t_val]
+            if "ItemList" in types and isinstance(node.get("itemListElement"), list):
+                for elem in node["itemListElement"]:
+                    if not isinstance(elem, dict):
+                        continue
+                    item_obj = elem.get("item") if isinstance(elem.get("item"), dict) else elem
+                    raw_url = item_obj.get("url") or elem.get("url")
+                    if not raw_url or not isinstance(raw_url, str):
+                        continue
+                    abs_url = urljoin(base_url, raw_url).split("#")[0]
+                    if not abs_url.startswith("http") or abs_url in seen_urls:
+                        continue
+                    label = str(item_obj.get("name") or elem.get("name") or "").strip()
+                    seen_urls.add(abs_url)
+                    results.append((label, abs_url))
+            elif "Product" in types:
+                raw_url = node.get("url")
+                if raw_url and isinstance(raw_url, str):
+                    abs_url = urljoin(base_url, raw_url).split("#")[0]
+                    if abs_url.startswith("http") and abs_url not in seen_urls:
+                        seen_urls.add(abs_url)
+                        results.append((str(node.get("name") or "").strip(), abs_url))
+    return results
+
+
+def extract_price_sources(
+    soup: BeautifulSoup, page_text: str, products: list[dict[str, Any]]
+) -> dict[str, float | None]:
+    """Extract realistic EGP price independently from JSON-LD, meta tags, and visible DOM text."""
+    json_ld_price: float | None = None
     for prod in products:
         offers = prod.get("offers")
         offer_list = offers if isinstance(offers, list) else ([offers] if isinstance(offers, dict) else [])
@@ -1172,20 +1383,26 @@ def extract_price_egp(soup: BeautifulSoup, page_text: str, products: list[dict[s
                 try:
                     val = float(str(price).replace(",", ""))
                     if 20000 <= val <= 120000:
-                        return val
+                        json_ld_price = val
+                        break
                 except ValueError:
                     pass
+        if json_ld_price is not None:
+            break
 
+    meta_price: float | None = None
     for meta_prop in ("product:price:amount", "og:price:amount"):
         tag = soup.find("meta", attrs={"property": meta_prop}) or soup.find("meta", attrs={"name": meta_prop})
         if tag and tag.get("content"):
             try:
                 val = float(str(tag["content"]).replace(",", ""))
                 if 20000 <= val <= 120000:
-                    return val
+                    meta_price = val
+                    break
             except ValueError:
                 pass
 
+    dom_price: float | None = None
     matches = re.findall(
         r"(?:egp|le)\s*([0-9]{2},[0-9]{3}(?:\.[0-9]{1,2})?)|([0-9]{2},[0-9]{3}(?:\.[0-9]{1,2})?)\s*(?:egp|le)",
         page_text,
@@ -1196,9 +1413,20 @@ def extract_price_egp(soup: BeautifulSoup, page_text: str, products: list[dict[s
         try:
             val = float(raw.replace(",", ""))
             if 25000 <= val <= 90000:
-                return val
+                dom_price = val
+                break
         except ValueError:
             pass
+
+    return {"json_ld": json_ld_price, "meta": meta_price, "dom": dom_price}
+
+
+def extract_price_egp(soup: BeautifulSoup, page_text: str, products: list[dict[str, Any]]) -> float | None:
+    """Extract realistic EGP price for a PS5 console from JSON-LD, meta tags, or text."""
+    sources = extract_price_sources(soup, page_text, products)
+    for key in ("json_ld", "meta", "dom"):
+        if sources[key] is not None:
+            return sources[key]
     return None
 
 
@@ -1277,16 +1505,20 @@ def inspect_product_url(
     is_verified_direct: bool = False,
 ) -> dict[str, Any]:
     """Inspect a single product URL for valid PS5 Slim Disc 1TB model, price, and stock."""
-    page_text, soup = fetch_document(session, browser, url, slow_site=slow_site)
-    if soup is None or not page_text:
+    page_text, soup, fetch_status = fetch_document_with_status(session, browser, url, slow_site=slow_site)
+    if soup is None or not page_text or fetch_status != "ok":
         return {
             "store_name": store_name,
             "url": url,
             "reachable": False,
+            "fetch_status": "blocked" if fetch_status == "blocked" else "error",
             "valid_model": False,
             "in_stock": False,
             "stock_channel": "Out of stock",
             "price_egp": None,
+            "price_sources": {"json_ld": None, "meta": None, "dom": None},
+            "is_new_ad": False,
+            "evidence_note": f"fetch_{fetch_status}",
         }
 
     title = soup.title.get_text(" ", strip=True) if soup.title else ""
@@ -1295,6 +1527,7 @@ def inspect_product_url(
     model_label = h1_text or title or store_name
 
     products = extract_json_ld_products(soup)
+    price_sources = extract_price_sources(soup, page_text, products)
     price_egp = extract_price_egp(soup, page_text, products)
     if price_egp is None:
         html_doc = browser.fetch_html(url, slow_site=slow_site)
@@ -1306,6 +1539,7 @@ def inspect_product_url(
             h1_text = h1.get_text(" ", strip=True) if h1 else h1_text
             model_label = h1_text or title or store_name
             products = extract_json_ld_products(soup)
+            price_sources = extract_price_sources(soup, page_text, products)
             price_egp = extract_price_egp(soup, page_text, products)
 
     ld_names = " ".join(str(p.get("name", "")) for p in products)
@@ -1327,12 +1561,169 @@ def inspect_product_url(
         "store_name": store_name,
         "url": url,
         "reachable": True,
+        "fetch_status": "ok",
         "model": model_label,
         "valid_model": valid_model,
         "in_stock": in_stock,
         "stock_channel": stock_channel,
         "price_egp": price_egp,
+        "price_sources": price_sources,
+        "is_new_ad": False,
+        "evidence_note": f"price_sources={price_sources}",
     }
+
+
+def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
+    """Determine if a search/category candidate could be a new PS5 Slim Disc 1TB listing and score it."""
+    lower_url = url.lower()
+    lower = f"{combined_text} {unquote(urlparse(url).path).replace('-', ' ').replace('_', ' ')}".lower()
+
+    junk_url_parts = (
+        "ap/signin",
+        "ap/register",
+        "#customerreviews",
+        "/ar/",
+        "members/login",
+        "rh=",
+        "ordered=",
+        "sort=",
+        "search?page=",
+        "javascript:",
+        "mailto:",
+        "/category/",
+        "/sub-category/",
+        "/collections/",
+        "/ps5-games",
+        "/ps5-used-games",
+        "/digital-card/",
+    )
+    if any(part in lower_url for part in junk_url_parts):
+        return False, -1
+
+    has_ps5 = any(k in lower for k in ("playstation 5", "playstation-5", "ps5", "بلايستيشن 5", "بلاي ستيشن 5"))
+    if not has_ps5:
+        return False, -1
+
+    hard_rejects = (
+        "digital edition",
+        "digital-edition",
+        "825gb",
+        "825-gb",
+        "825 gb",
+        "ps5 pro",
+        "ps5-pro",
+        "playstation 5 pro",
+        "refurbished",
+        "pre-owned",
+        "used",
+        "open box",
+        "controller for",
+        "controller-for",
+        "charging",
+        "cooling",
+        "stand",
+        "plate",
+        "cover",
+        "headset",
+        "portable ssd",
+        "portable-ssd",
+        "external ssd",
+        "external-ssd",
+        "sandisk",
+        "vr2",
+        "ps-vr2",
+        "portal",
+        "psn",
+        "gift card",
+        "gift-card",
+        "lunchbox",
+        "fc-27",
+        "fc24",
+        "fifa-",
+        "call-of-duty",
+        "wolverine",
+        "onimusha",
+        "control-resonant",
+        "gran-turismo",
+        "sackboy",
+        "uncharted",
+        "ratchet",
+        "xbox",
+        "nintendo",
+        "switch-oled",
+        "meta-quest",
+        "مستعمل",
+        "ديجيتال",
+        "نسخة رقمية",
+    )
+    if any(bad in lower for bad in hard_rejects):
+        return False, -1
+
+    has_console_context = any(
+        w in lower for w in ("console", "slim", "cfi-2", "cfi2", "1tb", "1 tb", "1-tb", "standard", "disc", "cd", "جهاز")
+    )
+    if "dualsense" in lower and not has_console_context:
+        return False, -1
+    if not has_console_context:
+        return False, -1
+
+    score = 1
+    if is_valid_ps5_slim_disc_1tb(combined_text) or is_valid_ps5_slim_disc_1tb(lower):
+        score += 10
+    if "slim" in lower or "cfi-2" in lower or "سليم" in lower:
+        score += 3
+    if re.search(r"\b1\s*(?:tb|terabyte)\b", lower) or "1tb" in lower or "1-tb" in lower:
+        score += 3
+    if any(w in lower for w in ("disc", "disk", "cd", "standard")):
+        score += 3
+    if "console" in lower:
+        score += 2
+    return True, score
+
+
+def discover_search_candidates_with_status(
+    session: requests.Session,
+    browser: BrowserFetcher,
+    search_url: str,
+    exclude_urls: set[str],
+    slow_site: bool = False,
+    max_candidates: int = 8,
+) -> tuple[bool, list[str], str]:
+    """Fetch a store search/catalog page and return (reachable, scored candidate URLs, fetch_status)."""
+    page_text, soup, fetch_status = fetch_document_with_status(session, browser, search_url, slow_site=slow_site)
+    if soup is None or not page_text or fetch_status != "ok":
+        return False, [], fetch_status
+
+    seen: set[str] = {u.split("#")[0] for u in exclude_urls}
+    scored: list[tuple[int, str]] = []
+
+    for ld_label, ld_url in extract_json_ld_itemlist_urls(soup, search_url):
+        if ld_url in seen:
+            continue
+        ok, score = _score_search_candidate(ld_label, ld_url)
+        if ok:
+            seen.add(ld_url)
+            scored.append((score + 2, ld_url))
+
+    for anchor in soup.find_all("a", href=True):
+        href = urljoin(search_url, anchor["href"]).split("#")[0]
+        if not href.startswith("http") or href in seen:
+            continue
+        link_text = anchor.get_text(" ", strip=True)
+        title_attr = str(anchor.get("title") or "")
+        aria_attr = str(anchor.get("aria-label") or "")
+        img_alts = " ".join(str(img.get("alt") or "") for img in anchor.find_all("img"))
+        parent_text = anchor.parent.get_text(" ", strip=True) if anchor.parent else ""
+        combined = " ".join(
+            part for part in (link_text, title_attr, aria_attr, img_alts, parent_text[:280]) if part
+        )
+        ok, score = _score_search_candidate(combined, href)
+        if ok:
+            seen.add(href)
+            scored.append((score, href))
+
+    scored.sort(key=lambda item: item[0], reverse=True)
+    return True, [url for _, url in scored[:max_candidates]], "ok"
 
 
 def discover_search_candidates(
@@ -1341,45 +1732,38 @@ def discover_search_candidates(
     search_url: str,
     exclude_urls: set[str],
     slow_site: bool = False,
+    max_candidates: int = 8,
 ) -> tuple[bool, list[str]]:
     """Fetch a store search/catalog page and return candidate PS5 Slim Disc 1TB product URLs."""
-    page_text, soup = fetch_document(session, browser, search_url, slow_site=slow_site)
-    if soup is None or not page_text:
-        return False, []
-
-    candidates: list[str] = []
-    seen: set[str] = set(exclude_urls)
-    for anchor in soup.find_all("a", href=True):
-        href = urljoin(search_url, anchor["href"]).split("#")[0]
-        if not href.startswith("http") or href in seen:
-            continue
-        link_text = anchor.get_text(" ", strip=True)
-        parent_text = anchor.parent.get_text(" ", strip=True) if anchor.parent else ""
-        combined = f"{link_text} {parent_text[:250]}"
-        if is_valid_ps5_slim_disc_1tb(combined) or (
-            ("playstation" in link_text.lower() or "ps5" in link_text.lower())
-            and "slim" in link_text.lower()
-            and not any(bad in link_text.lower() for bad in ("digital", "825", "controller for", "ssd", "pro"))
-        ):
-            seen.add(href)
-            candidates.append(href)
-            if len(candidates) >= 3:
-                break
-    return True, candidates
+    reachable, candidates, _ = discover_search_candidates_with_status(
+        session,
+        browser,
+        search_url,
+        exclude_urls=exclude_urls,
+        slow_site=slow_site,
+        max_candidates=max_candidates,
+    )
+    return reachable, candidates
 
 
-def check_stores(session: requests.Session, browser: BrowserFetcher) -> dict[str, dict[str, Any]]:
-    """Inspect every target store via BOTH direct product URL and live store search page."""
+def check_stores(
+    session: requests.Session,
+    browser: BrowserFetcher,
+    prev_stock: dict[str, Any] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Inspect every target store via direct product URL, saved URL, and live store search/category pages."""
     results: dict[str, dict[str, Any]] = {}
+    prev_stock = prev_stock or {}
     for store_key, cfg in TARGET_STORES.items():
         slow_site = bool(cfg.get("slow_site"))
         direct_url = cfg.get("direct_url")
-        search_url = cfg.get("search_url")
+        search_urls = list(cfg.get("search_urls") or ([cfg["search_url"]] if cfg.get("search_url") else []))
+        saved_url = (prev_stock.get(store_key) or {}).get("url")
 
         inspected: list[dict[str, Any]] = []
         exclude: set[str] = set()
         if direct_url:
-            exclude.add(direct_url)
+            exclude.add(direct_url.split("#")[0])
             inspected.append(
                 inspect_product_url(
                     session,
@@ -1392,15 +1776,45 @@ def check_stores(session: requests.Session, browser: BrowserFetcher) -> dict[str
                 )
             )
 
-        search_reachable = False
-        if search_url:
-            search_reachable, extra_urls = discover_search_candidates(
-                session, browser, search_url, exclude_urls=exclude, slow_site=slow_site
+        if saved_url and saved_url.split("#")[0] not in exclude:
+            exclude.add(saved_url.split("#")[0])
+            item = inspect_product_url(
+                session,
+                browser,
+                store_key,
+                cfg["name"],
+                saved_url,
+                slow_site=slow_site,
+                is_verified_direct=False,
             )
-            for candidate_url in extra_urls:
-                inspected.append(
-                    inspect_product_url(session, browser, store_key, cfg["name"], candidate_url, slow_site=slow_site)
-                )
+            inspected.append(item)
+
+        search_reachable = False
+        saw_search_block = False
+        candidate_urls: list[str] = []
+        for s_url in search_urls:
+            s_ok, extra_urls, s_status = discover_search_candidates_with_status(
+                session, browser, s_url, exclude_urls=exclude, slow_site=slow_site, max_candidates=8
+            )
+            if s_ok:
+                search_reachable = True
+            elif s_status == "blocked":
+                saw_search_block = True
+            for u in extra_urls:
+                clean_u = u.split("#")[0]
+                if clean_u not in exclude:
+                    exclude.add(clean_u)
+                    candidate_urls.append(u)
+
+        for candidate_url in candidate_urls[:8]:
+            cand_item = inspect_product_url(
+                session, browser, store_key, cfg["name"], candidate_url, slow_site=slow_site
+            )
+            is_diff_from_direct = bool(direct_url) and (candidate_url.split("#")[0] != direct_url.split("#")[0])
+            is_diff_from_saved = (not saved_url) or (candidate_url.split("#")[0] != saved_url.split("#")[0])
+            if cand_item.get("valid_model") and (is_diff_from_direct or not direct_url) and is_diff_from_saved:
+                cand_item["is_new_ad"] = True
+            inspected.append(cand_item)
 
         valid_in_stock = [
             item for item in inspected
@@ -1423,16 +1837,199 @@ def check_stores(session: requests.Session, browser: BrowserFetcher) -> dict[str
         if reachable_any:
             results[store_key] = reachable_any[0]
         else:
+            any_blocked = saw_search_block or any(item.get("fetch_status") == "blocked" for item in inspected)
             results[store_key] = {
                 "store_name": cfg["name"],
-                "url": direct_url or search_url or "",
+                "url": direct_url or (search_urls[0] if search_urls else ""),
                 "reachable": search_reachable,
+                "fetch_status": "ok" if search_reachable else ("blocked" if any_blocked else "error"),
                 "model": "No PS5 Slim Disc 1TB listed" if search_reachable else None,
                 "valid_model": False,
                 "in_stock": False,
+                "stock_channel": "Out of stock",
                 "price_egp": None,
+                "is_new_ad": False,
             }
     return results
+
+
+def run_phase2_audit(
+    phase1_stores: dict[str, dict[str, Any]],
+    phase1_qnb: dict[str, Any],
+    prev_state: dict[str, Any],
+    today_cairo: str,
+    recheck_fn: Callable[[str, str, str, bool, bool], dict[str, Any]] | None = None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, Any]]:
+    """Independently re-verify Phase 1 findings using a separate session/browser and strict guards."""
+    audited_stores: dict[str, dict[str, Any]] = copy.deepcopy(phase1_stores)
+    audited_qnb: dict[str, Any] = copy.deepcopy(phase1_qnb)
+    prev_stock = prev_state.get("seen_stock", {}) if isinstance(prev_state, dict) else {}
+
+    rechecked_stores: list[str] = []
+    corrections_made: list[str] = []
+    blocked_stores: list[str] = []
+    new_ads_found: list[str] = []
+
+    active_by_store = audited_qnb.get("active_by_store") or {}
+    audited_nov: list[dict[str, Any]] = []
+    audited_dec: list[dict[str, Any]] = []
+    clean_active_by_store: dict[str, dict[str, Any]] = {}
+
+    for m_key, offer in list(active_by_store.items()):
+        exp = str(offer.get("expiry") or "unknown")
+        tenures = [int(t) for t in (offer.get("tenures") or []) if int(t) in (18, 24)]
+        strict_ok = offer.get("strict_triple_zero", True)
+        if not tenures or not strict_ok or (exp != "unknown" and exp < today_cairo):
+            corrections_made.append(f"Removed invalid/expired QNB offer for {m_key} ({exp}, {tenures})")
+            continue
+        clean_offer = dict(offer)
+        clean_offer["tenures"] = sorted(set(tenures))
+        clean_active_by_store[m_key] = clean_offer
+        if clean_offer.get("is_dec_2026"):
+            audited_dec.append(clean_offer)
+        else:
+            audited_nov.append(clean_offer)
+
+    audited_qnb["active_by_store"] = clean_active_by_store
+    audited_qnb["nov_2026_qualifying"] = audited_nov
+    audited_qnb["dec_2026_qualifying"] = audited_dec
+
+    session2: requests.Session | None = None
+    browser2: BrowserFetcher | None = None
+    try:
+        if recheck_fn is None:
+            session2 = build_session()
+            browser2 = BrowserFetcher()
+
+            def _default_recheck(
+                s_key: str, s_name: str, s_url: str, slow: bool, verified_direct: bool
+            ) -> dict[str, Any]:
+                assert session2 is not None and browser2 is not None
+                return inspect_product_url(
+                    session2,
+                    browser2,
+                    s_key,
+                    s_name,
+                    s_url,
+                    slow_site=slow,
+                    is_verified_direct=verified_direct,
+                )
+
+            verifier = _default_recheck
+        else:
+            verifier = recheck_fn
+
+        for store_key, st in list(audited_stores.items()):
+            prev_entry = prev_stock.get(store_key) or {}
+            cfg = TARGET_STORES.get(store_key, {})
+            store_name = st.get("store_name") or cfg.get("name") or store_key
+
+            if st.get("fetch_status") == "blocked" or not st.get("reachable"):
+                blocked_stores.append(store_key)
+                if prev_entry:
+                    if bool(prev_entry.get("in_stock")) != bool(st.get("in_stock")):
+                        corrections_made.append(
+                            f"{store_name}: prevented false flip on blocked/failed fetch (kept {'IN STOCK' if prev_entry.get('in_stock') else 'Out of stock'})"
+                        )
+                    st["in_stock"] = bool(prev_entry.get("in_stock"))
+                    st["price_egp"] = prev_entry.get("price_egp")
+                    st["model"] = prev_entry.get("model") or st.get("model")
+                    st["url"] = prev_entry.get("url") or st.get("url")
+                continue
+
+            old_in = bool(prev_entry.get("in_stock")) if prev_entry else False
+            new_in = bool(st.get("in_stock"))
+            old_price = prev_entry.get("price_egp")
+            new_price = st.get("price_egp")
+            price_changed = (
+                old_price is not None
+                and new_price is not None
+                and abs(float(old_price) - float(new_price)) >= 1.0
+            )
+            stock_flipped = bool(prev_entry) and (old_in != new_in)
+            is_new_ad = bool(st.get("is_new_ad"))
+            has_qnb_18_24 = store_key in clean_active_by_store
+
+            needs_recheck = bool(
+                new_in or stock_flipped or price_changed or is_new_ad or (has_qnb_18_24 and st.get("valid_model"))
+            )
+            target_url = st.get("url")
+            if not needs_recheck or not target_url:
+                continue
+
+            rechecked_stores.append(store_key)
+            direct_url = cfg.get("direct_url")
+            verified_direct = bool(direct_url and target_url.split("#")[0] == direct_url.split("#")[0])
+            p2 = verifier(store_key, store_name, target_url, bool(cfg.get("slow_site")), verified_direct)
+
+            if not p2.get("reachable") or p2.get("fetch_status") == "blocked":
+                blocked_stores.append(store_key)
+                if prev_entry and (stock_flipped or price_changed):
+                    corrections_made.append(
+                        f"{store_name}: Phase 2 hit block during re-verify; kept previous verified status"
+                    )
+                    st["in_stock"] = bool(prev_entry.get("in_stock"))
+                    st["price_egp"] = prev_entry.get("price_egp")
+                    st["model"] = prev_entry.get("model") or st.get("model")
+                    st["url"] = prev_entry.get("url") or st.get("url")
+                st["fetch_status"] = "blocked"
+                st["reachable"] = False
+                continue
+
+            p2_price = p2.get("price_egp")
+            p2_valid = bool(p2.get("valid_model"))
+            p2_in_stock = bool(p2.get("in_stock"))
+
+            if p2_in_stock and (not p2_valid or p2_price is None or float(p2_price) < 30000 or float(p2_price) > 120000):
+                p2_in_stock = False
+                corrections_made.append(
+                    f"{store_name}: rejected invalid model/price ({p2_price}) claimed in stock"
+                )
+
+            if bool(st.get("in_stock")) != p2_in_stock:
+                corrections_made.append(
+                    f"{store_name}: Phase 2 corrected stock from {'IN STOCK' if st.get('in_stock') else 'Out of stock'} to {'IN STOCK' if p2_in_stock else 'Out of stock'}"
+                )
+                st["in_stock"] = p2_in_stock
+                st["stock_channel"] = p2.get("stock_channel") or ("Online / Alexandria Delivery" if p2_in_stock else "Out of stock")
+
+            if (
+                p2_price is not None
+                and 30000 <= float(p2_price) <= 120000
+                and (st.get("price_egp") is None or abs(float(st["price_egp"]) - float(p2_price)) >= 1.0)
+            ):
+                corrections_made.append(
+                    f"{store_name}: Phase 2 corrected price from {st.get('price_egp')} to {p2_price}"
+                )
+                st["price_egp"] = p2_price
+
+            st["valid_model"] = p2_valid
+            if p2.get("model"):
+                st["model"] = p2["model"]
+
+            if is_new_ad and st.get("valid_model"):
+                new_ads_found.append(f"{store_name}: {target_url}")
+
+            qnb_offer = clean_active_by_store.get(store_key)
+            if st.get("in_stock") and st.get("price_egp") and qnb_offer:
+                match = choose_qualifying_tenure(float(st["price_egp"]), qnb_offer["tenures"])
+                if match is not None:
+                    tenure, monthly = match
+                    if abs((float(st["price_egp"]) / tenure) - monthly) > 0.05 or monthly >= MAX_MONTHLY_EGP:
+                        corrections_made.append(f"{store_name}: rejected QNB installment math failure ({monthly})")
+    finally:
+        if browser2 is not None:
+            browser2.close()
+
+    audit_report = {
+        "phase2_passed": True,
+        "audited_at_utc": format_utc(utc_now()),
+        "stores_rechecked": sorted(set(rechecked_stores)),
+        "corrections_made": corrections_made,
+        "blocked_stores": sorted(set(blocked_stores)),
+        "new_ads_found": new_ads_found,
+    }
+    return audited_stores, audited_qnb, audit_report
 
 
 def choose_qualifying_tenure(price_egp: float | None, tenures: list[int]) -> tuple[int, float] | None:
@@ -1483,7 +2080,18 @@ def merge_stock_entry(
     last_alerted_key: Any,
     early_alerted_key: Any,
 ) -> dict[str, Any]:
-    """Preserve prior valid PS5 model/price/url when a non-PS5 or fallback page is fetched."""
+    """Preserve prior valid PS5 model/price/url when a non-PS5, blocked, or fallback page is fetched."""
+    if st.get("fetch_status") == "blocked" or not st.get("reachable"):
+        return {
+            "model": prev_entry.get("model") or st.get("model"),
+            "price_egp": prev_entry.get("price_egp"),
+            "url": prev_entry.get("url") or st.get("url"),
+            "lowest_seen_price_egp": prev_entry.get("lowest_seen_price_egp"),
+            "last_price_drop_alerted_egp": last_drop_alerted,
+            "in_stock": bool(prev_entry.get("in_stock")),
+            "last_alerted_key": last_alerted_key,
+            "early_stock_alerted_key": early_alerted_key,
+        }
     if st.get("valid_model"):
         current_price = st.get("price_egp")
         return {
@@ -1569,7 +2177,7 @@ def main() -> int:
         qnb = check_qnb_offers(session, browser, now)
         store_qnb = check_store_qnb_pages(session, browser, now)
         qnb_news = check_qnb_news_announcements(session)
-        stores = check_stores(session, browser)
+        stores = check_stores(session, browser, prev_stock=prev_state.get("seen_stock"))
     finally:
         browser.close()
 
@@ -1585,6 +2193,16 @@ def main() -> int:
             x["merchant_key"] != nq_offer["merchant_key"] for x in qnb["non_qualifying"]
         ):
             qnb["non_qualifying"].append(nq_offer)
+
+    # Phase 2: Independent re-check of flagged stores, blocks, and QNB offers/math
+    stores, qnb, audit_report = run_phase2_audit(stores, qnb, prev_state, today_cairo)
+    state["last_audit"] = audit_report
+    print(
+        f"[AUDIT] Phase 2 complete: rechecked={len(audit_report['stores_rechecked'])}, "
+        f"corrections={len(audit_report['corrections_made'])}, "
+        f"blocked={audit_report['blocked_stores']}, "
+        f"new_ads={len(audit_report['new_ads_found'])}"
+    )
 
     alerts_to_send: list[str] = []
     alert_summaries: list[str] = []

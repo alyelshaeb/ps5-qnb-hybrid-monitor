@@ -1,4 +1,4 @@
-"""Verification suite for PS5 & QNB V2.1 (all 7 cases)."""
+"""Verification suite for PS5 & QNB V2.4 (all 12 cases)."""
 
 from __future__ import annotations
 
@@ -217,7 +217,160 @@ def main() -> None:
         "games_world_eg", soup_gw, soup_gw.get_text(" ", strip=True), monitor.extract_json_ld_products(soup_gw)
     ) is False
     print("[PASS] Case 8: Games2Egypt InStock (with PS4 compatibility), Elghazawy OOS, and Games World OOS")
-    print("ALL 8 V2.3 VERIFICATION CASES PASSED.")
+
+    # Case 9: Bot/error page detector + merge_stock_entry preserves verified IN STOCK on cloud block
+    is_blk_503, r1 = monitor.is_blocked_or_error_page("<html>Sorry! Something went wrong</html>", "Sorry! Something went wrong", 503)
+    assert is_blk_503 is True and r1 == "http_503"
+    is_blk_cf, _ = monitor.is_blocked_or_error_page("<html><title>Just a moment...</title></html>", "Just a moment...", 200)
+    assert is_blk_cf is True
+    is_blk_short, _ = monitor.is_blocked_or_error_page("<html><body>Loading...</body></html>", "Loading...", 200)
+    assert is_blk_short is True
+    prev_amz = {
+        "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
+        "price_egp": 46959.0,
+        "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
+        "lowest_seen_price_egp": 46959.0,
+        "last_price_drop_alerted_egp": None,
+        "in_stock": True,
+        "last_alerted_key": None,
+        "early_stock_alerted_key": "amazon_eg:46959",
+    }
+    blocked_amz = {
+        "store_name": "Amazon Egypt",
+        "url": prev_amz["url"],
+        "reachable": False,
+        "fetch_status": "blocked",
+        "valid_model": False,
+        "in_stock": False,
+        "price_egp": None,
+    }
+    merged_amz = monitor.merge_stock_entry(
+        prev_entry=prev_amz,
+        st=blocked_amz,
+        new_lowest=46959.0,
+        last_drop_alerted=None,
+        last_alerted_key=None,
+        early_alerted_key="amazon_eg:46959",
+    )
+    assert merged_amz["in_stock"] is True and merged_amz["price_egp"] == 46959.0
+    print("[PASS] Case 9: Bot/503/Cloudflare block detection preserves prior IN STOCK status")
+
+    # Case 10: Smart search discovery extracts JSON-LD ItemList, slug-based image links, Arabic PS5 links, and rejects junk
+    search_html = """
+    <html><head>
+    <script type="application/ld+json">
+    {"@type":"ItemList","itemListElement":[
+      {"@type":"ListItem","item":{"name":"Sony PlayStation 5 Slim Console Disc Edition 1TB New Bundle","url":"/Product/99901/new-ps5-slim-disc-1tb-bundle"}},
+      {"@type":"ListItem","item":{"name":"PS5 Slim Digital Edition 825GB","url":"/Product/99902/ps5-slim-digital-825gb"}}
+    ]}
+    </script>
+    </head><body>
+      <a href="/ap/signin">Sign In</a>
+      <a href="/Product/99903/playstation-5-slim-console-disc-edition-1tb-white"><img alt="Sony PS5 Slim 1TB Console"/></a>
+      <a href="/Product/99904/ps5-dualsense-charging-station">Cooling &amp; Charging Station</a>
+      <a href="/Product/99905/sony-ps5-arabic">بلايستيشن 5 سليم 1 تيرا نسخة الاقراص</a>
+      <a href="/Product/99906/ps5-pro-2tb-console">PS5 Pro 2TB Console</a>
+    </body></html>
+    """
+    search_soup = BeautifulSoup(search_html, "html.parser")
+    item_urls = monitor.extract_json_ld_itemlist_urls(search_soup, "https://example.com/search")
+    assert any("99901" in u for _, u in item_urls)
+    found_urls = []
+    seen_set = set()
+    for lbl, u in item_urls:
+        ok, _ = monitor._score_search_candidate(lbl, u)
+        if ok and u not in seen_set:
+            seen_set.add(u)
+            found_urls.append(u)
+    for a in search_soup.find_all("a", href=True):
+        href = monitor.urljoin("https://example.com/search", a["href"])
+        if href in seen_set:
+            continue
+        imgs = " ".join(str(img.get("alt") or "") for img in a.find_all("img"))
+        ok, _ = monitor._score_search_candidate(f"{a.get_text(' ', strip=True)} {imgs}", href)
+        if ok:
+            seen_set.add(href)
+            found_urls.append(href)
+    assert "https://example.com/Product/99901/new-ps5-slim-disc-1tb-bundle" in found_urls
+    assert "https://example.com/Product/99903/playstation-5-slim-console-disc-edition-1tb-white" in found_urls
+    assert "https://example.com/Product/99905/sony-ps5-arabic" in found_urls
+    assert all(bad not in "|".join(found_urls) for bad in ("99902", "99904", "99906", "signin"))
+    print("[PASS] Case 10: Smart search discovers new ads from JSON-LD ItemList, image links & Arabic listings")
+
+    # Case 11: Phase 2 Independent Auditor catches fake stock, wrong price, blocked flips & expired QNB offers
+    prev_p2 = build_base_state()
+    p1_stores = {
+        "elghazawy": {
+            "store_name": "Elghazawy",
+            "url": "https://elghazawy.com/ps5",
+            "reachable": True,
+            "fetch_status": "ok",
+            "model": "Sony PS5 Slim 1TB",
+            "valid_model": True,
+            "in_stock": True,  # Phase 1 wrongly claimed in stock
+            "price_egp": 32500.0,
+        },
+        "games2egypt": {
+            "store_name": "Games2Egypt",
+            "url": "https://www.games2egypt.com/Product/999/new-ad",
+            "reachable": True,
+            "fetch_status": "ok",
+            "model": "Sony PS5 Slim 1TB",
+            "valid_model": True,
+            "in_stock": True,
+            "price_egp": 41000.0,  # Phase 1 misread price
+            "is_new_ad": True,
+        },
+        "amazon_eg": {
+            "store_name": "Amazon Egypt",
+            "url": "https://www.amazon.eg/ps5",
+            "reachable": False,
+            "fetch_status": "blocked",
+            "valid_model": False,
+            "in_stock": False,  # Phase 1 blocked -> must preserve IN STOCK from prev_p2
+            "price_egp": None,
+        },
+    }
+    p1_qnb = {
+        "active_by_store": {
+            "btech": {"merchant_key": "btech", "expiry": "2026-11-29", "tenures": [18], "strict_triple_zero": True, "is_dec_2026": False},
+            "dubai_phone": {"merchant_key": "dubai_phone", "expiry": "2026-12-31", "tenures": [18, 24], "strict_triple_zero": True, "is_dec_2026": True},
+        },
+        "nov_2026_qualifying": [],
+        "dec_2026_qualifying": [],
+        "non_qualifying": [],
+    }
+
+    def mock_recheck(s_key: str, s_name: str, s_url: str, slow: bool, verified_direct: bool) -> dict:
+        if s_key == "elghazawy":
+            return {"reachable": True, "fetch_status": "ok", "valid_model": True, "in_stock": False, "stock_channel": "Out of stock", "price_egp": 32500.0, "model": "Sony PS5 Slim 1TB"}
+        if s_key == "games2egypt":
+            return {"reachable": True, "fetch_status": "ok", "valid_model": True, "in_stock": True, "stock_channel": "Online / Alexandria Delivery", "price_egp": 48499.0, "model": "Sony PS5 Slim 1TB"}
+        return {"reachable": False, "fetch_status": "blocked", "valid_model": False, "in_stock": False, "price_egp": None}
+
+    audited_stores, audited_qnb, audit_rep = monitor.run_phase2_audit(
+        p1_stores, p1_qnb, prev_p2, "2026-11-30", recheck_fn=mock_recheck
+    )
+    assert audited_stores["elghazawy"]["in_stock"] is False
+    assert audited_stores["games2egypt"]["price_egp"] == 48499.0
+    assert audited_stores["amazon_eg"]["in_stock"] is True and audited_stores["amazon_eg"]["price_egp"] == 46959.0
+    assert "btech" not in audited_qnb["active_by_store"] and "dubai_phone" in audited_qnb["active_by_store"]
+    assert "amazon_eg" in audit_rep["blocked_stores"]
+    assert len(audit_rep["new_ads_found"]) == 1
+    assert len(audit_rep["corrections_made"]) >= 4
+    print("[PASS] Case 11: Phase 2 Auditor catches false stock, wrong price, blocked flip & expired QNB offer")
+
+    # Case 12: Phase 2 audit line in Full V2 message without altering 3-line No-Change message
+    s12 = copy.deepcopy(s2_curr)
+    s12["last_audit"] = {"phase2_passed": True, "blocked_stores": ["amazon_eg"]}
+    assert monitor.format_status_message(s12, force_full=False, now=nov30_utc) == expected_short
+    full_12_blocked = monitor.format_status_message(s12, force_full=True, now=nov30_utc)
+    assert "<i>Double-checked by Phase 2 (online blocked: Amazon Egypt — kept last confirmed status)</i>" in full_12_blocked
+    s12["last_audit"] = {"phase2_passed": True, "blocked_stores": []}
+    full_12_clean = monitor.format_status_message(s12, force_full=True, now=nov30_utc)
+    assert "<i>Double-checked by Phase 2 (all 12 stores verified)</i>" in full_12_clean
+    print("[PASS] Case 12: Phase 2 audit line in full message while preserving compact 3-line message")
+    print("ALL 12 V2.4 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":
