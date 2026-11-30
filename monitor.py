@@ -162,13 +162,13 @@ TARGET_STORES = {
     },
     "games2egypt": {
         "name": "Games2Egypt",
-        "direct_url": None,
+        "direct_url": "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
         "search_url": "https://www.games2egypt.com/playstation-5",
         "slow_site": False,
     },
     "games_world_eg": {
         "name": "Games World Egypt",
-        "direct_url": None,
+        "direct_url": "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty",
         "search_url": "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console",
         "slow_site": False,
     },
@@ -190,8 +190,8 @@ STORE_DEFAULT_URLS = {
     "dream_2000": "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
     "raya": "https://www.rayashop.com/en/game-consoles",
     "cairo_sales": "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc",
-    "games2egypt": "https://www.games2egypt.com/playstation-5",
-    "games_world_eg": "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console",
+    "games2egypt": "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
+    "games_world_eg": "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty",
     "elghazawy": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
 }
 
@@ -1116,7 +1116,6 @@ def is_valid_ps5_slim_disc_1tb(title_and_specs: str, is_verified_direct: bool = 
         "open box",
         "ps5 pro",
         "playstation 5 pro",
-        "ps4",
         "portable ssd",
         "external ssd",
         "sandisk",
@@ -1131,7 +1130,7 @@ def is_valid_ps5_slim_disc_1tb(title_and_specs: str, is_verified_direct: bool = 
         "gift card",
         "voucher only",
     )
-    has_rejected = any(term in lower for term in rejected_terms)
+    has_rejected = any(term in lower for term in rejected_terms) or ("ps4" in lower and not has_ps5)
     if is_verified_direct:
         return has_ps5 and not has_rejected
     return has_ps5 and has_slim and has_1tb and has_disc and not has_rejected
@@ -1206,17 +1205,13 @@ def extract_price_egp(soup: BeautifulSoup, page_text: str, products: list[dict[s
 def detect_in_stock(store_key: str, soup: BeautifulSoup, page_text: str, products: list[dict[str, Any]]) -> bool:
     """Determine if a product page indicates live online or Alexandria stock."""
     lower = page_text.lower()
-    out_of_stock_phrases = (
-        "out of stock",
-        "currently unavailable",
-        "this device is out of stock",
+    strict_oos_phrases = (
         "quantity not available",
-        "notify when available",
-        "notify me",
-        "sold out",
+        "this device is out of stock",
+        "currently unavailable",
         "no stores available",
     )
-    if any(phrase in lower for phrase in out_of_stock_phrases):
+    if any(phrase in lower for phrase in strict_oos_phrases):
         if store_key == "2b_egypt" and "alexandria" in lower and "portsaid" not in lower:
             return True
         return False
@@ -1230,6 +1225,17 @@ def detect_in_stock(store_key: str, soup: BeautifulSoup, page_text: str, product
                 return False
             if "instock" in avail:
                 return True
+
+    fallback_oos_phrases = (
+        "out of stock",
+        "sold out",
+        "notify when available",
+        "notify me",
+    )
+    if any(phrase in lower for phrase in fallback_oos_phrases):
+        if store_key == "2b_egypt" and "alexandria" in lower and "portsaid" not in lower:
+            return True
+        return False
 
     add_to_cart = soup.find(
         string=re.compile(r"\badd to cart\b|\bbuy now\b", re.IGNORECASE)
@@ -1302,8 +1308,8 @@ def inspect_product_url(
             products = extract_json_ld_products(soup)
             price_egp = extract_price_egp(soup, page_text, products)
 
-    ld_desc = " ".join(f"{p.get('name', '')} {p.get('description', '')}" for p in products)
-    identity_blob = f"{title} {h1_text} {ld_desc}".strip() or page_text[:1500]
+    ld_names = " ".join(str(p.get("name", "")) for p in products)
+    identity_blob = f"{title} {h1_text} {ld_names}".strip() or page_text[:1500]
     valid_model = is_valid_ps5_slim_disc_1tb(identity_blob, is_verified_direct=is_verified_direct)
     if price_egp is not None and price_egp < 30000:
         valid_model = False

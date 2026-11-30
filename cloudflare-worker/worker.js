@@ -39,8 +39,8 @@ const STORE_DEFAULT_URLS = {
   dream_2000: "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
   raya: "https://www.rayashop.com/en/game-consoles",
   cairo_sales: "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc",
-  games2egypt: "https://www.games2egypt.com/playstation-5",
-  games_world_eg: "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console",
+  games2egypt: "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
+  games_world_eg: "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty",
   elghazawy: "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
 };
 
@@ -408,7 +408,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.2" });
+      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.3" });
     }
 
     if (request.method === "POST" && url.pathname === "/telegram") {

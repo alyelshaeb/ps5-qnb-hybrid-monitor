@@ -5,6 +5,8 @@ from __future__ import annotations
 import copy
 from datetime import datetime, timezone
 
+from bs4 import BeautifulSoup
+
 import monitor
 
 
@@ -169,7 +171,51 @@ def main() -> None:
         ("Check Now", "cmd_check"),
     ]
     print("[PASS] Case 7: 12 stores, clickable links, inline buttons & V2 9:00 AM daily check-in")
-    print("ALL 7 V2.2 VERIFICATION CASES PASSED.")
+
+    # Case 8: Games2Egypt (PS4 compatibility wording + related OOS vs JSON-LD InStock), Elghazawy, Games World Egypt
+    g2e_html = """
+    <html><head><title>Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1Y Warranty</title>
+    <script type="application/ld+json">
+    {"@type":"Product","name":"Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1Y Warranty",
+     "description":"Backwards compatibility lets you enjoy over 4,000 PS4 games.",
+     "offers":{"@type":"Offer","price":"48499.00","availability":"https://schema.org/InStock"}}
+    </script></head><body>
+    <h1>Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1Y Warranty</h1>
+    <button>Add to Cart</button>
+    <div>Related: Used PS5 — Out of Stock</div>
+    </body></html>
+    """
+    soup_g2e = BeautifulSoup(g2e_html, "html.parser")
+    txt_g2e = soup_g2e.get_text(" ", strip=True)
+    prods_g2e = monitor.extract_json_ld_products(soup_g2e)
+    assert monitor.is_valid_ps5_slim_disc_1tb(f"Sony PlayStation 5 Slim Console (Disc Edition) - 1TB") is True
+    assert monitor.is_valid_ps5_slim_disc_1tb(txt_g2e) is True, "PS5 page mentioning backwards-compatible PS4 games should NOT be rejected"
+    assert monitor.extract_price_egp(soup_g2e, txt_g2e, prods_g2e) == 48499.0
+    assert monitor.detect_in_stock("games2egypt", soup_g2e, txt_g2e, prods_g2e) is True
+
+    elg_html = """
+    <html><head><title>Sony Playstation 5 PS5 Slim 1TB</title>
+    <script type="application/ld+json">
+    {"@type":"Product","name":"Sony Playstation 5 PS5 Slim 1TB","offers":{"@type":"Offer","price":"32500","availability":"https://schema.org/InStock"}}
+    </script></head><body><h1>Sony Playstation 5 PS5 Slim 1TB</h1><div>Quantity Not available Notify Me</div></body></html>
+    """
+    soup_elg = BeautifulSoup(elg_html, "html.parser")
+    assert monitor.detect_in_stock(
+        "elghazawy", soup_elg, soup_elg.get_text(" ", strip=True), monitor.extract_json_ld_products(soup_elg)
+    ) is False
+
+    gw_html = """
+    <html><head><title>Sony PlayStation 5 Slim Console (Disc Edition) - 1TB</title>
+    <script type="application/ld+json">
+    {"@type":"Product","name":"Sony PlayStation 5 Slim Console (Disc Edition) - 1TB","offers":{"@type":"Offer","price":"43499.00","availability":"http://schema.org/OutOfStock"}}
+    </script></head><body><button>Add to Cart</button></body></html>
+    """
+    soup_gw = BeautifulSoup(gw_html, "html.parser")
+    assert monitor.detect_in_stock(
+        "games_world_eg", soup_gw, soup_gw.get_text(" ", strip=True), monitor.extract_json_ld_products(soup_gw)
+    ) is False
+    print("[PASS] Case 8: Games2Egypt InStock (with PS4 compatibility), Elghazawy OOS, and Games World OOS")
+    print("ALL 8 V2.3 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":
