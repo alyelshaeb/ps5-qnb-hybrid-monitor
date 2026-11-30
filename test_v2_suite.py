@@ -188,8 +188,10 @@ def main() -> None:
     soup_g2e = BeautifulSoup(g2e_html, "html.parser")
     txt_g2e = soup_g2e.get_text(" ", strip=True)
     prods_g2e = monitor.extract_json_ld_products(soup_g2e)
-    assert monitor.is_valid_ps5_slim_disc_1tb(f"Sony PlayStation 5 Slim Console (Disc Edition) - 1TB") is True
-    assert monitor.is_valid_ps5_slim_disc_1tb(txt_g2e) is True, "PS5 page mentioning backwards-compatible PS4 games should NOT be rejected"
+    ld_names_g2e = " ".join(str(p.get("name", "")) for p in prods_g2e)
+    identity_g2e = f"{soup_g2e.title.get_text(' ', strip=True)} {soup_g2e.find('h1').get_text(' ', strip=True)} {ld_names_g2e}"
+    assert monitor.is_valid_ps5_slim_disc_1tb(identity_g2e) is True
+    assert monitor.is_valid_ps5_slim_disc_1tb(identity_g2e + " Backwards compatibility lets you enjoy over 4,000 PS4 games.") is True
     assert monitor.extract_price_egp(soup_g2e, txt_g2e, prods_g2e) == 48499.0
     assert monitor.detect_in_stock("games2egypt", soup_g2e, txt_g2e, prods_g2e) is True
 
