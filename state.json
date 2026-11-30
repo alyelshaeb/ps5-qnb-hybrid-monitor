@@ -138,9 +138,9 @@
       "url": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
       "lowest_seen_price_egp": 32500.0,
       "last_price_drop_alerted_egp": null,
-      "in_stock": true,
+      "in_stock": false,
       "last_alerted_key": null,
-      "early_stock_alerted_key": "elghazawy:32500"
+      "early_stock_alerted_key": null
     }
   },
   "previous_check_timestamp": "2026-11-30T00:27:47Z",

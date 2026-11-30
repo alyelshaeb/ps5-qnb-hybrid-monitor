@@ -1210,8 +1210,9 @@ def detect_in_stock(store_key: str, soup: BeautifulSoup, page_text: str, product
         "out of stock",
         "currently unavailable",
         "this device is out of stock",
+        "quantity not available",
         "notify when available",
-        "notify me when available",
+        "notify me",
         "sold out",
         "no stores available",
     )
