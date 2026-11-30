@@ -1481,7 +1481,7 @@ def _extract_main_body_text(page_text: str, soup: BeautifulSoup | None) -> str:
         for tag in soup_copy.find_all(["footer", "header", "nav"]):
             tag.decompose()
         cleaned = soup_copy.get_text(" ", strip=True)
-        return cleaned if len(cleaned) >= 200 else page_text
+        return cleaned if len(cleaned) >= 20 else page_text
     except Exception:
         return page_text
 
