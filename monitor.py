@@ -779,21 +779,22 @@ def process_telegram_commands(
     return (max_id != prev_max_id), check_requested
 
 
+def has_tenure_mention(lower_text: str, months: int) -> bool:
+    """Detect installment tenures in formats like '18 months', '18 or 24 months', or 'up to 24'."""
+    return bool(
+        re.search(
+            rf"\b{months}\b(?:\s*(?:or|and|,|/|&|-|to)\s*\d+\b)*\s*(?:months?|mos?|m)\b|up to {months}\b",
+            lower_text,
+        )
+    )
+
+
 def parse_qnb_offer_text(text: str, merchant_key: str, merchant_name: str, url: str) -> dict[str, Any]:
     """Evaluate QNB merchant offer text against strict Triple Zero & tenure rules."""
     lower = re.sub(r"\s+", " ", text.lower())
 
-    tenures = []
-    if re.search(r"\b18\s*(?:months?|mos?|m)\b", lower) or "up to 18" in lower:
-        tenures.append(18)
-    if re.search(r"\b24\s*(?:months?|mos?|m)\b", lower) or "up to 24" in lower:
-        tenures.append(24)
-
-    all_tenures = list(tenures)
-    if re.search(r"\b6\s*(?:months?|mos?|m)\b", lower) or "up to 6" in lower:
-        all_tenures.append(6)
-    if re.search(r"\b12\s*(?:months?|mos?|m)\b", lower) or "up to 12" in lower:
-        all_tenures.append(12)
+    tenures = [t for t in (18, 24) if has_tenure_mention(lower, t)]
+    all_tenures = list(tenures) + [t for t in (6, 12) if has_tenure_mention(lower, t)]
 
     has_zero_interest = bool(re.search(r"0%\s*(?:interest|profit)", lower))
     has_zero_admin = bool(
