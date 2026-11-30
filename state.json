@@ -1,175 +1,167 @@
 {
-    "last_daily_ping_date":  "2026-11-29",
-    "consecutive_degraded_runs":  0,
-    "last_health_alert_date":  null,
-    "telegram_last_update_id":  976413512,
-    "pending_github_alert":  false,
-    "last_github_alert_summary":  null,
-    "seen_offers":  {
-                        "qnb_dec_2026_18_24m":  [
-
-                                                ],
-                        "qnb_nov_2026_18_24m":  [
-                                                    "2b_egypt:2026-11-30:18",
-                                                    "dream_2000:2026-11-30:18",
-                                                    "dubai_phone:2026-11-30:18,24",
-                                                    "vodafone_egypt:2026-11-30:18,24"
-                                                ],
-                        "qnb_dec_2026_non_qualifying":  [
-                                                            "btech:2026-12-31:6,12",
-                                                            "raya:2026-12-31:6,12"
-                                                        ],
-                        "qnb_news_alerts":  [
-                                                "https://news.google.com/rss/articles/CBMipwJBVV95cUxNRWFPYnB2Y0J2WFNlYzRGVjI5WTVXR2hSQ1pKVmU0QlI0OS13UW1BV3QyQUpZWjVjS09YSDdyZDR5QlJJbVBUelg1cF91S25OeFp6WHZicEZpMzR3MjZTUEpvb3V2cXM0YWg4UUE3RE5RSkh6TGJMNlpJQmlfR3EyLUtqa2FVaHBnNk1NODIyQlltaDVGYk1PNUw0dHZocDRqSnFUc2tWUWw0VXlhcHdhTEpXdVFscjY2MGdxeEpHaGh1b2h1ZDNxeGoyZlpXVGFqZjlveS1RMV9VVlRKbnI2bF9URko3VlNMaWppQlNRemJpLWZILTFWTzIzYUhvTkVhUW0wSmhMWUlUakZaTlZYMC1rY2RmdWt5Z1FEc2ZSOFpETmhOSEZn?oc=5"
-                                            ]
-                    },
-    "seen_stock":  {
-                       "dubai_phone":  {
-                                           "model":  "Sony PlayStation 5 Slim Standard Edition 1TB with Wireless Controller",
-                                           "price_egp":  51999.0,
-                                           "url":  "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)",
-                                           "lowest_seen_price_egp":  51999.0,
-                                           "last_price_drop_alerted_egp":  null,
-                                           "in_stock":  false,
-                                           "last_alerted_key":  null,
-                                           "early_stock_alerted_key":  null
-                                       },
-                       "vodafone_egypt":  {
-                                              "model":  "No PS5 Slim Disc 1TB listed",
-                                              "price_egp":  49999.0,
-                                              "url":  null,
-                                              "lowest_seen_price_egp":  49999.0,
-                                              "last_price_drop_alerted_egp":  null,
-                                              "in_stock":  false,
-                                              "last_alerted_key":  null,
-                                              "early_stock_alerted_key":  null
-                                          },
-                       "2b_egypt":  {
-                                        "model":  "Sony Playstation 5 Standard Slim  (1 year warranty)",
-                                        "price_egp":  48999.0,
-                                        "url":  "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
-                                        "lowest_seen_price_egp":  48999.0,
-                                        "last_price_drop_alerted_egp":  null,
-                                        "in_stock":  false,
-                                        "last_alerted_key":  null,
-                                        "early_stock_alerted_key":  null
-                                    },
-                       "dream_2000":  {
-                                          "model":  "Sony PlayStation 5 Slim Edition Console 1TB Hard Disk – CD Version - ibs egypt",
-                                          "price_egp":  57999.0,
-                                          "url":  "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
-                                          "lowest_seen_price_egp":  57999.0,
-                                          "last_price_drop_alerted_egp":  null,
-                                          "in_stock":  false,
-                                          "last_alerted_key":  null,
-                                          "early_stock_alerted_key":  null
-                                      },
-                       "btech":  {
-                                     "model":  "Sony Playstation 5 Slim 1 TB ,1 Controllers ,White - with DualSense Wireless Controller",
-                                     "price_egp":  51999.0,
-                                     "url":  "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
-                                     "lowest_seen_price_egp":  51999.0,
-                                     "last_price_drop_alerted_egp":  null,
-                                     "in_stock":  true,
-                                     "last_alerted_key":  null,
-                                     "early_stock_alerted_key":  "btech:51999"
-                                 },
-                       "raya":  {
-                                    "model":  "No PS5 Slim Disc 1TB listed",
-                                    "price_egp":  null,
-                                    "url":  null,
-                                    "lowest_seen_price_egp":  null,
-                                    "last_price_drop_alerted_egp":  null,
-                                    "in_stock":  false,
-                                    "last_alerted_key":  null,
-                                    "early_stock_alerted_key":  null
-                                },
-                       "amazon_eg":  {
-                                         "model":  "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
-                                         "price_egp":  46959.0,
-                                         "url":  "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
-                                         "lowest_seen_price_egp":  46959.0,
-                                         "last_price_drop_alerted_egp":  null,
-                                         "in_stock":  false,
-                                         "last_alerted_key":  null,
-                                         "early_stock_alerted_key":  "amazon_eg:46959"
-                                     },
-                       "noon_eg":  {
-                                       "model":  "Sony PlayStation 5 Slim Disc 1TB (International/UAE)",
-                                       "price_egp":  46882.0,
-                                       "url":  "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
-                                       "lowest_seen_price_egp":  46882.0,
-                                       "last_price_drop_alerted_egp":  null,
-                                       "in_stock":  false,
-                                       "last_alerted_key":  null,
-                                       "early_stock_alerted_key":  "noon_eg:46882"
-                                   },
-                       "cairo_sales":  {
-                                           "model":  "No PS5 Slim Disc 1TB listed",
-                                           "price_egp":  null,
-                                           "url":  null,
-                                           "lowest_seen_price_egp":  null,
-                                           "last_price_drop_alerted_egp":  null,
-                                           "in_stock":  false,
-                                           "last_alerted_key":  null,
-                                           "early_stock_alerted_key":  null
-                                       },
-                       "games2egypt":  {
-                                           "model":  "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1Y Warranty",
-                                           "price_egp":  48499,
-                                           "url":  "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
-                                           "lowest_seen_price_egp":  48499,
-                                           "last_price_drop_alerted_egp":  null,
-                                           "in_stock":  true,
-                                           "last_alerted_key":  null,
-                                           "early_stock_alerted_key":  "games2egypt:48499"
-                                       },
-                       "games_world_eg":  {
-                                              "model":  "No PS5 Slim Disc 1TB listed",
-                                              "price_egp":  null,
-                                              "url":  "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty",
-                                              "lowest_seen_price_egp":  null,
-                                              "last_price_drop_alerted_egp":  null,
-                                              "in_stock":  false,
-                                              "last_alerted_key":  null,
-                                              "early_stock_alerted_key":  null
-                                          },
-                       "elghazawy":  {
-                                         "model":  "Sony Playstation 5 PS5 Slim , 1TB SSD Storage , 4K 120Hz TVs , 8K TVs , ( International Warranty) , White , CFI-2000 A01",
-                                         "price_egp":  32500.0,
-                                         "url":  "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
-                                         "lowest_seen_price_egp":  32500.0,
-                                         "last_price_drop_alerted_egp":  null,
-                                         "in_stock":  false,
-                                         "last_alerted_key":  null,
-                                         "early_stock_alerted_key":  null
-                                     }
-                   },
-    "previous_check_timestamp":  "2026-11-30T01:13:00Z",
-    "last_changes":  [
-                         "Games2Egypt: price changed from 48,499 EGP to 40,499 EGP"
-                     ],
-    "has_changes_from_previous":  true,
-    "last_laptop_heartbeat":  "2026-11-30T01:13:00Z",
-    "last_run_source":  "github",
-    "last_run_timestamp":  "2026-11-30T02:54:14Z",
-    "last_audit":  {
-                       "phase2_passed":  true,
-                       "audited_at_utc":  "2026-11-30T02:56:45Z",
-                       "stores_rechecked":  [
-                                                "btech",
-                                                "games2egypt"
-                                            ],
-                       "corrections_made":  [
-
-                                            ],
-                       "blocked_stores":  [
-                                              "amazon_eg",
-                                              "games_world_eg",
-                                              "noon_eg"
-                                          ],
-                       "new_ads_found":  [
-                                             "Games2Egypt: https://www.games2egypt.com/Product/38699/sony-playstation-5-slim-console-disc-edition-1tb-1m-warranty"
-                                         ]
-                   }
+  "last_daily_ping_date": "2026-11-29",
+  "consecutive_degraded_runs": 0,
+  "last_health_alert_date": null,
+  "telegram_last_update_id": 976413512,
+  "pending_github_alert": false,
+  "last_github_alert_summary": null,
+  "seen_offers": {
+    "qnb_dec_2026_18_24m": [],
+    "qnb_nov_2026_18_24m": [
+      "2b_egypt:2026-11-30:18",
+      "dream_2000:2026-11-30:18",
+      "dubai_phone:2026-11-30:18,24",
+      "vodafone_egypt:2026-11-30:18,24"
+    ],
+    "qnb_dec_2026_non_qualifying": [
+      "btech:2026-12-31:6,12",
+      "raya:2026-12-31:6,12"
+    ],
+    "qnb_news_alerts": [
+      "https://news.google.com/rss/articles/CBMipwJBVV95cUxNRWFPYnB2Y0J2WFNlYzRGVjI5WTVXR2hSQ1pKVmU0QlI0OS13UW1BV3QyQUpZWjVjS09YSDdyZDR5QlJJbVBUelg1cF91S25OeFp6WHZicEZpMzR3MjZTUEpvb3V2cXM0YWg4UUE3RE5RSkh6TGJMNlpJQmlfR3EyLUtqa2FVaHBnNk1NODIyQlltaDVGYk1PNUw0dHZocDRqSnFUc2tWUWw0VXlhcHdhTEpXdVFscjY2MGdxeEpHaGh1b2h1ZDNxeGoyZlpXVGFqZjlveS1RMV9VVlRKbnI2bF9URko3VlNMaWppQlNRemJpLWZILTFWTzIzYUhvTkVhUW0wSmhMWUlUakZaTlZYMC1rY2RmdWt5Z1FEc2ZSOFpETmhOSEZn?oc=5"
+    ]
+  },
+  "seen_stock": {
+    "dubai_phone": {
+      "model": "Sony PlayStation 5 Slim Standard Edition 1TB with Wireless Controller",
+      "price_egp": 51999.0,
+      "url": "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)",
+      "lowest_seen_price_egp": 51999.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "vodafone_egypt": {
+      "model": "No PS5 Slim Disc 1TB listed",
+      "price_egp": 49999.0,
+      "url": null,
+      "lowest_seen_price_egp": 49999.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "2b_egypt": {
+      "model": "Sony Playstation 5 Standard Slim  (1 year warranty)",
+      "price_egp": 48999.0,
+      "url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
+      "lowest_seen_price_egp": 48999.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "dream_2000": {
+      "model": "Sony PlayStation 5 Slim Edition Console 1TB Hard Disk – CD Version - ibs egypt",
+      "price_egp": 57999.0,
+      "url": "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
+      "lowest_seen_price_egp": 57999.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "btech": {
+      "model": "Sony Playstation 5 Slim 1 TB ,1 Controllers ,White - with DualSense Wireless Controller",
+      "price_egp": 51999.0,
+      "url": "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
+      "lowest_seen_price_egp": 51999.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": true,
+      "last_alerted_key": null,
+      "early_stock_alerted_key": "btech:51999"
+    },
+    "raya": {
+      "model": "No PS5 Slim Disc 1TB listed",
+      "price_egp": null,
+      "url": null,
+      "lowest_seen_price_egp": null,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "amazon_eg": {
+      "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
+      "price_egp": 46959.0,
+      "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
+      "lowest_seen_price_egp": 46959.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "early_stock_alerted_key": "amazon_eg:46959"
+    },
+    "noon_eg": {
+      "model": "Sony PlayStation 5 Slim Disc 1TB (International/UAE)",
+      "price_egp": 46882.0,
+      "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
+      "lowest_seen_price_egp": 46882.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "early_stock_alerted_key": "noon_eg:46882"
+    },
+    "cairo_sales": {
+      "model": "No PS5 Slim Disc 1TB listed",
+      "price_egp": null,
+      "url": null,
+      "lowest_seen_price_egp": null,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "games2egypt": {
+      "model": "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1M Warranty",
+      "price_egp": 40499.0,
+      "url": "https://www.games2egypt.com/Product/38699/sony-playstation-5-slim-console-disc-edition-1tb-1m-warranty",
+      "lowest_seen_price_egp": 40499.0,
+      "last_price_drop_alerted_egp": 40499,
+      "in_stock": true,
+      "last_alerted_key": null,
+      "early_stock_alerted_key": "games2egypt:40499"
+    },
+    "games_world_eg": {
+      "model": "No PS5 Slim Disc 1TB listed",
+      "price_egp": null,
+      "url": "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty",
+      "lowest_seen_price_egp": null,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "elghazawy": {
+      "model": "Sony Playstation 5 PS5 Slim , 1TB SSD Storage , 4K 120Hz TVs , 8K TVs , ( International Warranty) , White , CFI-2000 A01",
+      "price_egp": 32500.0,
+      "url": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
+      "lowest_seen_price_egp": 32500.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "early_stock_alerted_key": null
+    }
+  },
+  "previous_check_timestamp": "2026-11-30T02:54:14Z",
+  "last_changes": [],
+  "has_changes_from_previous": false,
+  "last_laptop_heartbeat": "2026-11-30T01:13:00Z",
+  "last_run_source": "github",
+  "last_run_timestamp": "2026-11-30T03:20:38Z",
+  "last_audit": {
+    "phase2_passed": true,
+    "audited_at_utc": "2026-11-30T03:24:53Z",
+    "stores_rechecked": [
+      "btech",
+      "games2egypt"
+    ],
+    "corrections_made": [],
+    "blocked_stores": [
+      "amazon_eg",
+      "games_world_eg",
+      "noon_eg"
+    ],
+    "new_ads_found": []
+  }
 }
