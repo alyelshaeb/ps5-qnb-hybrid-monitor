@@ -715,7 +715,7 @@ if ($discoveredNewAds.Count -eq 0) {
                 $meta = Extract-Metadata -Html $html -BaseUrl $na.Url
                 $cleanBody = Decode-FullText -Html $html -StripChrome
                 $signals = Extract-PriceStockSignals -FullText $fullTextRaw
-                $alexMatches = Extract-AlexandriaSnippets -FullText $fullTextRaw -BodyText $cleanBody -BodyText $cleanBody
+                $alexMatches = Extract-AlexandriaSnippets -FullText $fullTextRaw -BodyText $cleanBody
                 $lines.Add("FetchStatus: OK")
                 $lines.Add("Title: $($meta.Title)")
                 if ($meta.JsonLd) { $lines.Add("JsonLd: $($meta.JsonLd)") }

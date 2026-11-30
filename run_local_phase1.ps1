@@ -418,7 +418,7 @@ foreach ($raw in @($StateObj.seen_offers.qnb_dec_2026_non_qualifying)) {
 foreach ($pdfName in $QnbPdfMerchants.Keys) {
     $mKey = $QnbPdfMerchants[$pdfName]
     $pdfPath = Join-Path $PdfDir "$pdfName.pdf"
-    $pdfTxt = Extract-PdfPlainText -Path $pdfPath
+    $pdfTxt = Extract-PdfPlainText -PdfPath $pdfPath
     if ($pdfTxt -and $pdfTxt.Length -ge 80) {
         $parsedQ = Parse-QnbOfferSnippet -Text $pdfTxt -MerchantKey $mKey -SourceUrl "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/$pdfName"
         if ($parsedQ.expiry -eq "unknown" -or $parsedQ.expiry -ge $TodayCairo) {
@@ -431,7 +431,7 @@ foreach ($pdfName in $QnbPdfMerchants.Keys) {
                 if ($nqT.Count -gt 0) { $null = $nonQualSet.Add("${mKey}:$($parsedQ.expiry):$(($nqT -join ','))") }
             }
         }
-        $evidenceNotes.Add("${pdfName}:parsed(${$pdfTxt.Length}ch)")
+        $evidenceNotes.Add("${pdfName}:parsed($($pdfTxt.Length)ch)")
     } else {
         $evidenceNotes.Add("${pdfName}:$($qnbPdfStatus[$pdfName])")
     }
@@ -591,6 +591,21 @@ foreach ($storeKey in $StoreConfig.Keys) {
     }
 }
 
+$SortStringArray = {
+    param([object]$Items)
+    $set = New-Object System.Collections.Generic.HashSet[string]
+    if ($null -ne $Items) {
+        foreach ($x in $Items) {
+            $s = [string]$x
+            if ($s) { $null = $set.Add($s) }
+        }
+    }
+    $arr = New-Object string[] $set.Count
+    $set.CopyTo($arr)
+    [Array]::Sort($arr)
+    return ,$arr
+}
+
 $draft = [ordered]@{
     generated_at_utc             = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
     today_cairo                  = $TodayCairo
@@ -598,14 +613,14 @@ $draft = [ordered]@{
     pending_github_alert_summary = $StateObj.last_github_alert_summary
     qnb_new_doc_links            = $qnbNewDocLinks
     qnb_offers                   = [ordered]@{
-        qnb_nov_2026_18_24m         = @($qualNovSet | Sort-Object)
-        qnb_dec_2026_18_24m         = @($qualDecSet | Sort-Object)
-        qnb_dec_2026_non_qualifying = @($nonQualSet | Sort-Object)
-        qnb_news_alerts             = @($newsAlertUrls | Select-Object -Unique)
+        qnb_nov_2026_18_24m         = @(& $SortStringArray $qualNovSet)
+        qnb_dec_2026_18_24m         = @(& $SortStringArray $qualDecSet)
+        qnb_dec_2026_non_qualifying = @(& $SortStringArray $nonQualSet)
+        qnb_news_alerts             = @(& $SortStringArray $newsAlertUrls)
         evidence_notes              = ($evidenceNotes -join " | ")
     }
     stores                       = $draftStores
-    proposed_matches             = @($proposedMatches)
+    proposed_matches             = @($proposedMatches.ToArray())
 }
 
 $jsonOut = ($draft | ConvertTo-Json -Depth 10) + "`n"

@@ -457,23 +457,38 @@ if ($alertsToSend.Count -gt 0) {
     $null = Send-VerifiedTelegram -MessageHtml $combined
 }
 
+function ConvertTo-SortedUniqueStrings {
+    param([object]$Items)
+    $set = New-Object System.Collections.Generic.HashSet[string]
+    if ($null -ne $Items) {
+        foreach ($x in $Items) {
+            $s = [string]$x
+            if ($s) { $null = $set.Add($s) }
+        }
+    }
+    $arr = New-Object string[] $set.Count
+    $set.CopyTo($arr)
+    [Array]::Sort($arr)
+    return ,$arr
+}
+
 $auditObj = [ordered]@{
     phase2_passed        = $true
     audited_at_utc       = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-    stores_rechecked     = @($recheckedStores | Select-Object -Unique)
-    corrections_made     = @($correctionsMade)
-    blocked_stores       = @($blockedStores | Select-Object -Unique)
-    new_ads_found        = @($newAdsFound)
-    verified_alerts_sent = @($verifiedAlertsSent)
+    stores_rechecked     = @(ConvertTo-SortedUniqueStrings $recheckedStores)
+    corrections_made     = @($correctionsMade.ToArray())
+    blocked_stores       = @(ConvertTo-SortedUniqueStrings $blockedStores)
+    new_ads_found        = @($newAdsFound.ToArray())
+    verified_alerts_sent = @($verifiedAlertsSent.ToArray())
 }
 
 $auditJson = ($auditObj | ConvertTo-Json -Depth 6) + "`n"
 [System.IO.File]::WriteAllText($AuditFile, $auditJson, (New-Object System.Text.UTF8Encoding($false)))
 
-$State.seen_offers.qnb_nov_2026_18_24m = @($qualNov | Sort-Object -Unique)
-$State.seen_offers.qnb_dec_2026_18_24m = @($qualDec | Sort-Object -Unique)
-$State.seen_offers.qnb_dec_2026_non_qualifying = @($nonQual | Sort-Object -Unique)
-$State.seen_offers.qnb_news_alerts = @($updatedNews | Select-Object -Unique)
+$State.seen_offers.qnb_nov_2026_18_24m = @(ConvertTo-SortedUniqueStrings $qualNov)
+$State.seen_offers.qnb_dec_2026_18_24m = @(ConvertTo-SortedUniqueStrings $qualDec)
+$State.seen_offers.qnb_dec_2026_non_qualifying = @(ConvertTo-SortedUniqueStrings $nonQual)
+$State.seen_offers.qnb_news_alerts = @(ConvertTo-SortedUniqueStrings $updatedNews)
 $State.pending_github_alert = $false
 $State.last_github_alert_summary = $null
 if ($sentFullOrOfferToday) {
