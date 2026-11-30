@@ -135,7 +135,7 @@
                        "amazon_eg":  {
                                          "model":  "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty: Buy Online at Best Price in Egypt - Souq is now Amazon.eg",
                                          "price_egp":  51000,
-                                         "url":  "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.RvOQc16WVpTN_h95YDRfk4RGhkmZPru1kx0J4kPK5r4\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796071895\u0026sr=8-1",
+                                         "url":  "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.LWKOeSWMqkPs5WvVS3hY-GxWlRNQ1ocy9ErLCXvp_ho\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796072902\u0026sr=8-1",
                                          "lowest_seen_price_egp":  46959,
                                          "last_price_drop_alerted_egp":  null,
                                          "in_stock":  true,
@@ -194,57 +194,58 @@
                                      }
                    },
     "consecutive_store_failures":  {
-                                       "dubai_phone":  0,
-                                       "vodafone_egypt":  1,
+                                       "dubai_phone":  1,
+                                       "vodafone_egypt":  2,
                                        "2b_egypt":  0,
                                        "dream_2000":  0,
                                        "btech":  0,
                                        "raya":  0,
                                        "amazon_eg":  0,
-                                       "noon_eg":  27,
+                                       "noon_eg":  28,
                                        "cairo_sales":  0,
                                        "games2egypt":  0,
                                        "games_world_eg":  0,
                                        "elghazawy":  0
                                    },
-    "previous_check_timestamp":  "2026-11-30T20:20:46Z",
-    "last_changes":  [
-
-                     ],
-    "has_changes_from_previous":  false,
-    "last_audit":  {
-                       "phase2_passed":  true,
-                       "audited_at_utc":  "2026-11-30T20:59:53Z",
-                       "stores_rechecked":  [
-                                                "2b_egypt",
-                                                "amazon_eg",
-                                                "btech",
-                                                "dream_2000",
-                                                "dubai_phone",
-                                                "games2egypt"
-                                            ],
-                       "corrections_made":  [
-
-                                            ],
-                       "blocked_stores":  [
-                                              "noon_eg",
-                                              "vodafone_egypt"
-                                          ],
-                       "new_ads_found":  [
-                                             "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.RvOQc16WVpTN_h95YDRfk4RGhkmZPru1kx0J4kPK5r4\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796071895\u0026sr=8-1"
-                                         ],
-                       "verified_alerts_sent":  [
-
-                                                ]
-                   },
-    "last_laptop_heartbeat":  "2026-11-30T20:59:54Z",
-    "last_run_source":  "laptop",
-    "last_run_timestamp":  "2026-11-30T20:59:54Z",
     "store_failure_alerted_date":  {
                                        "amazon_eg":  "2026-11-30",
                                        "noon_eg":  "2026-11-30",
                                        "games_world_eg":  "2026-11-30",
                                        "vodafone_egypt":  "2026-11-30",
                                        "dubai_phone":  "2026-11-30"
-                                   }
+                                   },
+    "previous_check_timestamp":  "2026-11-30T20:59:54Z",
+    "last_changes":  [
+
+                     ],
+    "has_changes_from_previous":  false,
+    "last_audit":  {
+                       "phase2_passed":  true,
+                       "audited_at_utc":  "2026-11-30T21:17:21Z",
+                       "stores_rechecked":  [
+                                                "2b_egypt",
+                                                "amazon_eg",
+                                                "btech",
+                                                "dream_2000",
+                                                "games2egypt",
+                                                "vodafone_egypt"
+                                            ],
+                       "corrections_made":  [
+
+                                            ],
+                       "blocked_stores":  [
+                                              "dubai_phone",
+                                              "noon_eg",
+                                              "vodafone_egypt"
+                                          ],
+                       "new_ads_found":  [
+                                             "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.LWKOeSWMqkPs5WvVS3hY-GxWlRNQ1ocy9ErLCXvp_ho\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796072902\u0026sr=8-1"
+                                         ],
+                       "verified_alerts_sent":  [
+
+                                                ]
+                   },
+    "last_laptop_heartbeat":  "2026-11-30T21:17:21Z",
+    "last_run_source":  "laptop",
+    "last_run_timestamp":  "2026-11-30T21:17:21Z"
 }
