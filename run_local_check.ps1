@@ -534,10 +534,32 @@ if (Test-Path $LockFile) {
 [System.IO.File]::WriteAllText($LockFile, [string]$PID, (New-Object System.Text.UTF8Encoding($false)))
 
 Push-Location $RepoRoot
+$LaptopStateBackupFile = Join-Path $LogDir "state.laptop.verified.json"
 try {
+    # Self-heal if a previous interrupted run left git mid-rebase/merge or left state.json conflicted
+    $rebaseDir1 = Join-Path $RepoRoot ".git\rebase-merge"
+    $rebaseDir2 = Join-Path $RepoRoot ".git\rebase-apply"
+    $mergeHead = Join-Path $RepoRoot ".git\MERGE_HEAD"
+    if ((Test-Path $rebaseDir1) -or (Test-Path $rebaseDir2)) {
+        Write-Log "WARNING: Found unfinished git rebase from an earlier run; aborting cleanly..."
+        $null = Invoke-Native -FilePath $GitExe -Arguments @("rebase", "--abort") -LogPrefix "git self-heal"
+    }
+    if (Test-Path $mergeHead) {
+        Write-Log "WARNING: Found unfinished git merge from an earlier run; aborting cleanly..."
+        $null = Invoke-Native -FilePath $GitExe -Arguments @("merge", "--abort") -LogPrefix "git self-heal"
+    }
+    $unmergedState = & $GitExe ls-files -u state.json 2>$null
+    if ($unmergedState) {
+        Write-Log "WARNING: state.json had unresolved conflict markers; restoring clean file..."
+        $null = Invoke-Native -FilePath $GitExe -Arguments @("checkout", "HEAD", "--", "state.json") -LogPrefix "git self-heal"
+    }
+
     Write-Log "Step 1: Syncing latest state.json from GitHub..."
     $pullExit = Invoke-Native -FilePath $GitExe -Arguments @("pull", "--rebase", "--autostash", "origin", "main") -LogPrefix "git pull"
     if ($pullExit -ne 0) {
+        if ((Test-Path $rebaseDir1) -or (Test-Path $rebaseDir2)) {
+            $null = Invoke-Native -FilePath $GitExe -Arguments @("rebase", "--abort") -LogPrefix "git pull cleanup"
+        }
         Write-Log "WARNING: git pull returned exit code $pullExit; continuing with local state."
     }
 
@@ -672,19 +694,69 @@ try {
         [System.IO.File]::WriteAllText($StateFile, $jsonOut, (New-Object System.Text.UTF8Encoding($false)))
     }
 
+    [System.IO.File]::WriteAllText($LaptopStateBackupFile, (Get-Content -Path $StateFile -Raw -Encoding UTF8), (New-Object System.Text.UTF8Encoding($false)))
+
     $null = Invoke-Native -FilePath $GitExe -Arguments @("add", "state.json") -LogPrefix "git add"
     $diffExit = Invoke-Native -FilePath $GitExe -Arguments @("diff", "--cached", "--quiet") -LogPrefix "git diff"
     if ($diffExit -ne 0) {
         $null = Invoke-Native -FilePath $GitExe -Arguments @("commit", "-m", "heartbeat: laptop 2-phase check ($TriggerReason)") -LogPrefix "git commit"
         $pushExit = Invoke-Native -FilePath $GitExe -Arguments @("push", "origin", "main") -LogPrefix "git push"
         if ($pushExit -ne 0) {
-            Write-Log "Push rejected; pulling with rebase and retrying once..."
-            $null = Invoke-Native -FilePath $GitExe -Arguments @("pull", "--rebase", "--autostash", "origin", "main") -LogPrefix "git pull retry"
-            $pushRetryExit = Invoke-Native -FilePath $GitExe -Arguments @("push", "origin", "main") -LogPrefix "git push retry"
-            if ($pushRetryExit -ne 0) {
-                Write-Log "ERROR: git push failed after retry."
-                Update-LocalHealth -Succeeded $false -Reason "git push failed"
-                exit $pushRetryExit
+            Write-Log "Online backup updated state.json simultaneously; pulling latest and merging cleanly before retry..."
+            $null = Invoke-Native -FilePath $GitExe -Arguments @("reset", "--mixed", "HEAD~1") -LogPrefix "git reset"
+            $null = Invoke-Native -FilePath $GitExe -Arguments @("checkout", "--", "state.json") -LogPrefix "git checkout state"
+
+            $pullRetryExit = Invoke-Native -FilePath $GitExe -Arguments @("pull", "--rebase", "--autostash", "origin", "main") -LogPrefix "git pull retry"
+            if ($pullRetryExit -ne 0) {
+                $rDir1 = Join-Path $RepoRoot ".git\rebase-merge"
+                $rDir2 = Join-Path $RepoRoot ".git\rebase-apply"
+                if ((Test-Path $rDir1) -or (Test-Path $rDir2)) {
+                    $null = Invoke-Native -FilePath $GitExe -Arguments @("rebase", "--abort") -LogPrefix "git rebase abort"
+                }
+                $null = Invoke-Native -FilePath $GitExe -Arguments @("fetch", "origin", "main") -LogPrefix "git fetch"
+                $null = Invoke-Native -FilePath $GitExe -Arguments @("reset", "--hard", "origin/main") -LogPrefix "git sync remote"
+            }
+
+            if (Test-Path $LaptopStateBackupFile) {
+                $LaptopObj = Get-Content -Path $LaptopStateBackupFile -Raw -Encoding UTF8 | ConvertFrom-Json
+                try {
+                    $RemoteObj = Get-Content -Path $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+                    if ($RemoteObj.last_daily_ping_date -and (-not $LaptopObj.last_daily_ping_date -or [string]$RemoteObj.last_daily_ping_date -gt [string]$LaptopObj.last_daily_ping_date)) {
+                        $LaptopObj | Add-Member -NotePropertyName "last_daily_ping_date" -NotePropertyValue $RemoteObj.last_daily_ping_date -Force
+                    }
+                    if ($RemoteObj.last_health_alert_date -and (-not $LaptopObj.last_health_alert_date -or [string]$RemoteObj.last_health_alert_date -gt [string]$LaptopObj.last_health_alert_date)) {
+                        $LaptopObj | Add-Member -NotePropertyName "last_health_alert_date" -NotePropertyValue $RemoteObj.last_health_alert_date -Force
+                    }
+                    if ($RemoteObj.store_failure_alerted_date) {
+                        $mergedDates = [ordered]@{}
+                        if ($LaptopObj.store_failure_alerted_date) {
+                            foreach ($lp in $LaptopObj.store_failure_alerted_date.PSObject.Properties) {
+                                $mergedDates[$lp.Name] = [string]$lp.Value
+                            }
+                        }
+                        foreach ($rp in $RemoteObj.store_failure_alerted_date.PSObject.Properties) {
+                            $rVal = [string]$rp.Value
+                            if (-not $mergedDates.Contains($rp.Name) -or ($rVal -and $rVal -gt $mergedDates[$rp.Name])) {
+                                $mergedDates[$rp.Name] = $rVal
+                            }
+                        }
+                        $LaptopObj | Add-Member -NotePropertyName "store_failure_alerted_date" -NotePropertyValue $mergedDates -Force
+                    }
+                } catch {}
+                $mergedJson = ($LaptopObj | ConvertTo-Json -Depth 10) + "`n"
+                [System.IO.File]::WriteAllText($StateFile, $mergedJson, (New-Object System.Text.UTF8Encoding($false)))
+            }
+
+            $null = Invoke-Native -FilePath $GitExe -Arguments @("add", "state.json") -LogPrefix "git add retry"
+            $diffRetry = Invoke-Native -FilePath $GitExe -Arguments @("diff", "--cached", "--quiet") -LogPrefix "git diff retry"
+            if ($diffRetry -ne 0) {
+                $null = Invoke-Native -FilePath $GitExe -Arguments @("commit", "-m", "heartbeat: laptop 2-phase check ($TriggerReason)") -LogPrefix "git commit retry"
+                $pushRetryExit = Invoke-Native -FilePath $GitExe -Arguments @("push", "origin", "main") -LogPrefix "git push retry"
+                if ($pushRetryExit -ne 0) {
+                    Write-Log "ERROR: git push failed after clean merge retry."
+                    Update-LocalHealth -Succeeded $false -Reason "git push failed"
+                    exit $pushRetryExit
+                }
             }
         }
         Write-Log "Heartbeat pushed to GitHub; cloud fallback paused for 70 minutes."
@@ -694,6 +766,7 @@ try {
 
     Update-LocalHealth -Succeeded $true
 } finally {
+    if (Test-Path $LaptopStateBackupFile) { Remove-Item -Path $LaptopStateBackupFile -Force -ErrorAction SilentlyContinue }
     if (Test-Path $LockFile) { Remove-Item -Path $LockFile -Force -ErrorAction SilentlyContinue }
     Pop-Location
 }
