@@ -156,7 +156,7 @@
                        "amazon_eg":  {
                                          "model":  "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty: Buy Online at Best Price in Egypt - Souq is now Amazon.eg",
                                          "price_egp":  51000,
-                                         "url":  "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.N8hioA6utuaWfjEMm_LZVqGa3AFY_V0UomJ8GGWbUEI\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796152170\u0026sr=8-1",
+                                         "url":  "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.-coUXkW1GDiLMA9TuxALdkZp3OFI2qLPqKmAUmCI0DA\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796156709\u0026sr=8-1",
                                          "lowest_seen_price_egp":  46959,
                                          "last_price_drop_alerted_egp":  null,
                                          "in_stock":  true,
@@ -165,9 +165,9 @@
                                          "early_stock_alerted_key":  "amazon_eg:51000"
                                      },
                        "noon_eg":  {
-                                       "model":  "PlayStation 5 Disc Version Slim Console With Controller (UAE Version)",
+                                       "model":  "PlayStation 5 Slim (International Version) Disc DualSense Wireless Controller Double Pack",
                                        "price_egp":  48500,
-                                       "url":  "https://www.noon.com/egypt-en/playstation-5-disc-version-slim-console-with-controller-uae-version/N70022611V/p/",
+                                       "url":  "https://www.noon.com/egypt-en/playstation-5-slim-international-version-disc-dualsense-wireless-controller-double-pack/N70023291V/p/",
                                        "lowest_seen_price_egp":  46882,
                                        "last_price_drop_alerted_egp":  null,
                                        "in_stock":  true,
@@ -254,8 +254,8 @@
                                         }
                    },
     "consecutive_store_failures":  {
-                                       "dubai_phone":  2,
-                                       "vodafone_egypt":  0,
+                                       "dubai_phone":  0,
+                                       "vodafone_egypt":  1,
                                        "2b_egypt":  0,
                                        "dream_2000":  0,
                                        "btech":  0,
@@ -278,7 +278,7 @@
                                        "dubai_phone":  "2026-12-01",
                                        "carrefour_eg":  "2026-12-01"
                                    },
-    "previous_check_timestamp":  "2026-12-01T18:17:09Z",
+    "previous_check_timestamp":  "2026-12-01T19:19:32Z",
     "nbe_enabled":  true,
     "last_changes":  [
 
@@ -286,7 +286,7 @@
     "has_changes_from_previous":  false,
     "last_audit":  {
                        "phase2_passed":  true,
-                       "audited_at_utc":  "2026-12-01T19:19:32Z",
+                       "audited_at_utc":  "2026-12-01T20:33:30Z",
                        "stores_rechecked":  [
                                                 "amazon_eg",
                                                 "btech",
@@ -295,20 +295,20 @@
                                                 "noon_eg"
                                             ],
                        "corrections_made":  [
-
+                                                "Noon Egypt: Phase 2 corrected price from 59999 to 48500"
                                             ],
                        "blocked_stores":  [
-                                              "dubai_phone"
+                                              "vodafone_egypt"
                                           ],
                        "new_ads_found":  [
-                                             "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.N8hioA6utuaWfjEMm_LZVqGa3AFY_V0UomJ8GGWbUEI\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796152170\u0026sr=8-1",
-                                             "Noon Egypt: https://www.noon.com/egypt-en/playstation-5-disc-version-slim-console-with-controller-uae-version/N70022611V/p/"
+                                             "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.-coUXkW1GDiLMA9TuxALdkZp3OFI2qLPqKmAUmCI0DA\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796156709\u0026sr=8-1",
+                                             "Noon Egypt: https://www.noon.com/egypt-en/playstation-5-slim-international-version-disc-dualsense-wireless-controller-double-pack/N70023291V/p/"
                                          ],
                        "verified_alerts_sent":  [
 
                                                 ]
                    },
-    "last_laptop_heartbeat":  "2026-12-01T19:19:32Z",
+    "last_laptop_heartbeat":  "2026-12-01T20:33:30Z",
     "last_run_source":  "laptop",
-    "last_run_timestamp":  "2026-12-01T19:19:32Z"
+    "last_run_timestamp":  "2026-12-01T20:33:30Z"
 }
