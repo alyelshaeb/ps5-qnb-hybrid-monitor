@@ -16,6 +16,17 @@ $LockFile = Join-Path $LogDir "local_check.lock"
 $StateFile = Join-Path $RepoRoot "state.json"
 $EnvFile = Join-Path $RepoRoot ".env"
 $HealthFile = Join-Path $LogDir "health.json"
+$ConfigFile = Join-Path $RepoRoot "monitor_config.json"
+
+$EnableNbe = $false
+if (Test-Path $ConfigFile) {
+    try {
+        $cfgObj = Get-Content -Path $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($cfgObj -and $cfgObj.PSObject.Properties["enable_nbe_monitoring"]) {
+            $EnableNbe = [bool]$cfgObj.enable_nbe_monitoring
+        }
+    } catch {}
+}
 
 if (-not (Test-Path $LogDir)) {
     New-Item -ItemType Directory -Path $LogDir -Force | Out-Null
@@ -237,7 +248,9 @@ function Format-V2FullStatusHtml {
         "mobilaty"         = "Mobilaty"
     }
 
+    $nbeOn = $EnableNbe -or ($StateObj -and $StateObj.PSObject.Properties["nbe_enabled"] -and $StateObj.nbe_enabled -eq $true)
     $qualMap = Get-ActiveQnbMap -StateObj $StateObj -TodayCairo $TodayCairo
+    $nbeQualMap = if ($nbeOn) { Get-ActiveNbeMap -StateObj $StateObj -TodayCairo $TodayCairo } else { [ordered]@{} }
     $nqMap = [ordered]@{}
     if ($StateObj -and $StateObj.seen_offers -and $StateObj.seen_offers.qnb_dec_2026_non_qualifying) {
         foreach ($raw in @($StateObj.seen_offers.qnb_dec_2026_non_qualifying)) {
@@ -248,12 +261,26 @@ function Format-V2FullStatusHtml {
             $nqMap[$k] = @{ Expiry = $exp; Tenures = $tens }
         }
     }
+    $nbeNqMap = [ordered]@{}
+    if ($nbeOn -and $StateObj -and $StateObj.seen_offers -and $StateObj.seen_offers.PSObject.Properties["nbe_dec_2026_non_qualifying"] -and $StateObj.seen_offers.nbe_dec_2026_non_qualifying) {
+        foreach ($raw in @($StateObj.seen_offers.nbe_dec_2026_non_qualifying)) {
+            $parts = ([string]$raw).Split(":")
+            if ($parts.Count -lt 3) { continue }
+            $k = $parts[0].Trim(); $exp = $parts[1].Trim(); $tens = $parts[2].Trim()
+            if ($exp -ne "unknown" -and $exp -lt $TodayCairo) { continue }
+            $nbeNqMap[$k] = @{ Expiry = $exp; Tenures = $tens }
+        }
+    }
 
     $lastTimeText = Format-CairoTsLabel -IsoUtc ([string]$StateObj.last_run_timestamp) -IncludeCairoWord $false
     $sourceText = if ($StateObj.last_run_source -eq "laptop") { "Laptop" } else { "Online Backup" }
 
     $lines = New-Object System.Collections.Generic.List[string]
-    $lines.Add("<b>Current PS5 &amp; QNB Status</b>")
+    if ($nbeOn) {
+        $lines.Add("<b>Current PS5 &amp; Bank Status (QNB + NBE)</b>")
+    } else {
+        $lines.Add("<b>Current PS5 &amp; QNB Status</b>")
+    }
     $lines.Add("<b>Last Checked:</b> $(Escape-HtmlText $lastTimeText) ($(Escape-HtmlText $sourceText))")
     $lines.Add("")
     $lines.Add("<b>Active QNB 18/24M Offers Today:</b>")
@@ -270,6 +297,22 @@ function Format-V2FullStatusHtml {
     }
     if ($activeCount -eq 0) { $lines.Add("None today") }
 
+    if ($nbeOn) {
+        $lines.Add("")
+        $lines.Add("<b>Active NBE 18/24M Offers Today:</b>")
+        $nbeActiveCount = 0
+        foreach ($k in $qnbOrder.Keys) {
+            if (-not $nbeQualMap.Contains($k)) { continue }
+            $nbeActiveCount += 1
+            $no = $nbeQualMap[$k]
+            $tStr = ($no.Tenures -split ",") -join "/"
+            $expStr = Format-OfferExpiryShort $no.Expiry
+            $untilPart = if ($expStr -eq "Active") { "active" } else { "until $expStr" }
+            $lines.Add("$(Escape-HtmlText $qnbOrder[$k]) (${tStr}M $(Escape-HtmlText $untilPart))")
+        }
+        if ($nbeActiveCount -eq 0) { $lines.Add("None today") }
+    }
+
     $lines.Add("")
     $lines.Add("<b>Hourly Check:</b>")
 
@@ -285,18 +328,20 @@ function Format-V2FullStatusHtml {
         $storeHead = if ($inStock -and $storeUrl) { "<a href=`"$(Escape-HtmlText $storeUrl)`">$(Escape-HtmlText $label)</a>" } else { Escape-HtmlText $label }
         $lines.Add("- <b>${storeHead}:</b> ${stockStr}$(Escape-HtmlText $priceStr)")
 
+        $qPart = "QNB: No offer"
         if ($qualMap.Contains($k)) {
             $q = $qualMap[$k]
             $tStr = ($q.Tenures -split ",") -join "/"
             $expStr = Format-OfferExpiryShort $q.Expiry
             $qnbNote = if ($expStr -eq "Active") { "${tStr}M active" } else { "${tStr}M active until $expStr" }
-            $lines.Add("<i>(QNB: $(Escape-HtmlText $qnbNote))</i>")
+            $qPart = "QNB: $qnbNote"
             if ($inStock -and $null -ne $price -and $price -ge 30000) {
                 $offered = @($q.Tenures -split "," | ForEach-Object { [int]$_.Trim() })
                 foreach ($tenure in @(24, 18)) {
                     if ($offered -contains $tenure -and ($price / $tenure) -lt 3000.0) {
                         $monthly = [Math]::Round($price / $tenure).ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
-                        $mText = "$(Escape-HtmlText $label) — $(Escape-HtmlText $monthly) EGP/mo (${tenure}M)"
+                        $tag = if ($nbeOn) { "QNB, ${tenure}M" } else { "${tenure}M" }
+                        $mText = "$(Escape-HtmlText $label) — $(Escape-HtmlText $monthly) EGP/mo ($tag)"
                         if ($storeUrl) {
                             $matches.Add("<a href=`"$(Escape-HtmlText $storeUrl)`">$mText</a> ✅")
                         } else {
@@ -308,9 +353,39 @@ function Format-V2FullStatusHtml {
             }
         } elseif ($nqMap.Contains($k)) {
             $tStr = ($nqMap[$k].Tenures -split ",") -join "/"
-            $lines.Add("<i>(QNB: $(Escape-HtmlText $tStr)M only)</i>")
+            $qPart = "QNB: ${tStr}M only"
+        }
+
+        if ($nbeOn) {
+            $nbePart = "NBE: No offer"
+            if ($nbeQualMap.Contains($k)) {
+                $nb = $nbeQualMap[$k]
+                $tStr = ($nb.Tenures -split ",") -join "/"
+                $expStr = Format-OfferExpiryShort $nb.Expiry
+                $nbeNote = if ($expStr -eq "Active") { "${tStr}M active" } else { "${tStr}M active until $expStr" }
+                $nbePart = "NBE: $nbeNote"
+                if ($inStock -and $null -ne $price -and $price -ge 30000) {
+                    $offered = @($nb.Tenures -split "," | ForEach-Object { [int]$_.Trim() })
+                    foreach ($tenure in @(24, 18)) {
+                        if ($offered -contains $tenure -and ($price / $tenure) -lt 3000.0) {
+                            $monthly = [Math]::Round($price / $tenure).ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
+                            $mText = "$(Escape-HtmlText $label) — $(Escape-HtmlText $monthly) EGP/mo (NBE, ${tenure}M)"
+                            if ($storeUrl) {
+                                $matches.Add("<a href=`"$(Escape-HtmlText $storeUrl)`">$mText</a> ✅")
+                            } else {
+                                $matches.Add("$mText ✅")
+                            }
+                            break
+                        }
+                    }
+                }
+            } elseif ($nbeNqMap.Contains($k)) {
+                $tStr = ($nbeNqMap[$k].Tenures -split ",") -join "/"
+                $nbePart = "NBE: ${tStr}M only"
+            }
+            $lines.Add("<i>($(Escape-HtmlText $qPart) | $(Escape-HtmlText $nbePart))</i>")
         } else {
-            $lines.Add("<i>(QNB: No offer)</i>")
+            $lines.Add("<i>($(Escape-HtmlText $qPart))</i>")
         }
     }
 
@@ -410,6 +485,31 @@ function Get-ActiveQnbMap {
     return $map
 }
 
+function Get-ActiveNbeMap {
+    param(
+        [object]$StateObj,
+        [string]$TodayCairo
+    )
+    $map = [ordered]@{}
+    if (-not $StateObj -or -not $StateObj.seen_offers) { return $map }
+    if (-not $StateObj.seen_offers.PSObject.Properties["nbe_dec_2026_18_24m"]) { return $map }
+    $list = $StateObj.seen_offers.nbe_dec_2026_18_24m
+    if (-not $list) { return $map }
+    foreach ($raw in @($list)) {
+        $parts = ([string]$raw).Split(":")
+        if ($parts.Count -lt 3) { continue }
+        $key = $parts[0].Trim()
+        $exp = $parts[1].Trim()
+        $tenures = $parts[2].Trim()
+        if (-not $key -or -not $tenures) { continue }
+        if ($exp -ne "unknown" -and $exp -lt $TodayCairo) { continue }
+        if (-not $map.Contains($key) -or ($exp -ne "unknown" -and ($map[$key].Expiry -eq "unknown" -or $exp -ge $map[$key].Expiry))) {
+            $map[$key] = @{ Expiry = $exp; Tenures = $tenures }
+        }
+    }
+    return $map
+}
+
 function Get-StateChanges {
     param(
         [object]$Prev,
@@ -496,6 +596,24 @@ function Get-StateChanges {
             $changes.Add("QNB ${tStr}M offer active at ${label} (${untilPart})")
         } elseif ($oldOffer -and -not $newOffer) {
             $changes.Add("QNB 18/24M offer ended at ${label}")
+        }
+    }
+
+    if ($EnableNbe -or ($Curr.PSObject.Properties["nbe_enabled"] -and $Curr.nbe_enabled -eq $true)) {
+        $prevN = Get-ActiveNbeMap -StateObj $Prev -TodayCairo $TodayCairo
+        $currN = Get-ActiveNbeMap -StateObj $Curr -TodayCairo $TodayCairo
+        foreach ($k in $qnbOrder.Keys) {
+            $label = $qnbOrder[$k]
+            $oldN = if ($prevN.Contains($k)) { $prevN[$k] } else { $null }
+            $newN = if ($currN.Contains($k)) { $currN[$k] } else { $null }
+            if ($newN -and (-not $oldN -or $newN.Expiry -ne $oldN.Expiry -or $newN.Tenures -ne $oldN.Tenures)) {
+                $tStr = ($newN.Tenures -split ",") -join "/"
+                $expStr = Format-OfferExpiryShort $newN.Expiry
+                $untilPart = if ($expStr -eq "Active") { "active" } else { "until $expStr" }
+                $changes.Add("NBE ${tStr}M offer active at ${label} (${untilPart})")
+            } elseif ($oldN -and -not $newN) {
+                $changes.Add("NBE 18/24M offer ended at ${label}")
+            }
         }
     }
     return $changes.ToArray()
@@ -704,6 +822,7 @@ try {
         $hasChanges = ($changesList.Count -gt 0)
 
         $StateObj | Add-Member -NotePropertyName "previous_check_timestamp" -NotePropertyValue $prevTs -Force
+        $StateObj | Add-Member -NotePropertyName "nbe_enabled" -NotePropertyValue ([bool]$EnableNbe) -Force
         $StateObj | Add-Member -NotePropertyName "last_changes" -NotePropertyValue $changesList -Force
         $StateObj | Add-Member -NotePropertyName "has_changes_from_previous" -NotePropertyValue $hasChanges -Force
         $StateObj | Add-Member -NotePropertyName "last_audit" -NotePropertyValue $AuditObj -Force

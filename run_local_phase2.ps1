@@ -16,7 +16,18 @@ $SingleUrlScript = Join-Path $RepoRoot "fetch_single_url.ps1"
 $CaptureScreenshotScript = Join-Path $RepoRoot "capture_screenshot.ps1"
 $StateFile = Join-Path $RepoRoot "state.json"
 $EnvFile = Join-Path $RepoRoot ".env"
+$ConfigFile = Join-Path $RepoRoot "monitor_config.json"
 $CurlExe = "C:\Windows\System32\curl.exe"
+
+$EnableNbe = $false
+if (Test-Path $ConfigFile) {
+    try {
+        $cfgObj = Get-Content -Path $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($cfgObj -and $cfgObj.PSObject.Properties["enable_nbe_monitoring"]) {
+            $EnableNbe = [bool]$cfgObj.enable_nbe_monitoring
+        }
+    } catch {}
+}
 
 if (-not (Test-Path $PdfDir)) {
     New-Item -ItemType Directory -Path $PdfDir -Force | Out-Null
@@ -454,6 +465,106 @@ foreach ($nUrl in @($Draft.qnb_offers.qnb_news_alerts)) {
 
 $sentFullOrOfferToday = $false
 
+# 1b. Audit NBE Offers (when enable_nbe_monitoring is true in monitor_config.json)
+$nbeQualDec = New-Object System.Collections.Generic.List[string]
+$nbeNonQual = New-Object System.Collections.Generic.List[string]
+$activeNbe = @{}
+$prevNbePageHashes = [ordered]@{}
+$updatedNbeNews = New-Object System.Collections.Generic.List[string]
+$nbePortalUrls = @{
+    "nbe_monthly"  = "https://www.nbe.com.eg/NBE/E/#/EN/ProductCategory?inParams=%7B%22CategoryID%22%3A%22MonthlyOffers%22%7D"
+    "nbe_seasonal" = "https://www.nbe.com.eg/NBE/E/#/EN/ProductCategory?inParams=%7B%22CategoryID%22%3A%22BlackFridayOffers%22%7D"
+}
+$nbePortalLabels = @{
+    "nbe_monthly"  = "NBE Monthly Offers"
+    "nbe_seasonal" = "NBE Seasonal Offers"
+}
+
+if ($EnableNbe -and $Draft.PSObject.Properties["nbe_enabled"] -and $Draft.nbe_enabled -eq $true -and $Draft.PSObject.Properties["nbe_offers"]) {
+    if ($State.seen_offers -and $State.seen_offers.PSObject.Properties["nbe_page_hashes"] -and $State.seen_offers.nbe_page_hashes) {
+        foreach ($nhp in $State.seen_offers.nbe_page_hashes.PSObject.Properties) {
+            $prevNbePageHashes[$nhp.Name] = ([string]$nhp.Value).ToUpperInvariant()
+        }
+    }
+    $nbeHashesSeededFirst = ($prevNbePageHashes.Count -eq 0)
+    if ($Draft.nbe_offers.PSObject.Properties["nbe_page_hashes"] -and $Draft.nbe_offers.nbe_page_hashes) {
+        foreach ($dp in $Draft.nbe_offers.nbe_page_hashes.PSObject.Properties) {
+            $pk = $dp.Name
+            $newH = ([string]$dp.Value).ToUpperInvariant()
+            if (-not $newH) { continue }
+            if ($nbeHashesSeededFirst) {
+                $prevNbePageHashes[$pk] = $newH
+            } elseif ($prevNbePageHashes.Contains($pk) -and $prevNbePageHashes[$pk] -ne $newH) {
+                $pUrl = if ($nbePortalUrls.ContainsKey($pk)) { $nbePortalUrls[$pk] } else { $nbePortalUrls["nbe_monthly"] }
+                $pLabel = if ($nbePortalLabels.ContainsKey($pk)) { $nbePortalLabels[$pk] } else { $pk }
+                $alertsToSend.Add((
+                    "<b>NBE BANK OFFERS PAGE UPDATED!</b>`n" +
+                    "<b>Page:</b> $(Escape-HtmlText $pLabel)`n" +
+                    "National Bank of Egypt just updated its tracked merchant table. Tap below to check the latest 18/24-month 0% offers:`n" +
+                    "<b>Direct NBE Link:</b> $pUrl"
+                ))
+                $verifiedAlertsSent.Add("NBE Offers Page Updated: $pLabel")
+                $prevNbePageHashes[$pk] = $newH
+            } else {
+                $prevNbePageHashes[$pk] = $newH
+            }
+        }
+    }
+
+    $prevNbeDecSet = New-Object System.Collections.Generic.HashSet[string]
+    if ($State.seen_offers -and $State.seen_offers.PSObject.Properties["nbe_dec_2026_18_24m"] -and $State.seen_offers.nbe_dec_2026_18_24m) {
+        foreach ($r in @($State.seen_offers.nbe_dec_2026_18_24m)) { $null = $prevNbeDecSet.Add([string]$r) }
+    }
+    foreach ($raw in @($Draft.nbe_offers.nbe_dec_2026_18_24m)) {
+        $parts = ([string]$raw).Split(":")
+        if ($parts.Count -lt 3) { continue }
+        $mk = $parts[0].Trim(); $exp = $parts[1].Trim()
+        $tens = @($parts[2] -split "," | ForEach-Object { [int]$_.Trim() } | Where-Object { $_ -in @(18, 24) })
+        if ($tens.Count -eq 0 -or ($exp -ne "unknown" -and $exp -lt $TodayCairo)) {
+            $correctionsMade.Add("Removed invalid or expired NBE Dec offer: $raw")
+            continue
+        }
+        $cleanStr = "${mk}:${exp}:$(($tens -join ','))"
+        $nbeQualDec.Add($cleanStr)
+        $chan = ""
+        if ($Draft.nbe_offers.PSObject.Properties["nbe_channels"] -and $Draft.nbe_offers.nbe_channels -and $Draft.nbe_offers.nbe_channels.PSObject.Properties[$mk]) {
+            $chan = [string]$Draft.nbe_offers.nbe_channels.$mk
+        }
+        $activeNbe[$mk] = @{ expiry = $exp; tenures = $tens; channel = $chan }
+        if (-not $prevNbeDecSet.Contains($cleanStr)) {
+            $label = if ($StoreDefaults.Contains($mk)) { $StoreDefaults[$mk].Name } else { $mk }
+            $tLabel = ($tens -join "/") + "M"
+            $alertsToSend.Add("<b>NEW NBE DEC 2026 TRIPLE ZERO OFFER</b>`n<b>Store:</b> $(Escape-HtmlText $label)`n<b>Tenure:</b> $tLabel (0% Interest, 0% Admin Fee, 0% Down)`n<b>Expiry:</b> $exp")
+            $verifiedAlertsSent.Add("New NBE Offer: $label ($tLabel)")
+        }
+    }
+
+    foreach ($raw in @($Draft.nbe_offers.nbe_dec_2026_non_qualifying)) {
+        $parts = ([string]$raw).Split(":")
+        if ($parts.Count -ge 3 -and ($parts[1] -eq "unknown" -or $parts[1] -ge $TodayCairo)) {
+            if (-not $activeNbe.ContainsKey($parts[0].Trim())) {
+                $nbeNonQual.Add([string]$raw)
+            }
+        }
+    }
+
+    $prevNbeNewsSet = New-Object System.Collections.Generic.HashSet[string]
+    if ($State.seen_offers -and $State.seen_offers.PSObject.Properties["nbe_news_alerts"] -and $State.seen_offers.nbe_news_alerts) {
+        foreach ($n in @($State.seen_offers.nbe_news_alerts)) {
+            if ($n -is [string] -and $n.StartsWith("http")) { $null = $prevNbeNewsSet.Add([string]$n) }
+        }
+    }
+    foreach ($n in $prevNbeNewsSet) { $updatedNbeNews.Add($n) }
+    foreach ($nUrl in @($Draft.nbe_offers.nbe_news_alerts)) {
+        $nu = if ($nUrl -is [string]) { $nUrl.Trim() } else { "" }
+        if ($nu -and $nu.StartsWith("http") -and (-not $prevNbeNewsSet.Contains($nu))) {
+            $null = $prevNbeNewsSet.Add($nu)
+            $updatedNbeNews.Add($nu)
+            $alertsToSend.Add("<b>NBE DECEMBER OFFER NEWS HEADS-UP</b>`n<b>Link:</b> $nu")
+        }
+    }
+}
+
 # 2. Independently Audit All 15 Stores (with Live Re-Fetch for every IN STOCK / flipped / price-changed / new-ad store)
 foreach ($storeKey in $StoreDefaults.Keys) {
     $cfg = $StoreDefaults[$storeKey]
@@ -486,7 +597,8 @@ foreach ($storeKey in $StoreDefaults.Keys) {
         $priceChanged = ($null -ne $oldPrice -and $null -ne $finalPrice -and [Math]::Abs($oldPrice - $finalPrice) -ge 1.0)
         $stockFlipped = ($null -ne $prev) -and ($oldIn -ne $finalInStock)
         $hasQnb = $activeQnb.ContainsKey($storeKey)
-        $needsRecheck = ($finalInStock -or $stockFlipped -or $priceChanged -or $isNewAd -or ($hasQnb -and $null -ne $finalUrl -and $finalPrice -ge 30000))
+        $hasNbe = ($EnableNbe -and $activeNbe.ContainsKey($storeKey))
+        $needsRecheck = ($finalInStock -or $stockFlipped -or $priceChanged -or $isNewAd -or (($hasQnb -or $hasNbe) -and $null -ne $finalUrl -and $finalPrice -ge 30000))
 
         if ($needsRecheck -and $finalUrl) {
             $recheckedStores.Add($storeKey)
@@ -530,10 +642,11 @@ foreach ($storeKey in $StoreDefaults.Keys) {
     }
 
     # Evaluate alerts for this store using Phase 2 verified values
-    $lastAlertKey = if ($prev) { $prev.last_alerted_key } else { $null }
-    $earlyAlertKey = if ($prev) { $prev.early_stock_alerted_key } else { $null }
+    $lastAlertKey = if ($prev -and $prev.PSObject.Properties["last_alerted_key"]) { $prev.last_alerted_key } else { $null }
+    $nbeLastAlertKey = if ($prev -and $prev.PSObject.Properties["nbe_last_alerted_key"]) { $prev.nbe_last_alerted_key } else { $null }
+    $earlyAlertKey = if ($prev -and $prev.PSObject.Properties["early_stock_alerted_key"]) { $prev.early_stock_alerted_key } else { $null }
     $prevLowest = if ($prev -and $null -ne $prev.lowest_seen_price_egp) { [double]$prev.lowest_seen_price_egp } else { $null }
-    $lastDropAlerted = if ($prev) { $prev.last_price_drop_alerted_egp } else { $null }
+    $lastDropAlerted = if ($prev -and $prev.PSObject.Properties["last_price_drop_alerted_egp"]) { $prev.last_price_drop_alerted_egp } else { $null }
     $newLowest = $prevLowest
 
     $matchedOffer = $null
@@ -544,6 +657,20 @@ foreach ($storeKey in $StoreDefaults.Keys) {
                 $monthly = [Math]::Round($finalPrice / $tenure, 2)
                 if ($monthly -lt 3000.0) {
                     $matchedOffer = @{ tenure = $tenure; monthly = $monthly; expiry = $q.expiry }
+                    break
+                }
+            }
+        }
+    }
+
+    $nbeMatchedOffer = $null
+    if ($EnableNbe -and $finalInStock -and $null -ne $finalPrice -and $finalPrice -ge 30000 -and $activeNbe.ContainsKey($storeKey)) {
+        $nb = $activeNbe[$storeKey]
+        foreach ($tenure in @(24, 18)) {
+            if ($nb.tenures -contains $tenure) {
+                $monthly = [Math]::Round($finalPrice / $tenure, 2)
+                if ($monthly -lt 3000.0) {
+                    $nbeMatchedOffer = @{ tenure = $tenure; monthly = $monthly; expiry = $nb.expiry; channel = $nb.channel }
                     break
                 }
             }
@@ -580,22 +707,57 @@ foreach ($storeKey in $StoreDefaults.Keys) {
                 $branchReminder
             )
             $photoAlertsToSend.Add(@{ StoreKey = $storeKey; StoreName = $cfg.Name; Url = $finalUrl; Caption = $fullCaption })
-            $verifiedAlertsSent.Add("Full Match: $($cfg.Name) ($priceFmt EGP, $($matchedOffer.tenure)M)")
+            $verifiedAlertsSent.Add("Full Match (QNB): $($cfg.Name) ($priceFmt EGP, $($matchedOffer.tenure)M)")
         }
-    } elseif ($finalInStock -and $null -ne $finalPrice -and $finalPrice -ge 30000 -and $finalPrice -lt 54000) {
+    }
+
+    if ($nbeMatchedOffer) {
+        $nak = "nbe:${storeKey}:$([int]$finalPrice):$($nbeMatchedOffer.tenure)"
+        if ($nak -ne $nbeLastAlertKey) {
+            $nbeLastAlertKey = $nak
+            $sentFullOrOfferToday = $true
+            $priceFmt = $finalPrice.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
+            $moFmt = $nbeMatchedOffer.monthly.ToString("N2", [System.Globalization.CultureInfo]::InvariantCulture)
+            $nbeBranchNote = ""
+            if ($nbeMatchedOffer.channel -match "(?i)branch" -and (-not ($nbeMatchedOffer.channel -match "(?i)online"))) {
+                $nbeBranchNote = "`n4. Branch reminder: NBE lists this offer for branches only — call the store to confirm Alexandria branch stock first."
+            }
+            $nbeCaption = (
+                "<b>PS5 SLIM DISC 1TB IN STOCK + NBE TRIPLE ZERO</b>`n" +
+                "<b>Store:</b> $(Escape-HtmlText $cfg.Name)`n" +
+                "<b>Availability:</b> $(Escape-HtmlText $finalChannel)`n" +
+                "<b>Model:</b> $(Escape-HtmlText $finalModel)`n" +
+                "<b>Price:</b> $priceFmt EGP`n" +
+                "<b>NBE Tenure:</b> $($nbeMatchedOffer.tenure) months (0% Interest, 0% Admin Fee, 0% Down)`n" +
+                "<b>Monthly Payment:</b> $moFmt EGP/month`n" +
+                "<b>Offer Expiry:</b> $($nbeMatchedOffer.expiry)`n" +
+                "<b>Product URL:</b> $finalUrl`n`n" +
+                "<b>Quick Buy Checklist:</b>`n" +
+                "1. Confirm the box says brand-new PS5 Slim Disc (CD) 1TB (not Digital or 825GB).`n" +
+                "2. Pay with an eligible National Bank of Egypt (NBE) credit card.`n" +
+                "3. Ask for NBE Ahly Installments (0% interest &amp; 0% admin fee) before paying (or verify via 19623)." +
+                $nbeBranchNote
+            )
+            $photoAlertsToSend.Add(@{ StoreKey = $storeKey; StoreName = $cfg.Name; Url = $finalUrl; Caption = $nbeCaption })
+            $verifiedAlertsSent.Add("Full Match (NBE): $($cfg.Name) ($priceFmt EGP, $($nbeMatchedOffer.tenure)M)")
+        }
+    }
+
+    if ((-not $matchedOffer) -and (-not $nbeMatchedOffer) -and $finalInStock -and $null -ne $finalPrice -and $finalPrice -ge 30000 -and $finalPrice -lt 54000) {
         $ek = "${storeKey}:$([int]$finalPrice)"
         if ($ek -ne $earlyAlertKey) {
             $earlyAlertKey = $ek
             $priceFmt = $finalPrice.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
             $est18 = [Math]::Round($finalPrice / 18.0).ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
             $est24 = [Math]::Round($finalPrice / 24.0).ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
+            $bankTag = if ($EnableNbe) { "QNB/NBE" } else { "QNB" }
             $alertsToSend.Add((
-                "<b>EARLY STOCK HEADS-UP (Pending QNB 18/24M Offer)</b>`n" +
+                "<b>EARLY STOCK HEADS-UP (Pending $bankTag 18/24M Offer)</b>`n" +
                 "<b>Store:</b> $(Escape-HtmlText $cfg.Name)`n" +
                 "<b>Availability:</b> $(Escape-HtmlText $finalChannel)`n" +
                 "<b>Model:</b> $(Escape-HtmlText $finalModel)`n" +
                 "<b>Price:</b> $priceFmt EGP (under 54,000 EGP)`n" +
-                "<b>If QNB adds 18M/24M:</b> $est18 EGP/mo (18M) or $est24 EGP/mo (24M)`n" +
+                "<b>If $bankTag adds 18M/24M:</b> $est18 EGP/mo (18M) or $est24 EGP/mo (24M)`n" +
                 "<b>Product URL:</b> $finalUrl"
             ))
             $verifiedAlertsSent.Add("Early Stock: $($cfg.Name) ($priceFmt EGP)")
@@ -630,6 +792,7 @@ foreach ($storeKey in $StoreDefaults.Keys) {
         last_price_drop_alerted_egp = $lastDropAlerted
         in_stock                    = $finalInStock
         last_alerted_key            = $lastAlertKey
+        nbe_last_alerted_key        = $nbeLastAlertKey
         early_stock_alerted_key     = $earlyAlertKey
     }) -Force
 }
@@ -723,6 +886,13 @@ $State.seen_offers.qnb_dec_2026_non_qualifying = (New-SortedUniqueList $nonQual)
 $State.seen_offers.qnb_news_alerts = (New-SortedUniqueList $updatedNews)
 $State.seen_offers | Add-Member -NotePropertyName "qnb_pdf_hashes" -NotePropertyValue $prevPdfHashes -Force
 $State.seen_offers | Add-Member -NotePropertyName "qnb_known_doc_links" -NotePropertyValue (New-SortedUniqueList $prevKnownDocLinks) -Force
+$State | Add-Member -NotePropertyName "nbe_enabled" -NotePropertyValue ([bool]$EnableNbe) -Force
+if ($EnableNbe) {
+    $State.seen_offers | Add-Member -NotePropertyName "nbe_dec_2026_18_24m" -NotePropertyValue (New-SortedUniqueList $nbeQualDec) -Force
+    $State.seen_offers | Add-Member -NotePropertyName "nbe_dec_2026_non_qualifying" -NotePropertyValue (New-SortedUniqueList $nbeNonQual) -Force
+    $State.seen_offers | Add-Member -NotePropertyName "nbe_news_alerts" -NotePropertyValue (New-SortedUniqueList $updatedNbeNews) -Force
+    $State.seen_offers | Add-Member -NotePropertyName "nbe_page_hashes" -NotePropertyValue $prevNbePageHashes -Force
+}
 $State | Add-Member -NotePropertyName "consecutive_store_failures" -NotePropertyValue $failCounts -Force
 $State | Add-Member -NotePropertyName "store_failure_alerted_date" -NotePropertyValue $failAlertDates -Force
 $State.pending_github_alert = $false

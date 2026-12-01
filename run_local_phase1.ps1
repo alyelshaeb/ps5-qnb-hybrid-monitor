@@ -11,6 +11,17 @@ $PdfDir = Join-Path $LogDir "qnb_pdfs"
 $SnapshotFile = Join-Path $LogDir "latest_snapshot.txt"
 $DraftFile = Join-Path $LogDir "phase1_draft.json"
 $StateFile = Join-Path $RepoRoot "state.json"
+$ConfigFile = Join-Path $RepoRoot "monitor_config.json"
+
+$EnableNbe = $false
+if (Test-Path $ConfigFile) {
+    try {
+        $cfgObj = Get-Content -Path $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($cfgObj -and $cfgObj.PSObject.Properties["enable_nbe_monitoring"]) {
+            $EnableNbe = [bool]$cfgObj.enable_nbe_monitoring
+        }
+    } catch {}
+}
 
 $StoreConfig = [ordered]@{
     "dubai_phone"    = @{ Name = "Dubai Phone"; DirectUrl = "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)"; SearchUrl = "https://www.dubaiphone.net/en/shop?search=playstation+5" }
@@ -145,6 +156,145 @@ function Parse-QnbOfferSnippet {
         is_nov_2026        = $isNov2026
         expiry             = $expiry
         qualifies_18_24    = ($tenures.Count -gt 0 -and $strictTripleZero)
+    }
+}
+
+function Resolve-NbeMerchantKey {
+    param([string]$RawName)
+    if (-not $RawName) { return $null }
+    $norm = ([regex]::Replace($RawName.ToLower(), "\s+", " ")).Trim()
+    if (-not $norm -or $norm.Contains("cairo trading")) { return $null }
+    if ($norm.Contains("dubai phone")) { return "dubai_phone" }
+    if ($norm.Contains("vodafone")) { return "vodafone_egypt" }
+    if ($norm -eq "2b" -or $norm.Contains("2b egypt") -or [regex]::IsMatch($norm, "\b2b\b")) { return "2b_egypt" }
+    if ($norm -eq "dream" -or $norm.Contains("dream 2000")) { return "dream_2000" }
+    if ($norm -match "\bb[\s.\-]?tech\b") { return "btech" }
+    if ($norm -eq "raya" -or $norm.Contains("raya shop") -or [regex]::IsMatch($norm, "\braya\b")) { return "raya" }
+    if ($norm.Contains("amazon")) { return "amazon_eg" }
+    if ($norm -eq "noon" -or [regex]::IsMatch($norm, "\bnoon\b")) { return "noon_eg" }
+    if ($norm.Contains("cairo sales")) { return "cairo_sales" }
+    if ($norm.Contains("games2egypt") -or $norm.Contains("games 2 egypt")) { return "games2egypt" }
+    if ($norm.Contains("games world")) { return "games_world_eg" }
+    if ($norm.Contains("elghazawy") -or $norm.Contains("el ghazawy") -or $norm.Contains("ghazawy")) { return "elghazawy" }
+    if ($norm.Contains("raneen")) { return "raneen" }
+    if ($norm.Contains("miami center")) { return "miami_center" }
+    if ($norm.Contains("carrefour")) { return "carrefour_eg" }
+    if ($norm.Contains("switch plus")) { return "switch_plus" }
+    if ($norm.Contains("abdelaziz") -or $norm.Contains("abdel aziz")) { return "abdelaziz_stores" }
+    if ($norm.Contains("mobilaty")) { return "mobilaty" }
+    return $null
+}
+
+function Parse-NbeExpiry {
+    param([string]$Text)
+    if (-not $Text) { return "unknown" }
+    $lower = ([regex]::Replace($Text.ToLower(), "\s+", " ")).Trim()
+    $monthMap = @{
+        "jan" = 1; "january" = 1; "feb" = 2; "february" = 2; "mar" = 3; "march" = 3;
+        "apr" = 4; "april" = 4; "may" = 5; "jun" = 6; "june" = 6;
+        "jul" = 7; "july" = 7; "aug" = 8; "august" = 8; "sep" = 9; "sept" = 9; "september" = 9;
+        "oct" = 10; "october" = 10; "nov" = 11; "november" = 11; "dec" = 12; "december" = 12
+    }
+    $mEnd = [regex]::Match($lower, "(?:until|to)\s+(?:the\s+)?end\s+of\s+([a-z]+)\s*,?\s*(20\d{2})")
+    if ($mEnd.Success -and $monthMap.ContainsKey($mEnd.Groups[1].Value)) {
+        $mo = [int]$monthMap[$mEnd.Groups[1].Value]
+        $yr = [int]$mEnd.Groups[2].Value
+        $days = [DateTime]::DaysInMonth($yr, $mo)
+        return ("{0:D4}-{1:D2}-{2:D2}" -f $yr, $mo, $days)
+    }
+    $mSlash = [regex]::Match($lower, "(?:until|to)\s+(\d{1,2})[/\-.](\d{1,2})[/\-.](20\d{2})")
+    if ($mSlash.Success) {
+        $d = [int]$mSlash.Groups[1].Value; $mo = [int]$mSlash.Groups[2].Value; $yr = [int]$mSlash.Groups[3].Value
+        if ($mo -ge 1 -and $mo -le 12 -and $d -ge 1 -and $d -le 31) {
+            return ("{0:D4}-{1:D2}-{2:D2}" -f $yr, $mo, $d)
+        }
+    }
+    $mDayMo = [regex]::Match($lower, "(?:until|to)\s+(?:the\s+)?(\d{1,2})\s+([a-z]+)\s*,?\s*(20\d{2})")
+    if ($mDayMo.Success -and $monthMap.ContainsKey($mDayMo.Groups[2].Value)) {
+        $d = [int]$mDayMo.Groups[1].Value; $mo = [int]$monthMap[$mDayMo.Groups[2].Value]; $yr = [int]$mDayMo.Groups[3].Value
+        if ($d -ge 1 -and $d -le 31) {
+            return ("{0:D4}-{1:D2}-{2:D2}" -f $yr, $mo, $d)
+        }
+    }
+    $mMoDay = [regex]::Match($lower, "(?:until|to)\s+([a-z]+)\s+(\d{1,2})\s*,?\s*(20\d{2})")
+    if ($mMoDay.Success -and $monthMap.ContainsKey($mMoDay.Groups[1].Value)) {
+        $mo = [int]$monthMap[$mMoDay.Groups[1].Value]; $d = [int]$mMoDay.Groups[2].Value; $yr = [int]$mMoDay.Groups[3].Value
+        if ($d -ge 1 -and $d -le 31) {
+            return ("{0:D4}-{1:D2}-{2:D2}" -f $yr, $mo, $d)
+        }
+    }
+    if ([regex]::IsMatch($lower, "(?:until|valid)\s+(?:through\s+)?dec(?:ember)?\s+31\b")) {
+        return "2026-12-31"
+    }
+    return "unknown"
+}
+
+function Parse-NbeOfferSnippet {
+    param(
+        [string]$Text,
+        [string]$MerchantKey,
+        [string]$SourceUrl,
+        [string]$EligibleCards = "",
+        [string]$Channel = ""
+    )
+    $lower = ([regex]::Replace(($Text + "").ToLower(), "\s+", " ")).Trim()
+    $cardsLower = ([regex]::Replace(($EligibleCards + "").ToLower(), "\s+", " ")).Trim()
+    if (-not $cardsLower) { $cardsLower = $lower }
+
+    $tenures = @()
+    foreach ($t in @(18, 24)) {
+        if (Test-TenureMention -LowerText $lower -Months $t) { $tenures += $t }
+    }
+    $allTenures = New-Object System.Collections.Generic.List[int]
+    foreach ($t in $tenures) { $allTenures.Add($t) }
+    foreach ($t in @(6, 12)) {
+        if (Test-TenureMention -LowerText $lower -Months $t) { $allTenures.Add($t) }
+    }
+
+    $hasZeroInterest = [regex]::IsMatch($lower, "0%\s*(?:interest|profit)|zero\s+interest|no\s+interest|without\s+interest|بدون\s+فوائد")
+    $hasZeroAdmin = [regex]::IsMatch($lower, "0%\s*admin(?:istrative)?\s*fees?|zero\s+interest\s*/\s*(?:zero\s+)?admin(?:istrative)?\s*fees?|zero\s+admin(?:istrative)?\s*fees?|without\s+admin(?:istrative)?\s*fees?|no\s+admin(?:istrative)?\s*fees?|0%\s*fees|بدون\s+مصاريف")
+    $hasZeroDown = [regex]::IsMatch($lower, "0%\s*down\s*payment|zero\s+interest\s*/\s*(?:zero\s+)?admin(?:istrative)?\s*fees?\s*/\s*(?:zero\s+)?down\s*payment|zero\s+down\s*payment|without\s+down\s*payment|no\s+down\s*payment|0%\s*downpayment|بدون\s+مقدم")
+    $hasAppliedFee = [regex]::IsMatch($lower, "administrative fees are applied|admin fees are applied|admin fees apply|with admin(?:istrative)? fees|(?:[1-9]\d*(?:\.\d+)?%)\s*admin(?:istrative)?\s*fees?")
+
+    # Split 6M-only Triple Zero guard (e.g. "Pay in 6 monthly installments with Triple Zero ... Or up to 18 months ...")
+    $hasSplit6mOnly = $false
+    $splitMatch = [regex]::Match($lower, "(?:or\s+pay\s+in\s+installments\s+for\s+)?up\s+to\s+(?:18|24)\s+months?(.*)$")
+    if ($splitMatch.Success -and ($allTenures -contains 6)) {
+        $tailClause = $splitMatch.Groups[1].Value
+        $tailHasZeroAdmin = [regex]::IsMatch($tailClause, "0%\s*(?:admin(?:istrative)?\s*)?fees?|zero\s+admin|without\s+admin|no\s+admin|triple\s*zero")
+        if (-not $tailHasZeroAdmin) {
+            $hasSplit6mOnly = $true
+        }
+    }
+
+    $onlyPoints = $cardsLower.Contains("nbe points") -and (-not $cardsLower.Contains("credit")) -and (-not $cardsLower.Contains("all nbe"))
+    $onlyDebit = $cardsLower.Contains("debit card") -and (-not $cardsLower.Contains("credit")) -and (-not $cardsLower.Contains("all nbe"))
+    $creditCardOk = (-not $onlyPoints) -and (-not $onlyDebit)
+
+    $expiry = Parse-NbeExpiry -Text $lower
+    $strictTripleZero = ($hasZeroInterest -and $hasZeroAdmin -and ($hasZeroDown -or $lower.Contains("triple zero") -or $lower.Contains("zero interest / admin")) -and (-not $hasAppliedFee) -and (-not $hasSplit6mOnly) -and $creditCardOk)
+    $qualifies = ($tenures.Count -gt 0 -and $strictTripleZero)
+
+    # If 18/24 had fees disclaimer while 6M Triple Zero is valid (Dubai Phone /en/nbe), preserve 6M as non-qualifying
+    $nonQualTenures = @()
+    if (-not $qualifies) {
+        if ($hasAppliedFee -or $hasSplit6mOnly) {
+            if ($allTenures -contains 6) { $nonQualTenures = @(6) }
+        } else {
+            $nonQualTenures = @($allTenures | Where-Object { $_ -ne 18 -and $_ -ne 24 })
+        }
+    }
+
+    return @{
+        merchant_key           = $MerchantKey
+        url                    = $SourceUrl
+        channel                = $Channel
+        tenures                = @($tenures | Sort-Object -Unique)
+        all_tenures            = @($allTenures | Sort-Object -Unique)
+        non_qualifying_tenures = @($nonQualTenures | Sort-Object -Unique)
+        strict_triple_zero     = $strictTripleZero
+        expiry                 = $expiry
+        qualifies_18_24        = $qualifies
     }
 }
 
@@ -355,6 +505,9 @@ $qnbNewsLines = New-Object System.Collections.Generic.List[string]
 $qnbNewDocLinks = ""
 $qnbAllDocLinksList = New-Object System.Collections.Generic.List[string]
 $qnbBrandNewDocLinksList = New-Object System.Collections.Generic.List[string]
+$nbePortalBlocks = @{}
+$nbePageBlocks = @{}
+$nbeNewsLines = New-Object System.Collections.Generic.List[string]
 
 $currentSection = ""
 $currentBlock = $null
@@ -387,9 +540,28 @@ foreach ($line in $SnapLines) {
         $currentBlock = $b
         continue
     }
+    if ($line -match '^--- NBE_PORTAL: ([^\s]+) \((.+)\) ---$') {
+        $pKey = $matches[1].Trim()
+        $b = @{ Key = $pKey; Url = $matches[2].Trim(); FetchStatus = ""; NBE_Target_Rows_Hash = ""; Rows = (New-Object System.Collections.Generic.List[string]) }
+        $nbePortalBlocks[$pKey] = $b
+        $currentBlock = $b
+        continue
+    }
+    if ($line -match '^--- NBE_PAGE: ([^\s]+) \((.+)\) ---$') {
+        $nKey = $matches[1].Trim()
+        $b = @{ Key = $nKey; Url = $matches[2].Trim(); FetchStatus = ""; NBE_Context = "" }
+        $nbePageBlocks[$nKey] = $b
+        $currentBlock = $b
+        continue
+    }
 
-    if ($currentBlock -ne $null -and $line -match '^(ParentStore|FetchStatus|Title|JsonLd|Price_Stock_Signals|PS5_Console_Candidates|Alexandria_Branch_Matches|VisibleText|QNB_Context): (.*)$') {
+    if ($currentBlock -ne $null -and $line -match '^(ParentStore|FetchStatus|Title|JsonLd|Price_Stock_Signals|PS5_Console_Candidates|Alexandria_Branch_Matches|VisibleText|QNB_Context|NBE_Context|NBE_Target_Rows_Hash): (.*)$') {
         $currentBlock[$matches[1]] = $matches[2].Trim()
+        continue
+    }
+    if ($currentBlock -ne $null -and $currentSection -eq "NBE OFFICIAL INSTALLMENT PORTALS" -and $line -match '^NBE_ROW: (.*)$') {
+        $rVal = $matches[1].Trim()
+        if ($rVal -and $rVal -ne "None") { $currentBlock.Rows.Add($rVal) }
         continue
     }
     if ($currentSection -eq "QNB MAIN INSTALLMENT PAGE" -and $line -match '^QNB_New_Doc_Links: (.*)$') {
@@ -420,6 +592,8 @@ foreach ($line in $SnapLines) {
         }
     } elseif ($currentSection -eq "QNB DECEMBER 2026 NEWS HEADLINES" -and $line.StartsWith("News:") -and (-not $line.Contains("No QNB December 2026"))) {
         $qnbNewsLines.Add($line)
+    } elseif ($currentSection -eq "NBE DECEMBER 2026 NEWS HEADLINES" -and $line.StartsWith("News:") -and (-not $line.Contains("No NBE December 2026"))) {
+        $nbeNewsLines.Add($line)
     }
 }
 
@@ -493,6 +667,108 @@ $newsAlertUrls = New-Object System.Collections.Generic.List[string]
 foreach ($nl in $qnbNewsLines) {
     $parts = $nl -split "\|"
     if ($parts.Count -ge 3) { $newsAlertUrls.Add($parts[2].Trim()) }
+}
+
+# Build NBE Offers (isolated from QNB, controlled by monitor_config.json -> enable_nbe_monitoring)
+$nbeQualDecSet = New-Object System.Collections.Generic.HashSet[string]
+$nbeNonQualMap = @{}
+$activeNbeStoreOffers = @{}
+$nbePageHashes = [ordered]@{}
+$nbeChannels = [ordered]@{}
+$nbeNewsAlertUrls = New-Object System.Collections.Generic.List[string]
+$nbeEvidenceNotes = New-Object System.Collections.Generic.List[string]
+
+if ($EnableNbe) {
+    $nbePortalOkCount = 0
+    $nbePageOkCount = 0
+
+    foreach ($pk in $nbePortalBlocks.Keys) {
+        $pb = $nbePortalBlocks[$pk]
+        if ($pb.FetchStatus -eq "OK") {
+            $nbePortalOkCount += 1
+            if ($pb.NBE_Target_Rows_Hash) {
+                $nbePageHashes[$pk] = ([string]$pb.NBE_Target_Rows_Hash).ToUpperInvariant()
+            }
+            $nbeEvidenceNotes.Add("${pk}:ok($($pb.Rows.Count)rows)")
+            foreach ($rowLine in $pb.Rows) {
+                $cols = @($rowLine -split '\s*\|\s*')
+                if ($cols.Count -lt 2) { continue }
+                $mKey = Resolve-NbeMerchantKey -RawName $cols[0]
+                if (-not $mKey) { continue }
+                $details = if ($cols.Count -ge 2) { $cols[1] } else { "" }
+                $cards = if ($cols.Count -ge 3) { $cols[2] } else { "" }
+                $validity = if ($cols.Count -ge 4) { $cols[3] } else { "" }
+                $channel = if ($cols.Count -ge 5) { $cols[4] } else { "" }
+                $parsedN = Parse-NbeOfferSnippet -Text "$details $validity" -MerchantKey $mKey -SourceUrl $pb.Url -EligibleCards $cards -Channel $channel
+                if ($parsedN.expiry -eq "unknown" -or $parsedN.expiry -ge $TodayCairo) {
+                    if ($parsedN.qualifies_18_24) {
+                        $entryStr = "${mKey}:$($parsedN.expiry):$(($parsedN.tenures -join ','))"
+                        $null = $nbeQualDecSet.Add($entryStr)
+                        $activeNbeStoreOffers[$mKey] = @{ expiry = $parsedN.expiry; tenures = $parsedN.tenures; channel = $channel }
+                        if ($channel) { $nbeChannels[$mKey] = $channel }
+                    } elseif ($parsedN.non_qualifying_tenures.Count -gt 0) {
+                        $nbeNonQualMap[$mKey] = "${mKey}:$($parsedN.expiry):$(($parsedN.non_qualifying_tenures -join ','))"
+                    }
+                }
+            }
+        } else {
+            $nbeEvidenceNotes.Add("${pk}:$($pb.FetchStatus)")
+        }
+    }
+
+    $storeNbeKeyMap = @{ "dubai_phone_nbe" = "dubai_phone"; "raya_nbe" = "raya"; "2b_nbe" = "2b_egypt"; "dream_2000_nbe" = "dream_2000" }
+    foreach ($nk in $nbePageBlocks.Keys) {
+        $nb = $nbePageBlocks[$nk]
+        if ($nb.FetchStatus -eq "OK") {
+            $nbePageOkCount += 1
+            if ($nb.NBE_Context -and (-not $nb.NBE_Context.StartsWith("No NBE mention"))) {
+                $mKey = $storeNbeKeyMap[$nk]
+                if ($mKey) {
+                    $parsedSn = Parse-NbeOfferSnippet -Text $nb.NBE_Context -MerchantKey $mKey -SourceUrl $nb.Url
+                    if ($parsedSn.expiry -eq "unknown" -or $parsedSn.expiry -ge $TodayCairo) {
+                        if ($parsedSn.qualifies_18_24) {
+                            $entryStr = "${mKey}:$($parsedSn.expiry):$(($parsedSn.tenures -join ','))"
+                            $null = $nbeQualDecSet.Add($entryStr)
+                            $activeNbeStoreOffers[$mKey] = @{ expiry = $parsedSn.expiry; tenures = $parsedSn.tenures; channel = "" }
+                        } elseif ($parsedSn.non_qualifying_tenures.Count -gt 0 -and (-not $activeNbeStoreOffers.ContainsKey($mKey))) {
+                            $nbeNonQualMap[$mKey] = "${mKey}:$($parsedSn.expiry):$(($parsedSn.non_qualifying_tenures -join ','))"
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if ($nbePortalOkCount -eq 0 -and $nbePageOkCount -eq 0 -and $StateObj.seen_offers) {
+        if ($StateObj.seen_offers.PSObject.Properties["nbe_dec_2026_18_24m"]) {
+            foreach ($raw in @($StateObj.seen_offers.nbe_dec_2026_18_24m)) {
+                $parts = ([string]$raw).Split(":")
+                if ($parts.Count -ge 3 -and ($parts[1] -eq "unknown" -or $parts[1] -ge $TodayCairo)) {
+                    $null = $nbeQualDecSet.Add([string]$raw)
+                    $activeNbeStoreOffers[$parts[0]] = @{ expiry = $parts[1]; tenures = @($parts[2] -split "," | ForEach-Object { [int]$_ }) }
+                }
+            }
+        }
+        if ($StateObj.seen_offers.PSObject.Properties["nbe_dec_2026_non_qualifying"]) {
+            foreach ($raw in @($StateObj.seen_offers.nbe_dec_2026_non_qualifying)) {
+                $parts = ([string]$raw).Split(":")
+                if ($parts.Count -ge 3 -and ($parts[1] -eq "unknown" -or $parts[1] -ge $TodayCairo) -and (-not $activeNbeStoreOffers.ContainsKey($parts[0]))) {
+                    $nbeNonQualMap[$parts[0]] = [string]$raw
+                }
+            }
+        }
+    }
+
+    foreach ($nl in $nbeNewsLines) {
+        $parts = $nl -split "\|"
+        if ($parts.Count -ge 3) { $nbeNewsAlertUrls.Add($parts[2].Trim()) }
+    }
+}
+$nbeNonQualSet = New-Object System.Collections.Generic.HashSet[string]
+foreach ($nqk in $nbeNonQualMap.Keys) {
+    if (-not $activeNbeStoreOffers.ContainsKey($nqk)) {
+        $null = $nbeNonQualSet.Add($nbeNonQualMap[$nqk])
+    }
 }
 
 # Evaluate all 15 stores across Direct, Saved, NEW_AD_CANDIDATE, and Noon search fallback
@@ -685,6 +961,15 @@ $draft = [ordered]@{
         qnb_dec_2026_non_qualifying = (New-CleanStringList $nonQualSet)
         qnb_news_alerts             = (New-CleanStringList $newsAlertUrls)
         evidence_notes              = ($evidenceNotes -join " | ")
+    }
+    nbe_enabled                  = [bool]$EnableNbe
+    nbe_offers                   = [ordered]@{
+        nbe_dec_2026_18_24m         = (New-CleanStringList $nbeQualDecSet)
+        nbe_dec_2026_non_qualifying = (New-CleanStringList $nbeNonQualSet)
+        nbe_news_alerts             = (New-CleanStringList $nbeNewsAlertUrls)
+        nbe_page_hashes             = $nbePageHashes
+        nbe_channels                = $nbeChannels
+        evidence_notes              = ($nbeEvidenceNotes -join " | ")
     }
     stores                       = $draftStores
     proposed_matches             = $proposedMatches

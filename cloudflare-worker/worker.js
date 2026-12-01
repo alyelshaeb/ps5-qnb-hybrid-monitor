@@ -230,24 +230,41 @@ function getActiveQnbMaps(state, todayCairo) {
   return { qualifying, nonQualifying };
 }
 
+function getActiveNbeMaps(state, todayCairo) {
+  const qualifying = parseOfferEntries(state?.seen_offers?.nbe_dec_2026_18_24m, todayCairo);
+  const nonQualifying = parseOfferEntries(state?.seen_offers?.nbe_dec_2026_non_qualifying, todayCairo);
+  for (const k of qualifying.keys()) {
+    nonQualifying.delete(k);
+  }
+  return { qualifying, nonQualifying };
+}
+
 function formatShortNoChangeHtml(state) {
+  const nbeEnabled = Boolean(state?.nbe_enabled);
   const lastTimeText = formatCairoTimestamp(state?.last_run_timestamp, false);
   const sourceText = state?.last_run_source === "laptop" ? "Laptop" : "Online Backup";
+  const title = nbeEnabled
+    ? "<b>Current PS5 &amp; Bank Status (QNB + NBE)</b>"
+    : "<b>Current PS5 &amp; QNB Status</b>";
   return [
-    "<b>Current PS5 &amp; QNB Status</b>",
+    title,
     `<b>Last Checked:</b> ${escapeHtml(lastTimeText)} (${escapeHtml(sourceText)})`,
     "No changes happened from the last update",
   ].join("\n");
 }
 
 function formatFullStatusV2Html(state, nowMs = Date.now()) {
+  const nbeEnabled = Boolean(state?.nbe_enabled);
   const todayCairo = getTodayCairoDate(nowMs);
   const lastTimeText = formatCairoTimestamp(state?.last_run_timestamp, false);
   const sourceText = state?.last_run_source === "laptop" ? "Laptop" : "Online Backup";
   const { qualifying, nonQualifying } = getActiveQnbMaps(state, todayCairo);
+  const nbeMaps = nbeEnabled
+    ? getActiveNbeMaps(state, todayCairo)
+    : { qualifying: new Map(), nonQualifying: new Map() };
 
   const lines = [
-    "<b>Current PS5 &amp; QNB Status</b>",
+    nbeEnabled ? "<b>Current PS5 &amp; Bank Status (QNB + NBE)</b>" : "<b>Current PS5 &amp; QNB Status</b>",
     `<b>Last Checked:</b> ${escapeHtml(lastTimeText)} (${escapeHtml(sourceText)})`,
     "",
     "<b>Active QNB 18/24M Offers Today:</b>",
@@ -265,6 +282,24 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
   }
   if (activeCount === 0) {
     lines.push("None today");
+  }
+
+  if (nbeEnabled) {
+    lines.push("");
+    lines.push("<b>Active NBE 18/24M Offers Today:</b>");
+    let nbeActiveCount = 0;
+    for (const [key, label] of QNB_DISPLAY_ORDER) {
+      const offer = nbeMaps.qualifying.get(key);
+      if (!offer) continue;
+      nbeActiveCount += 1;
+      const tenuresStr = offer.tenures.join("/");
+      const expStr = formatExpiryShort(offer.expiry);
+      const untilPart = expStr === "Active" ? "active" : `until ${expStr}`;
+      lines.push(`${escapeHtml(label)} (${tenuresStr}M ${escapeHtml(untilPart)})`);
+    }
+    if (nbeActiveCount === 0) {
+      lines.push("None today");
+    }
   }
 
   lines.push("");
@@ -292,15 +327,14 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
 
     const qOffer = qualifying.get(key);
     const nqOffer = nonQualifying.get(key);
+    let qPart = "QNB: No offer";
     if (qOffer) {
       const tenuresStr = qOffer.tenures.join("/");
       const expStr = formatExpiryShort(qOffer.expiry);
       const qnbNote = expStr === "Active" ? `${tenuresStr}M active` : `${tenuresStr}M active until ${expStr}`;
-      lines.push(`<i>(QNB: ${escapeHtml(qnbNote)})</i>`);
+      qPart = `QNB: ${qnbNote}`;
     } else if (nqOffer) {
-      lines.push(`<i>(QNB: ${escapeHtml(nqOffer.tenures.join("/"))}M only)</i>`);
-    } else {
-      lines.push("<i>(QNB: No offer)</i>");
+      qPart = `QNB: ${nqOffer.tenures.join("/")}M only`;
     }
 
     if (inStock && price !== null && price !== undefined && Number(price) >= 30000 && qOffer) {
@@ -308,7 +342,8 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
       for (const tenure of [24, 18]) {
         if (qOffer.tenures.includes(tenure) && numericPrice / tenure < 3000) {
           const monthly = Math.round(numericPrice / tenure).toLocaleString("en-US");
-          const matchText = `${escapeHtml(label)} — ${escapeHtml(monthly)} EGP/mo (${tenure}M)`;
+          const tag = nbeEnabled ? `QNB, ${tenure}M` : `${tenure}M`;
+          const matchText = `${escapeHtml(label)} — ${escapeHtml(monthly)} EGP/mo (${tag})`;
           matches.push(
             storeUrl
               ? `<a href="${escapeHtml(storeUrl)}">${matchText}</a> ✅`
@@ -317,6 +352,39 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
           break;
         }
       }
+    }
+
+    if (nbeEnabled) {
+      const nOffer = nbeMaps.qualifying.get(key);
+      const nNqOffer = nbeMaps.nonQualifying.get(key);
+      let nPart = "NBE: No offer";
+      if (nOffer) {
+        const tenuresStr = nOffer.tenures.join("/");
+        const expStr = formatExpiryShort(nOffer.expiry);
+        const nbeNote = expStr === "Active" ? `${tenuresStr}M active` : `${tenuresStr}M active until ${expStr}`;
+        nPart = `NBE: ${nbeNote}`;
+      } else if (nNqOffer) {
+        nPart = `NBE: ${nNqOffer.tenures.join("/")}M only`;
+      }
+      lines.push(`<i>(${escapeHtml(qPart)} | ${escapeHtml(nPart)})</i>`);
+
+      if (inStock && price !== null && price !== undefined && Number(price) >= 30000 && nOffer) {
+        const numericPrice = Number(price);
+        for (const tenure of [24, 18]) {
+          if (nOffer.tenures.includes(tenure) && numericPrice / tenure < 3000) {
+            const monthly = Math.round(numericPrice / tenure).toLocaleString("en-US");
+            const matchText = `${escapeHtml(label)} — ${escapeHtml(monthly)} EGP/mo (NBE, ${tenure}M)`;
+            matches.push(
+              storeUrl
+                ? `<a href="${escapeHtml(storeUrl)}">${matchText}</a> ✅`
+                : `${matchText} ✅`
+            );
+            break;
+          }
+        }
+      }
+    } else {
+      lines.push(`<i>(${escapeHtml(qPart)})</i>`);
     }
   }
 
@@ -403,7 +471,7 @@ async function handleTelegramCommand(env, cmd) {
   if (cmd === "check" || cmd === "/check") {
     await sendTelegram(
       env,
-      "Got it! Starting a fresh online check of all 15 stores and QNB Egypt right now — I'll message you back as soon as it finishes (usually 2–4 minutes)."
+      "Got it! Starting a fresh online check of all 15 stores and bank offers right now — I'll message you back as soon as it finishes (usually 2–4 minutes)."
     );
     const res = await dispatchGitHubWorkflow(env, { force: true, notifyStatus: true });
     if (!res.ok) {
@@ -465,7 +533,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.6" });
+      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.7" });
     }
 
     if (request.method === "POST" && url.pathname === "/telegram") {

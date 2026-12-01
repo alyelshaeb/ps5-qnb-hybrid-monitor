@@ -8,6 +8,17 @@ $PdfDir = Join-Path $LogDir "qnb_pdfs"
 $SnapshotFile = Join-Path $LogDir "latest_snapshot.txt"
 $HashFile = Join-Path $LogDir "qnb_pdf_hashes.json"
 $StateFile = Join-Path $RepoRoot "state.json"
+$ConfigFile = Join-Path $RepoRoot "monitor_config.json"
+
+$EnableNbe = $false
+if (Test-Path $ConfigFile) {
+    try {
+        $cfgObj = Get-Content -Path $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($cfgObj -and $cfgObj.PSObject.Properties["enable_nbe_monitoring"]) {
+            $EnableNbe = [bool]$cfgObj.enable_nbe_monitoring
+        }
+    } catch {}
+}
 
 foreach ($d in @($LogDir, $PdfDir)) {
     if (-not (Test-Path $d)) {
@@ -330,6 +341,86 @@ function Extract-QnbContextSnippets {
     return ($snippets -join " ... ")
 }
 
+function Extract-NbeContextSnippets {
+    param(
+        [string]$FullText,
+        [int]$Window = 450
+    )
+    if (-not $FullText) { return "" }
+    $rx = [regex]'(?i)\b(?:nbe|national bank of egypt)\b|ahly|الأهلي'
+    $matches = $rx.Matches($FullText)
+    if ($matches.Count -eq 0) { return "" }
+    $snippets = New-Object System.Collections.Generic.List[string]
+    $lastEnd = -1
+    foreach ($m in $matches) {
+        $start = [Math]::Max(0, $m.Index - $Window)
+        $end = [Math]::Min($FullText.Length, $m.Index + $m.Length + $Window)
+        if ($start -le $lastEnd -and $snippets.Count -gt 0) {
+            $snippets[$snippets.Count - 1] = $snippets[$snippets.Count - 1] + $FullText.Substring($lastEnd, $end - $lastEnd)
+        } else {
+            $snippets.Add($FullText.Substring($start, $end - $start))
+        }
+        $lastEnd = $end
+        if ($snippets.Count -ge 6) { break }
+    }
+    return ($snippets -join " ... ")
+}
+
+function Resolve-SnapshotNbeMerchantKey {
+    param([string]$MerchantCell)
+    if (-not $MerchantCell) { return $null }
+    $norm = ([regex]::Replace($MerchantCell.ToLower(), "\s+", " ")).Trim()
+    if (-not $norm -or $norm.Contains("cairo trading")) { return $null }
+    if ($norm.Contains("dubai phone")) { return "dubai_phone" }
+    if ($norm.Contains("vodafone")) { return "vodafone_egypt" }
+    if ($norm -eq "2b" -or $norm.Contains("2b egypt") -or [regex]::IsMatch($norm, "\b2b\b")) { return "2b_egypt" }
+    if ($norm -eq "dream" -or $norm.Contains("dream 2000")) { return "dream_2000" }
+    if ($norm -match "\bb[\s.\-]?tech\b") { return "btech" }
+    if ($norm -eq "raya" -or $norm.Contains("raya shop") -or [regex]::IsMatch($norm, "\braya\b")) { return "raya" }
+    if ($norm.Contains("amazon")) { return "amazon_eg" }
+    if ($norm -eq "noon" -or [regex]::IsMatch($norm, "\bnoon\b")) { return "noon_eg" }
+    if ($norm.Contains("cairo sales")) { return "cairo_sales" }
+    if ($norm.Contains("games2egypt") -or $norm.Contains("games 2 egypt")) { return "games2egypt" }
+    if ($norm.Contains("games world")) { return "games_world_eg" }
+    if ($norm.Contains("elghazawy") -or $norm.Contains("el ghazawy") -or $norm.Contains("ghazawy")) { return "elghazawy" }
+    if ($norm.Contains("raneen")) { return "raneen" }
+    if ($norm.Contains("miami center")) { return "miami_center" }
+    if ($norm.Contains("carrefour")) { return "carrefour_eg" }
+    if ($norm.Contains("switch plus")) { return "switch_plus" }
+    if ($norm.Contains("abdelaziz") -or $norm.Contains("abdel aziz")) { return "abdelaziz_stores" }
+    if ($norm.Contains("mobilaty")) { return "mobilaty" }
+    return $null
+}
+
+function Extract-NbeTableRows {
+    param([string]$Html)
+    $rowsOut = New-Object System.Collections.Generic.List[string]
+    if (-not $Html) { return @{ Rows = @(); Hash = "" } }
+    foreach ($tr in [regex]::Matches($Html, '(?is)<tr\b[^>]*>(.*?)</tr>')) {
+        $cells = @()
+        foreach ($td in [regex]::Matches($tr.Groups[1].Value, '(?is)<td\b[^>]*>(.*?)</td>')) {
+            $cellTxt = [System.Net.WebUtility]::HtmlDecode(([regex]::Replace($td.Groups[1].Value, '(?is)<[^>]+>', ' ')))
+            $cellTxt = ([regex]::Replace($cellTxt, '\s+', ' ')).Replace('|', '/').Trim()
+            $cells += $cellTxt
+        }
+        if ($cells.Count -lt 2) { continue }
+        $mKey = Resolve-SnapshotNbeMerchantKey -MerchantCell $cells[0]
+        if (-not $mKey) { continue }
+        $rowsOut.Add(($cells -join " | "))
+    }
+    $sorted = @($rowsOut | Sort-Object -Unique)
+    $joined = $sorted -join "`n"
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes($joined)
+        $hashBytes = $sha.ComputeHash($bytes)
+        $hashHex = ([System.BitConverter]::ToString($hashBytes)).Replace("-", "").ToUpperInvariant()
+    } finally {
+        $sha.Dispose()
+    }
+    return @{ Rows = $sorted; Hash = $hashHex }
+}
+
 function Get-RenderedDom {
     param(
         [string]$Url,
@@ -634,6 +725,106 @@ if ($newsAdded -eq 0) {
     $lines.Add("News: No QNB December 2026 installment headlines found in RSS.")
 }
 $lines.Add("")
+
+if ($EnableNbe) {
+    # 4b. NBE Official Installment Portals
+    $nbePortalJobs = @(
+        @{ Key = "nbe_monthly"; Url = "https://www.nbe.com.eg/NBE/E/#/EN/ProductCategory?inParams=%7B%22CategoryID%22%3A%22MonthlyOffers%22%7D"; Timeout = 28000; Budget = 12000; NoFallback = $false; AllowHttp2 = $false },
+        @{ Key = "nbe_seasonal"; Url = "https://www.nbe.com.eg/NBE/E/#/EN/ProductCategory?inParams=%7B%22CategoryID%22%3A%22BlackFridayOffers%22%7D"; Timeout = 28000; Budget = 12000; NoFallback = $false; AllowHttp2 = $false }
+    )
+    $nbePortalHtmlMap = Invoke-ParallelDomBatch -Jobs $nbePortalJobs -BatchSize 2
+    $lines.Add("=== NBE OFFICIAL INSTALLMENT PORTALS ===")
+    foreach ($nj in $nbePortalJobs) {
+        $nHtml = $nbePortalHtmlMap[$nj.Key]
+        $lines.Add("--- NBE_PORTAL: $($nj.Key) ($($nj.Url)) ---")
+        if ($nHtml) {
+            $nRaw = Decode-FullText -Html $nHtml
+            $block = Test-BlockedPage -Html $nHtml -FullText $nRaw
+            if ($block) {
+                $lines.Add("FetchStatus: BLOCKED_OR_ERROR ($block)")
+            } else {
+                $tbl = Extract-NbeTableRows -Html $nHtml
+                $lines.Add("FetchStatus: OK")
+                $lines.Add("NBE_Target_Rows_Hash: $($tbl.Hash)")
+                if ($tbl.Rows.Count -gt 0) {
+                    foreach ($rowLine in $tbl.Rows) {
+                        $lines.Add("NBE_ROW: $rowLine")
+                    }
+                } else {
+                    $lines.Add("NBE_ROW: None")
+                }
+            }
+        } else {
+            $lines.Add("FetchStatus: FAILED_TO_FETCH")
+        }
+    }
+    $lines.Add("")
+
+    # 4c. Store Bank Installment Pages (NBE Context)
+    $storeNbeJobs = @(
+        @{ Key = "dubai_phone_nbe"; Url = "https://www.dubaiphone.net/en/nbe"; Timeout = 24000; Budget = 8000; NoFallback = $false; AllowHttp2 = $false },
+        @{ Key = "raya_nbe"; Url = "https://www.rayashop.com/en/installment-with-nbe-triple-zero"; Timeout = 24000; Budget = 8000; NoFallback = $false; AllowHttp2 = $false }
+    )
+    $storeNbeHtmlMap = Invoke-ParallelDomBatch -Jobs $storeNbeJobs -BatchSize 2
+    $allStoreNbeEntries = @(
+        @{ Key = "dubai_phone_nbe"; Url = "https://www.dubaiphone.net/en/nbe"; Html = $storeNbeHtmlMap["dubai_phone_nbe"] },
+        @{ Key = "raya_nbe"; Url = "https://www.rayashop.com/en/installment-with-nbe-triple-zero"; Html = $storeNbeHtmlMap["raya_nbe"] },
+        @{ Key = "2b_nbe"; Url = "https://2b.com.eg/en/bank-installment"; Html = $storeQnbHtmlMap["2b_qnb"] },
+        @{ Key = "dream_2000_nbe"; Url = "https://dream2000.com/en/pages/new-installment-design"; Html = $storeQnbHtmlMap["dream_2000_qnb"] }
+    )
+    $lines.Add("=== STORE BANK INSTALLMENT PAGES (NBE CONTEXT) ===")
+    foreach ($sn in $allStoreNbeEntries) {
+        $nHtml = $sn.Html
+        $lines.Add("--- NBE_PAGE: $($sn.Key) ($($sn.Url)) ---")
+        if ($nHtml) {
+            $nRaw = Decode-FullText -Html $nHtml
+            $block = Test-BlockedPage -Html $nHtml -FullText $nRaw
+            if ($block) {
+                $lines.Add("FetchStatus: BLOCKED_OR_ERROR ($block)")
+            } else {
+                $nCtx = Extract-NbeContextSnippets -FullText $nRaw -Window 450
+                $lines.Add("FetchStatus: OK")
+                if ($nCtx) { $lines.Add("NBE_Context: $nCtx") } else { $lines.Add("NBE_Context: No NBE mention found on page") }
+            }
+        } else {
+            $lines.Add("FetchStatus: FAILED_TO_FETCH")
+        }
+    }
+    $lines.Add("")
+
+    # 4d. NBE December 2026 News Headlines
+    $lines.Add("=== NBE DECEMBER 2026 NEWS HEADLINES ===")
+    $nbeRssFeeds = @(
+        "https://news.google.com/rss/search?q=%22National+Bank+of+Egypt%22+OR+NBE+installment+0%25+December+2026&hl=en-EG&gl=EG&ceid=EG:en",
+        "https://news.google.com/rss/search?q=%D8%AA%D9%82%D8%B3%D9%8A%D8%B7+%22%D8%A7%D9%84%D8%A8%D9%86%D9%83+%D8%A7%D9%84%D8%A3%D9%87%D9%84%D9%8A%22+%D8%AF%D9%8A%D8%B3%D9%85%D8%A8%D8%B1+2026&hl=ar&gl=EG&ceid=EG:ar"
+    )
+    $nbeNewsAdded = 0
+    foreach ($feed in $nbeRssFeeds) {
+        try {
+            $xmlRaw = (& $CurlExe -sSL --max-time 10 -A $UserAgent $feed 2>$null) -join "`n"
+            if ($xmlRaw) {
+                [xml]$rssXml = $xmlRaw
+                foreach ($item in ($rssXml.rss.channel.item | Select-Object -First 8)) {
+                    $t = "$($item.title)".Trim()
+                    $hasNbe = $t -match "(?i)\b(?:nbe|national bank of egypt)\b|الأهلي"
+                    $hasInst = $t -match "(?i)installment|تقسيط|بدون فوائد|triple zero|ahly installments"
+                    $hasDec = ($t -match "(?i)december|dec|ديسمبر") -or ($t -match "2026" -and $hasInst)
+                    $hasZeroOrStore = $t -match "(?i)0%|zero|بدون فوائد|بدون مصاريف|\b18\b|\b24\b|vodafone|dubai phone|\b2b\b|dream 2000|raya|b\.?tech|amazon|noon|cairo sales|switch plus|games2egypt|elghazawy|raneen|miami center|carrefour|abdelaziz|mobilaty"
+                    if ($hasNbe -and $hasDec -and $hasInst -and $hasZeroOrStore) {
+                        $lines.Add("News: $t | $($item.pubDate) | $($item.link)")
+                        $nbeNewsAdded += 1
+                        if ($nbeNewsAdded -ge 10) { break }
+                    }
+                }
+            }
+        } catch {}
+        if ($nbeNewsAdded -ge 10) { break }
+    }
+    if ($nbeNewsAdded -eq 0) {
+        $lines.Add("News: No NBE December 2026 installment headlines found in RSS.")
+    }
+    $lines.Add("")
+}
 
 # 5. Store Pages: Direct URLs + Saved Discovered URLs + Category/Search Pages across all 12 stores
 $stores = [ordered]@{

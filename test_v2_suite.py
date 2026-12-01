@@ -482,7 +482,79 @@ def main() -> None:
     ok_gw_good, _ = monitor._score_search_candidate("Sony PlayStation 5 Slim Console (Disc Edition) - 1TB", "https://www.gamesworldegypt.com/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty")
     assert ok_gw_good is True
     print("[PASS] Case 17: Raneen Disc 1TB accepted, Carrefour 825GB rejected & URL filter preserves parens while dropping template/category links")
-    print("ALL 17 V2.6 VERIFICATION CASES PASSED.")
+
+    # Case 18: Reversible NBE monitoring (portal row parsing, Nov pruning, Dubai Phone fee-split guard, and off-switch isolation)
+    assert monitor.resolve_nbe_merchant_key("2B") == "2b_egypt"
+    assert monitor.resolve_nbe_merchant_key("Dream") == "dream_2000"
+    assert monitor.resolve_nbe_merchant_key("B-Tech") == "btech"
+    assert monitor.resolve_nbe_merchant_key("Games World Egypt") == "games_world_eg"
+    assert monitor.resolve_nbe_merchant_key("Cairo Trading (Casio)") is None
+
+    nov_nbe_html = """
+    <table>
+      <tr><th>Merchant</th><th>Offer Details</th><th>Eligible cards</th><th>Offer Validity</th><th>Shop through</th></tr>
+      <tr><td>2B</td><td>18 months installment with Zero interest / admin fees / down payment</td><td>Credit Cards</td><td>From 1 November 2026 until end of November 2026</td><td>Branches / Online</td></tr>
+      <tr><td>Dubai Phone</td><td>18 months installment with Zero interest / admin fees / down payment</td><td>Credit Cards</td><td>From 1 November 2026 until end of November 2026</td><td>Branches / Online</td></tr>
+      <tr><td>Dream</td><td>18 months installment with Zero interest / admin fees / down payment</td><td>Credit Cards</td><td>From 1 November 2026 until end of November 2026</td><td>Branches</td></tr>
+      <tr><td>Games World Egypt</td><td>18 months installment with Zero interest / admin fees / down payment</td><td>Credit Cards</td><td>From 1 November 2026 until end of November 2026</td><td>Branches / Online</td></tr>
+      <tr><td>El Ghazawy</td><td>12 months installment with Zero interest / admin fees / down payment</td><td>Credit Cards</td><td>From 1 November 2026 until end of November 2026</td><td>Branches</td></tr>
+      <tr><td>B-Tech</td><td>12 months installment with Zero interest / admin fees / down payment</td><td>Credit Cards</td><td>From 1 November 2026 until end of November 2026</td><td>Branches</td></tr>
+      <tr><td>Cairo Trading (Casio)</td><td>24 months installment with Zero interest / admin fees / down payment</td><td>Credit Cards</td><td>From 1 December 2026 until end of December 2026</td><td>Branches</td></tr>
+    </table>
+    """
+    dec1_date = datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc).date()
+    nov_q, nov_nq, _ = monitor.parse_nbe_portal_table_html(nov_nbe_html, "https://www.nbe.com.eg/test", dec1_date)
+    assert nov_q == [] and nov_nq == [], f"Expected all expired Nov rows & Casio distractor pruned on Dec 1, got q={nov_q} nq={nov_nq}"
+
+    dec_nbe_html = """
+    <table>
+      <tr><td>Dubai Phone</td><td>18 months installment with Zero interest / admin fees / down payment</td><td>Credit Cards</td><td>From 1 December 2026 until end of December 2026</td><td>Branches / Online</td></tr>
+    </table>
+    """
+    dec_q, dec_nq, dec_hash = monitor.parse_nbe_portal_table_html(dec_nbe_html, "https://www.nbe.com.eg/monthly", dec1_date)
+    assert len(dec_q) == 1 and dec_q[0]["merchant_key"] == "dubai_phone" and dec_q[0]["expiry"] == "2026-12-31" and dec_q[0]["tenures"] == [18]
+    assert dec_nq == [] and len(dec_hash) == 64
+
+    dp_live_nbe_text = (
+        "Pay in 6 monthly installments with Triple Zero — 0% interest, 0% down payment, and 0% fees. "
+        "Or pay in installments for up to 18 months with 0% down payment and 0% interest. "
+        "The offer is valid until December 31. Administrative fees are applied and distributed across the monthly online installments."
+    )
+    dp_parsed = monitor.parse_nbe_offer_text(
+        dp_live_nbe_text, "dubai_phone", "Dubai Phone", "https://www.dubaiphone.net/en/nbe"
+    )
+    assert dp_parsed["qualifies_18_24"] is False, "Dubai Phone 18M with admin fees must NOT qualify as Triple Zero"
+    assert dp_parsed["non_qualifying_tenures"] == [6], f"Expected 6M non-qualifying, got {dp_parsed['non_qualifying_tenures']}"
+    assert dp_parsed["expiry"] == "2026-12-31"
+
+    nbe_state_on = copy.deepcopy(base_state)
+    nbe_state_on["nbe_enabled"] = True
+    nbe_state_on["last_run_timestamp"] = "2026-12-01T18:00:00Z"
+    nbe_state_on["previous_check_timestamp"] = "2026-12-01T17:00:00Z"
+    nbe_state_on["seen_offers"]["qnb_nov_2026_18_24m"] = []
+    nbe_state_on["seen_offers"]["qnb_dec_2026_18_24m"] = []
+    nbe_state_on["seen_offers"]["qnb_dec_2026_non_qualifying"] = []
+    nbe_state_on["seen_offers"]["nbe_dec_2026_18_24m"] = ["dubai_phone:2026-12-31:18"]
+    nbe_state_on["seen_offers"]["nbe_dec_2026_non_qualifying"] = ["btech:2026-12-31:12"]
+    nbe_state_on["seen_stock"]["dubai_phone"]["in_stock"] = True
+    nbe_state_on["seen_stock"]["dubai_phone"]["price_egp"] = 51999
+    nbe_msg_on = monitor.format_status_message(nbe_state_on, force_full=True, now=datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc))
+    assert "Current PS5 &amp; Bank Status (QNB + NBE)" in nbe_msg_on
+    assert "Active NBE 18/24M Offers Today:" in nbe_msg_on
+    assert "Dubai Phone (18M until Dec 31)" in nbe_msg_on
+    assert "2,889 EGP/mo (NBE, 18M)" in nbe_msg_on
+
+    nbe_state_off = copy.deepcopy(nbe_state_on)
+    nbe_state_off["nbe_enabled"] = False
+    nbe_msg_off = monitor.format_status_message(nbe_state_off, force_full=True, now=datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc))
+    assert "NBE" not in nbe_msg_off, "Turning off nbe_enabled must hide all NBE text cleanly"
+    assert "Current PS5 &amp; QNB Status" in nbe_msg_off
+    nbe_prev_off = copy.deepcopy(nbe_state_off)
+    nbe_prev_off["seen_offers"]["nbe_dec_2026_18_24m"] = []
+    assert monitor.compute_state_changes(nbe_prev_off, nbe_state_off, "2026-12-01") == []
+
+    print("[PASS] Case 18: NBE table parsing, Nov expiry pruning, Dubai Phone 18M fee guard & one-switch reversibility")
+    print("ALL 18 V2.7 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import calendar
 import copy
 import hashlib
 import html
@@ -13,7 +14,7 @@ import re
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import unquote, urljoin, urlparse
@@ -30,6 +31,19 @@ except ImportError:
 
 REPO_ROOT = Path(__file__).resolve().parent
 STATE_FILE = REPO_ROOT / "state.json"
+CONFIG_FILE = REPO_ROOT / "monitor_config.json"
+
+
+def is_nbe_enabled() -> bool:
+    """Return True only when monitor_config.json enables National Bank of Egypt monitoring."""
+    if not CONFIG_FILE.exists():
+        return False
+    try:
+        with CONFIG_FILE.open("r", encoding="utf-8-sig") as fh:
+            cfg = json.load(fh)
+        return bool(cfg.get("enable_nbe_monitoring")) if isinstance(cfg, dict) else False
+    except Exception:
+        return False
 HEARTBEAT_MAX_AGE = timedelta(minutes=70)
 HEALTH_GAP_MAX = timedelta(hours=2)
 MAX_MONTHLY_EGP = 3000.0
@@ -361,6 +375,38 @@ QNB_DISPLAY_ORDER = [
     ("mobilaty", "Mobilaty"),
 ]
 
+NBE_PORTAL_PAGES = {
+    "nbe_monthly": {
+        "name": "NBE Monthly Offers",
+        "url": "https://www.nbe.com.eg/NBE/E/#/EN/ProductCategory?inParams=%7B%22CategoryID%22%3A%22MonthlyOffers%22%7D",
+    },
+    "nbe_seasonal": {
+        "name": "NBE Seasonal Offers",
+        "url": "https://www.nbe.com.eg/NBE/E/#/EN/ProductCategory?inParams=%7B%22CategoryID%22%3A%22BlackFridayOffers%22%7D",
+    },
+}
+
+STORE_NBE_OFFER_PAGES = {
+    "dubai_phone": {
+        "name": "Dubai Phone",
+        "url": "https://www.dubaiphone.net/en/nbe",
+    },
+    "raya": {
+        "name": "Raya Shop",
+        "url": "https://www.rayashop.com/en/installment-with-nbe-triple-zero",
+    },
+    "2b_egypt": {
+        "name": "2B Egypt",
+        "url": "https://2b.com.eg/en/bank-installment",
+    },
+    "dream_2000": {
+        "name": "Dream 2000",
+        "url": "https://dream2000.com/en/pages/new-installment-design",
+    },
+}
+
+NBE_MERCHANT_NAMES = dict(QNB_DISPLAY_ORDER)
+
 TELEGRAM_INLINE_BUTTONS = {
     "inline_keyboard": [
         [
@@ -576,6 +622,7 @@ def load_state() -> dict[str, Any]:
             "telegram_last_update_id": 0,
             "pending_github_alert": False,
             "last_github_alert_summary": None,
+            "nbe_enabled": False,
             "seen_offers": {
                 "qnb_dec_2026_18_24m": [],
                 "qnb_nov_2026_18_24m": [],
@@ -583,6 +630,10 @@ def load_state() -> dict[str, Any]:
                 "qnb_news_alerts": [],
                 "qnb_pdf_hashes": {},
                 "qnb_known_doc_links": [],
+                "nbe_dec_2026_18_24m": [],
+                "nbe_dec_2026_non_qualifying": [],
+                "nbe_news_alerts": [],
+                "nbe_page_hashes": {},
             },
             "seen_stock": {},
         }
@@ -598,6 +649,7 @@ def load_state() -> dict[str, Any]:
     data.setdefault("consecutive_store_failures", {})
     data.setdefault("store_failure_alerted_date", {})
     data.setdefault("telegram_last_update_id", 0)
+    data.setdefault("nbe_enabled", False)
     data.setdefault("seen_offers", {})
     data["seen_offers"].setdefault("qnb_dec_2026_18_24m", [])
     data["seen_offers"].setdefault("qnb_nov_2026_18_24m", [])
@@ -605,6 +657,10 @@ def load_state() -> dict[str, Any]:
     data["seen_offers"].setdefault("qnb_news_alerts", [])
     data["seen_offers"].setdefault("qnb_pdf_hashes", {})
     data["seen_offers"].setdefault("qnb_known_doc_links", [])
+    data["seen_offers"].setdefault("nbe_dec_2026_18_24m", [])
+    data["seen_offers"].setdefault("nbe_dec_2026_non_qualifying", [])
+    data["seen_offers"].setdefault("nbe_news_alerts", [])
+    data["seen_offers"].setdefault("nbe_page_hashes", {})
     data.setdefault("seen_stock", {})
     return data
 
@@ -892,6 +948,19 @@ def get_active_qnb_maps(
     return qualifying, non_qualifying
 
 
+def get_active_nbe_maps(
+    state: dict[str, Any], today_cairo: str
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Return (qualifying_18_24m_map, non_qualifying_map) for NBE active on today_cairo."""
+    seen_offers = state.get("seen_offers", {}) if isinstance(state, dict) else {}
+    qualifying = parse_offer_entries(seen_offers.get("nbe_dec_2026_18_24m"), today_cairo)
+    non_qualifying = parse_offer_entries(seen_offers.get("nbe_dec_2026_non_qualifying"), today_cairo)
+    for k in list(non_qualifying.keys()):
+        if k in qualifying:
+            non_qualifying.pop(k, None)
+    return qualifying, non_qualifying
+
+
 def compute_state_changes(
     prev_state: dict[str, Any], curr_state: dict[str, Any], today_cairo: str
 ) -> list[str]:
@@ -939,6 +1008,20 @@ def compute_state_changes(
         elif old_q and not new_q:
             changes.append(f"QNB 18/24M offer ended at {label}")
 
+    if isinstance(curr_state, dict) and curr_state.get("nbe_enabled"):
+        prev_nbe, _ = get_active_nbe_maps(prev_state, today_cairo)
+        curr_nbe, _ = get_active_nbe_maps(curr_state, today_cairo)
+        for store_key, label in QNB_DISPLAY_ORDER:
+            old_n = prev_nbe.get(store_key)
+            new_n = curr_nbe.get(store_key)
+            if new_n and (not old_n or new_n["expiry"] != old_n["expiry"] or new_n["tenures"] != old_n["tenures"]):
+                t_str = "/".join(map(str, new_n["tenures"]))
+                exp_str = format_expiry_short(new_n["expiry"])
+                until_part = "active" if exp_str == "Active" else f"until {exp_str}"
+                changes.append(f"NBE {t_str}M offer active at {label} ({until_part})")
+            elif old_n and not new_n:
+                changes.append(f"NBE 18/24M offer ended at {label}")
+
     return changes
 
 
@@ -946,13 +1029,19 @@ def format_status_message(
     state: dict[str, Any], force_full: bool = False, now: datetime | None = None
 ) -> str:
     """Build the V2 Telegram status message (or compact no-change summary when identical)."""
+    nbe_enabled = bool(state.get("nbe_enabled")) if isinstance(state, dict) else False
     ts_str = format_cairo_ts(state.get("last_run_timestamp"), include_cairo_word=False)
     source = "Laptop" if state.get("last_run_source") == "laptop" else "Online Backup"
+    header_title = (
+        "<b>Current PS5 &amp; Bank Status (QNB + NBE)</b>"
+        if nbe_enabled
+        else "<b>Current PS5 &amp; QNB Status</b>"
+    )
 
     if not force_full and state.get("has_changes_from_previous") is False and state.get("previous_check_timestamp"):
         return "\n".join(
             [
-                "<b>Current PS5 &amp; QNB Status</b>",
+                header_title,
                 f"<b>Last Checked:</b> {html.escape(ts_str)} ({html.escape(source)})",
                 "No changes happened from the last update",
             ]
@@ -961,9 +1050,10 @@ def format_status_message(
     ref_now = now or utc_now()
     today_cairo = ref_now.astimezone(CAIRO_TZ).strftime("%Y-%m-%d")
     qualifying, non_qualifying = get_active_qnb_maps(state, today_cairo)
+    nbe_qual, nbe_non_qual = get_active_nbe_maps(state, today_cairo) if nbe_enabled else ({}, {})
 
     lines = [
-        "<b>Current PS5 &amp; QNB Status</b>",
+        header_title,
         f"<b>Last Checked:</b> {html.escape(ts_str)} ({html.escape(source)})",
         "",
         "<b>Active QNB 18/24M Offers Today:</b>",
@@ -981,6 +1071,21 @@ def format_status_message(
         lines.append(f"{html.escape(label)} ({t_str}M {html.escape(until_part)})")
     if active_count == 0:
         lines.append("None today")
+
+    if nbe_enabled:
+        lines.extend(["", "<b>Active NBE 18/24M Offers Today:</b>"])
+        nbe_active_count = 0
+        for store_key, label in QNB_DISPLAY_ORDER:
+            offer = nbe_qual.get(store_key)
+            if not offer:
+                continue
+            nbe_active_count += 1
+            t_str = "/".join(map(str, offer["tenures"]))
+            exp_str = format_expiry_short(offer["expiry"])
+            until_part = "active" if exp_str == "Active" else f"until {exp_str}"
+            lines.append(f"{html.escape(label)} ({t_str}M {html.escape(until_part)})")
+        if nbe_active_count == 0:
+            lines.append("None today")
 
     lines.extend(["", "<b>Hourly Check:</b>"])
 
@@ -1005,22 +1110,49 @@ def format_status_message(
             t_str = "/".join(map(str, q_offer["tenures"]))
             exp_str = format_expiry_short(q_offer["expiry"])
             qnb_note = f"{t_str}M active" if exp_str == "Active" else f"{t_str}M active until {exp_str}"
-            lines.append(f"<i>(QNB: {html.escape(qnb_note)})</i>")
+            q_part = f"QNB: {qnb_note}"
         elif nq_offer:
             t_str = "/".join(map(str, nq_offer["tenures"]))
-            lines.append(f"<i>(QNB: {t_str}M only)</i>")
+            q_part = f"QNB: {t_str}M only"
         else:
-            lines.append("<i>(QNB: No offer)</i>")
+            q_part = "QNB: No offer"
 
         if in_stock and price is not None and float(price) >= 30000 and q_offer:
             hit = choose_qualifying_tenure(float(price), q_offer["tenures"])
             if hit is not None:
                 tenure, monthly = hit
-                match_text = f"{html.escape(label)} — {round(monthly):,} EGP/mo ({tenure}M)"
+                tag = f"QNB, {tenure}M" if nbe_enabled else f"{tenure}M"
+                match_text = f"{html.escape(label)} — {round(monthly):,} EGP/mo ({tag})"
                 if store_url:
                     matches.append(f'<a href="{html.escape(store_url, quote=True)}">{match_text}</a> ✅')
                 else:
                     matches.append(f"{match_text} ✅")
+
+        if nbe_enabled:
+            n_offer = nbe_qual.get(store_key)
+            n_nq = nbe_non_qual.get(store_key)
+            if n_offer:
+                t_str = "/".join(map(str, n_offer["tenures"]))
+                exp_str = format_expiry_short(n_offer["expiry"])
+                nbe_note = f"{t_str}M active" if exp_str == "Active" else f"{t_str}M active until {exp_str}"
+                n_part = f"NBE: {nbe_note}"
+            elif n_nq:
+                t_str = "/".join(map(str, n_nq["tenures"]))
+                n_part = f"NBE: {t_str}M only"
+            else:
+                n_part = "NBE: No offer"
+            lines.append(f"<i>({html.escape(q_part)} | {html.escape(n_part)})</i>")
+            if in_stock and price is not None and float(price) >= 30000 and n_offer:
+                hit_n = choose_qualifying_tenure(float(price), n_offer["tenures"])
+                if hit_n is not None:
+                    tenure, monthly = hit_n
+                    match_text = f"{html.escape(label)} — {round(monthly):,} EGP/mo (NBE, {tenure}M)"
+                    if store_url:
+                        matches.append(f'<a href="{html.escape(store_url, quote=True)}">{match_text}</a> ✅')
+                    else:
+                        matches.append(f"{match_text} ✅")
+        else:
+            lines.append(f"<i>({html.escape(q_part)})</i>")
 
     lines.extend(["", "<b>Changes Since Previous Check</b>"])
     if state.get("previous_check_timestamp"):
@@ -1491,6 +1623,448 @@ def check_qnb_news_announcements(session: requests.Session) -> list[dict[str, st
                 t in lower for t in store_terms
             )
             if has_qnb and has_dec and has_installment and has_zero_or_store and link and link not in seen_links:
+                seen_links.add(link)
+                findings.append({"title": title, "link": link, "pub_date": pub_date})
+    return findings
+
+
+def resolve_nbe_merchant_key(raw_name: str) -> str | None:
+    """Map an NBE offer table merchant name to our internal store key (rejecting false matches like Casio)."""
+    if not raw_name:
+        return None
+    norm = re.sub(r"\s+", " ", raw_name.lower()).strip()
+    if not norm or "cairo trading" in norm:
+        return None
+    if "dubai phone" in norm:
+        return "dubai_phone"
+    if "vodafone" in norm:
+        return "vodafone_egypt"
+    if norm == "2b" or "2b egypt" in norm or re.search(r"\b2b\b", norm):
+        return "2b_egypt"
+    if norm == "dream" or "dream 2000" in norm:
+        return "dream_2000"
+    if re.search(r"\bb[\s.\-]?tech\b", norm):
+        return "btech"
+    if norm == "raya" or "raya shop" in norm or re.search(r"\braya\b", norm):
+        return "raya"
+    if "amazon" in norm:
+        return "amazon_eg"
+    if norm == "noon" or re.search(r"\bnoon\b", norm):
+        return "noon_eg"
+    if "cairo sales" in norm:
+        return "cairo_sales"
+    if "games2egypt" in norm or "games 2 egypt" in norm:
+        return "games2egypt"
+    if "games world" in norm:
+        return "games_world_eg"
+    if "elghazawy" in norm or "el ghazawy" in norm or "ghazawy" in norm:
+        return "elghazawy"
+    if "raneen" in norm:
+        return "raneen"
+    if "miami center" in norm:
+        return "miami_center"
+    if "carrefour" in norm:
+        return "carrefour_eg"
+    if "switch plus" in norm:
+        return "switch_plus"
+    if "abdelaziz" in norm or "abdel aziz" in norm:
+        return "abdelaziz_stores"
+    if "mobilaty" in norm:
+        return "mobilaty"
+    return None
+
+
+def parse_nbe_expiry(text: str) -> str:
+    """Parse NBE offer validity text into YYYY-MM-DD (e.g., 'until end of November 2026' -> '2026-11-30')."""
+    if not text:
+        return "unknown"
+    lower = re.sub(r"\s+", " ", text.lower()).strip()
+    month_map = {
+        "jan": 1,
+        "january": 1,
+        "feb": 2,
+        "february": 2,
+        "mar": 3,
+        "march": 3,
+        "apr": 4,
+        "april": 4,
+        "may": 5,
+        "jun": 6,
+        "june": 6,
+        "jul": 7,
+        "july": 7,
+        "aug": 8,
+        "august": 8,
+        "sep": 9,
+        "sept": 9,
+        "september": 9,
+        "oct": 10,
+        "october": 10,
+        "nov": 11,
+        "november": 11,
+        "dec": 12,
+        "december": 12,
+    }
+
+    m_end = re.search(r"(?:until|to)\s+(?:the\s+)?end\s+of\s+([a-z]+)\s*,?\s*(20\d{2})", lower)
+    if m_end and m_end.group(1) in month_map:
+        mo = month_map[m_end.group(1)]
+        yr = int(m_end.group(2))
+        days = calendar.monthrange(yr, mo)[1]
+        return f"{yr:04d}-{mo:02d}-{days:02d}"
+
+    m_slash = re.search(r"(?:until|to)\s+(\d{1,2})[/\-.](\d{1,2})[/\-.](20\d{2})", lower)
+    if m_slash:
+        day_n, mo_n, yr_n = int(m_slash.group(1)), int(m_slash.group(2)), int(m_slash.group(3))
+        if 1 <= mo_n <= 12 and 1 <= day_n <= 31:
+            return f"{yr_n:04d}-{mo_n:02d}-{day_n:02d}"
+
+    m_day_mo = re.search(r"(?:until|to)\s+(?:the\s+)?(\d{1,2})\s+([a-z]+)\s*,?\s*(20\d{2})", lower)
+    if m_day_mo and m_day_mo.group(2) in month_map:
+        day_n, mo_n, yr_n = int(m_day_mo.group(1)), month_map[m_day_mo.group(2)], int(m_day_mo.group(3))
+        if 1 <= day_n <= 31:
+            return f"{yr_n:04d}-{mo_n:02d}-{day_n:02d}"
+
+    m_mo_day = re.search(r"(?:until|to)\s+([a-z]+)\s+(\d{1,2})\s*,?\s*(20\d{2})", lower)
+    if m_mo_day and m_mo_day.group(1) in month_map:
+        mo_n, day_n, yr_n = month_map[m_mo_day.group(1)], int(m_mo_day.group(2)), int(m_mo_day.group(3))
+        if 1 <= day_n <= 31:
+            return f"{yr_n:04d}-{mo_n:02d}-{day_n:02d}"
+
+    if re.search(r"(?:until|valid)\s+(?:through\s+)?dec(?:ember)?\s+31\b", lower):
+        return "2026-12-31"
+    return "unknown"
+
+
+def parse_nbe_offer_text(
+    text: str,
+    merchant_key: str,
+    merchant_name: str,
+    url: str,
+    eligible_cards: str = "",
+    channel: str = "",
+) -> dict[str, Any]:
+    """Evaluate NBE merchant offer text against strict 18/24M Triple Zero & fee-disclaimer rules."""
+    lower = re.sub(r"\s+", " ", (text or "").lower()).strip()
+    cards_lower = re.sub(r"\s+", " ", (eligible_cards or "").lower()).strip() or lower
+
+    tenures = [t for t in (18, 24) if has_tenure_mention(lower, t)]
+    all_tenures = list(tenures) + [t for t in (6, 12) if has_tenure_mention(lower, t)]
+
+    has_zero_interest = bool(
+        re.search(
+            r"0%\s*(?:interest|profit)|zero\s+interest|no\s+interest|without\s+interest|بدون\s+فوائد",
+            lower,
+        )
+    )
+    has_zero_admin = bool(
+        re.search(
+            r"0%\s*admin(?:istrative)?\s*fees?|zero\s+interest\s*/\s*(?:zero\s+)?admin(?:istrative)?\s*fees?|"
+            r"zero\s+admin(?:istrative)?\s*fees?|without\s+admin(?:istrative)?\s*fees?|"
+            r"no\s+admin(?:istrative)?\s*fees?|0%\s*fees|بدون\s+مصاريف",
+            lower,
+        )
+    )
+    has_zero_down = bool(
+        re.search(
+            r"0%\s*down\s*payment|zero\s+interest\s*/\s*(?:zero\s+)?admin(?:istrative)?\s*fees?\s*/\s*(?:zero\s+)?down\s*payment|"
+            r"zero\s+down\s*payment|without\s+down\s*payment|no\s+down\s*payment|0%\s*downpayment|بدون\s+مقدم",
+            lower,
+        )
+    )
+    has_applied_fee = bool(
+        re.search(
+            r"administrative fees are applied|admin fees are applied|admin fees apply|with admin(?:istrative)? fees|"
+            r"(?:[1-9]\d*(?:\.\d+)?%)\s*admin(?:istrative)?\s*fees?",
+            lower,
+        )
+    )
+
+    has_split_6m_only = False
+    split_match = re.search(r"(?:or\s+pay\s+in\s+installments\s+for\s+)?up\s+to\s+(?:18|24)\s+months?(.*)$", lower)
+    if split_match and 6 in all_tenures:
+        tail_clause = split_match.group(1)
+        tail_has_zero_admin = bool(
+            re.search(r"0%\s*(?:admin(?:istrative)?\s*)?fees?|zero\s+admin|without\s+admin|no\s+admin|triple\s*zero", tail_clause)
+        )
+        if not tail_has_zero_admin:
+            has_split_6m_only = True
+
+    only_points = ("nbe points" in cards_lower) and ("credit" not in cards_lower) and ("all nbe" not in cards_lower)
+    only_debit = ("debit card" in cards_lower) and ("credit" not in cards_lower) and ("all nbe" not in cards_lower)
+    credit_card_ok = (not only_points) and (not only_debit)
+
+    expiry = parse_nbe_expiry(lower)
+    strict_triple_zero = (
+        has_zero_interest
+        and has_zero_admin
+        and (has_zero_down or "triple zero" in lower or "zero interest / admin" in lower)
+        and not has_applied_fee
+        and not has_split_6m_only
+        and credit_card_ok
+    )
+    qualifies = bool(tenures) and strict_triple_zero
+
+    if qualifies:
+        non_qual_tenures: list[int] = []
+    elif has_applied_fee or has_split_6m_only:
+        non_qual_tenures = [6] if 6 in all_tenures else []
+    else:
+        non_qual_tenures = [t for t in all_tenures if t not in (18, 24)]
+
+    return {
+        "merchant_key": merchant_key,
+        "merchant_name": merchant_name,
+        "url": url,
+        "channel": channel,
+        "tenures": sorted(set(tenures)),
+        "all_tenures": sorted(set(all_tenures)),
+        "non_qualifying_tenures": sorted(set(non_qual_tenures)),
+        "strict_triple_zero": strict_triple_zero,
+        "expiry": expiry,
+        "activation": "NBE Ahly Installments (Call 19623 to confirm if needed)",
+        "qualifies_18_24": qualifies,
+    }
+
+
+def extract_nbe_context(page_text: str, window_chars: int = 450) -> str:
+    """Return text snippets around NBE / البنك الأهلي mentions so QNB/other banks don't leak in."""
+    if not page_text:
+        return ""
+    snippets: list[str] = []
+    last_end = -1
+    for m in re.finditer(r"(?i)\b(?:nbe|national bank of egypt)\b|ahly|الأهلي", page_text):
+        start = max(0, m.start() - window_chars)
+        end = min(len(page_text), m.end() + window_chars)
+        if start <= last_end and snippets:
+            snippets[-1] = snippets[-1] + page_text[last_end:end]
+        else:
+            snippets.append(page_text[start:end])
+        last_end = end
+        if len(snippets) >= 6:
+            break
+    return " ... ".join(snippets)
+
+
+def parse_nbe_portal_table_html(
+    html_text: str, source_url: str, today_date: date
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str]:
+    """Parse NBE Merchant Offer table rows for tracked electronics stores and compute a stable hash."""
+    if not html_text:
+        return [], [], ""
+    soup = BeautifulSoup(html_text, "html.parser")
+    target_rows: list[str] = []
+    qualifying: list[dict[str, Any]] = []
+    non_qualifying: list[dict[str, Any]] = []
+
+    for tr in soup.find_all("tr"):
+        tds = tr.find_all("td")
+        if len(tds) < 2:
+            continue
+        cells = [
+            re.sub(r"\s+", " ", td.get_text(" ", strip=True)).replace("|", "/").strip()
+            for td in tds
+        ]
+        m_key = resolve_nbe_merchant_key(cells[0])
+        if not m_key:
+            continue
+        row_sig = " | ".join(cells)
+        target_rows.append(row_sig)
+        details = cells[1] if len(cells) >= 2 else ""
+        cards = cells[2] if len(cells) >= 3 else ""
+        validity = cells[3] if len(cells) >= 4 else ""
+        channel = cells[4] if len(cells) >= 5 else ""
+        m_name = NBE_MERCHANT_NAMES.get(m_key, cells[0])
+        parsed = parse_nbe_offer_text(
+            f"{details} {validity}",
+            merchant_key=m_key,
+            merchant_name=m_name,
+            url=source_url,
+            eligible_cards=cards,
+            channel=channel,
+        )
+        expiry_date = None
+        if parsed["expiry"] != "unknown":
+            try:
+                expiry_date = datetime.strptime(parsed["expiry"], "%Y-%m-%d").date()
+            except ValueError:
+                expiry_date = None
+        if expiry_date is not None and expiry_date < today_date:
+            continue
+        if parsed["qualifies_18_24"]:
+            qualifying.append(parsed)
+        elif parsed["non_qualifying_tenures"]:
+            non_qualifying.append(parsed)
+
+    sorted_rows = sorted(set(target_rows))
+    rows_hash = hashlib.sha256("\n".join(sorted_rows).encode("utf-8")).hexdigest().upper()
+    return qualifying, non_qualifying, rows_hash
+
+
+def check_nbe_offers(
+    session: requests.Session, browser: BrowserFetcher, now: datetime
+) -> dict[str, Any]:
+    """Check official NBE installment portal tables (Monthly + Seasonal) for 18/24M Triple Zero offers."""
+    today_date = now.astimezone(CAIRO_TZ).date()
+    qualifying: list[dict[str, Any]] = []
+    non_qualifying: list[dict[str, Any]] = []
+    active_by_store: dict[str, dict[str, Any]] = {}
+    page_hashes: dict[str, str] = {}
+    fetched_any = False
+
+    for page_key, cfg in NBE_PORTAL_PAGES.items():
+        url = cfg["url"]
+        raw_html = browser.fetch_html(url, slow_site=True)
+        if not raw_html:
+            continue
+        fetched_any = True
+        q_list, nq_list, rows_hash = parse_nbe_portal_table_html(raw_html, url, today_date)
+        if rows_hash:
+            page_hashes[page_key] = rows_hash
+        for item in q_list:
+            qualifying.append(item)
+            active_by_store[item["merchant_key"]] = item
+        for item in nq_list:
+            if item["merchant_key"] not in active_by_store:
+                non_qualifying.append(item)
+
+    return {
+        "qualifying": qualifying,
+        "non_qualifying": non_qualifying,
+        "active_by_store": active_by_store,
+        "page_hashes": page_hashes,
+        "nbe_fetched_any": fetched_any,
+    }
+
+
+def check_store_nbe_pages(
+    session: requests.Session, browser: BrowserFetcher, now: datetime
+) -> dict[str, Any]:
+    """Check retailers' own NBE installment pages."""
+    today_date = now.astimezone(CAIRO_TZ).date()
+    qualifying: list[dict[str, Any]] = []
+    non_qualifying: list[dict[str, Any]] = []
+    active_by_store: dict[str, dict[str, Any]] = {}
+    fetched_any = False
+
+    for store_key, cfg in STORE_NBE_OFFER_PAGES.items():
+        url = cfg["url"]
+        text, _ = fetch_document(session, browser, url)
+        if not text:
+            continue
+        fetched_any = True
+        nbe_snippet = extract_nbe_context(text)
+        if not nbe_snippet:
+            continue
+        parsed = parse_nbe_offer_text(nbe_snippet, store_key, cfg["name"], url)
+        expiry_date = None
+        if parsed["expiry"] != "unknown":
+            try:
+                expiry_date = datetime.strptime(parsed["expiry"], "%Y-%m-%d").date()
+            except ValueError:
+                expiry_date = None
+        if expiry_date is not None and expiry_date < today_date:
+            continue
+        if parsed["qualifies_18_24"]:
+            active_by_store[store_key] = parsed
+            qualifying.append(parsed)
+        elif parsed["non_qualifying_tenures"]:
+            non_qualifying.append(parsed)
+
+    return {
+        "qualifying": qualifying,
+        "non_qualifying": non_qualifying,
+        "active_by_store": active_by_store,
+        "nbe_fetched_any": fetched_any,
+    }
+
+
+def detect_nbe_page_changes(
+    prev_seen_offers: dict[str, Any],
+    curr_page_hashes: dict[str, str],
+) -> tuple[list[dict[str, str]], dict[str, str]]:
+    """Compare NBE table hashes against baseline; seed silently on first run and alert on changes."""
+    prev_raw = prev_seen_offers.get("nbe_page_hashes") if isinstance(prev_seen_offers, dict) else {}
+    prev_hashes: dict[str, str] = (
+        {str(k): str(v).upper() for k, v in prev_raw.items() if k and v}
+        if isinstance(prev_raw, dict)
+        else {}
+    )
+    changed_pages: list[dict[str, str]] = []
+    updated_hashes = dict(prev_hashes)
+    seed_first = len(prev_hashes) == 0
+    for pk, raw_hash in (curr_page_hashes or {}).items():
+        new_h = str(raw_hash or "").upper()
+        if not new_h:
+            continue
+        if not seed_first and pk in prev_hashes and prev_hashes[pk] != new_h:
+            cfg = NBE_PORTAL_PAGES.get(pk, {})
+            changed_pages.append(
+                {
+                    "key": pk,
+                    "name": cfg.get("name", pk),
+                    "url": cfg.get("url", NBE_PORTAL_PAGES["nbe_monthly"]["url"]),
+                }
+            )
+        updated_hashes[pk] = new_h
+    return changed_pages, updated_hashes
+
+
+def check_nbe_news_announcements(session: requests.Session) -> list[dict[str, str]]:
+    """Watch Google News RSS feeds for NBE Egypt December 2026 installment announcements."""
+    feeds = (
+        "https://news.google.com/rss/search?q=%22National+Bank+of+Egypt%22+OR+NBE+installment+0%25+December+2026&hl=en-EG&gl=EG&ceid=EG:en",
+        "https://news.google.com/rss/search?q=%D8%AA%D9%82%D8%B3%D9%8A%D8%B7+%22%D8%A7%D9%84%D8%A8%D9%86%D9%83+%D8%A7%D9%84%D8%A3%D9%87%D9%84%D9%8A%22+%D8%AF%D9%8A%D8%B3%D9%85%D8%A8%D8%B1+2026&hl=ar&gl=EG&ceid=EG:ar",
+    )
+    findings: list[dict[str, str]] = []
+    seen_links: set[str] = set()
+    installment_terms = ("installment", "تقسيط", "بدون فوائد", "triple zero", "ahly installments")
+    zero_or_tenure_terms = ("0%", "zero", "بدون فوائد", "بدون مصاريف", "18", "24")
+    store_terms = (
+        "vodafone",
+        "dubai phone",
+        "2b",
+        "dream 2000",
+        "raya",
+        "b.tech",
+        "btech",
+        "amazon",
+        "noon",
+        "cairo sales",
+        "switch plus",
+        "elghazawy",
+        "games2egypt",
+        "games world",
+        "raneen",
+        "miami center",
+        "carrefour",
+        "abdelaziz",
+        "mobilaty",
+    )
+
+    for feed_url in feeds:
+        try:
+            resp = session.get(feed_url, timeout=15)
+            resp.raise_for_status()
+            root = ET.fromstring(resp.content)
+        except Exception as exc:
+            print(f"[INFO] NBE News RSS fetch skipped for {feed_url}: {exc}")
+            continue
+
+        for item in root.findall(".//item")[:15]:
+            title = (item.findtext("title") or "").strip()
+            link = (item.findtext("link") or "").strip()
+            pub_date = (item.findtext("pubDate") or "").strip()
+            lower = title.lower()
+            has_nbe = bool(re.search(r"\b(?:nbe|national bank of egypt)\b", lower)) or "الأهلي" in lower
+            has_inst = any(t in lower for t in installment_terms)
+            has_dec = any(t in lower for t in ("december", "dec", "ديسمبر")) or (
+                "2026" in lower and has_inst
+            )
+            has_zero_or_store = any(t in lower for t in zero_or_tenure_terms) or any(
+                t in lower for t in store_terms
+            )
+            if has_nbe and has_dec and has_inst and has_zero_or_store and link and link not in seen_links:
                 seen_links.add(link)
                 findings.append({"title": title, "link": link, "pub_date": pub_date})
     return findings
@@ -2478,8 +3052,12 @@ def merge_stock_entry(
     last_drop_alerted: Any,
     last_alerted_key: Any,
     early_alerted_key: Any,
+    nbe_last_alerted_key: Any = None,
 ) -> dict[str, Any]:
     """Preserve prior valid PS5 model/price/url when a non-PS5, blocked, or fallback page is fetched."""
+    resolved_nbe_alert = (
+        nbe_last_alerted_key if nbe_last_alerted_key is not None else prev_entry.get("nbe_last_alerted_key")
+    )
     if st.get("fetch_status") == "blocked" or not st.get("reachable"):
         return {
             "model": prev_entry.get("model") or st.get("model"),
@@ -2489,6 +3067,7 @@ def merge_stock_entry(
             "last_price_drop_alerted_egp": last_drop_alerted,
             "in_stock": bool(prev_entry.get("in_stock")),
             "last_alerted_key": last_alerted_key,
+            "nbe_last_alerted_key": resolved_nbe_alert,
             "early_stock_alerted_key": early_alerted_key,
         }
     if st.get("valid_model"):
@@ -2501,6 +3080,7 @@ def merge_stock_entry(
             "last_price_drop_alerted_egp": last_drop_alerted,
             "in_stock": bool(st.get("in_stock")),
             "last_alerted_key": last_alerted_key,
+            "nbe_last_alerted_key": resolved_nbe_alert,
             "early_stock_alerted_key": early_alerted_key,
         }
     return {
@@ -2511,6 +3091,7 @@ def merge_stock_entry(
         "last_price_drop_alerted_egp": last_drop_alerted,
         "in_stock": False if st.get("reachable") else bool(prev_entry.get("in_stock")),
         "last_alerted_key": last_alerted_key,
+        "nbe_last_alerted_key": resolved_nbe_alert,
         "early_stock_alerted_key": early_alerted_key,
     }
 
@@ -2602,13 +3183,22 @@ def main() -> int:
         return 0
 
     prev_state = copy.deepcopy(state)
+    nbe_enabled = is_nbe_enabled()
+    state["nbe_enabled"] = nbe_enabled
 
     session = build_session()
     browser = BrowserFetcher()
+    nbe_data: dict[str, Any] = {"qualifying": [], "non_qualifying": [], "active_by_store": {}, "page_hashes": {}, "nbe_fetched_any": False}
+    store_nbe: dict[str, Any] = {"qualifying": [], "non_qualifying": [], "active_by_store": {}, "nbe_fetched_any": False}
+    nbe_news: list[dict[str, str]] = []
     try:
         qnb = check_qnb_offers(session, browser, now)
         store_qnb = check_store_qnb_pages(session, browser, now)
         qnb_news = check_qnb_news_announcements(session)
+        if nbe_enabled:
+            nbe_data = check_nbe_offers(session, browser, now)
+            store_nbe = check_store_nbe_pages(session, browser, now)
+            nbe_news = check_nbe_news_announcements(session)
         stores = check_stores(session, browser, prev_stock=prev_state.get("seen_stock"))
     finally:
         browser.close()
@@ -2738,6 +3328,117 @@ def main() -> int:
     state["seen_offers"]["qnb_nov_2026_18_24m"] = sorted(kept_nov)
     state["seen_offers"]["qnb_dec_2026_non_qualifying"] = sorted(kept_nq)
 
+    nbe_active_by_store: dict[str, dict[str, Any]] = {}
+    if nbe_enabled:
+        for m_key, s_offer in store_nbe["active_by_store"].items():
+            if m_key not in nbe_data["active_by_store"]:
+                nbe_data["active_by_store"][m_key] = s_offer
+                nbe_data["qualifying"].append(s_offer)
+        for nq_offer in store_nbe["non_qualifying"]:
+            if nq_offer["merchant_key"] not in nbe_data["active_by_store"] and all(
+                x["merchant_key"] != nq_offer["merchant_key"] for x in nbe_data["non_qualifying"]
+            ):
+                nbe_data["non_qualifying"].append(nq_offer)
+
+        changed_nbe_pages, updated_nbe_hashes = detect_nbe_page_changes(
+            prev_seen_offers=state["seen_offers"],
+            curr_page_hashes=nbe_data.get("page_hashes") or {},
+        )
+        state["seen_offers"]["nbe_page_hashes"] = updated_nbe_hashes
+        for npg in changed_nbe_pages:
+            alerts_to_send.append(
+                "\n".join(
+                    [
+                        "<b>NBE BANK OFFERS PAGE UPDATED!</b>",
+                        f"<b>Page:</b> {html.escape(npg['name'])}",
+                        "National Bank of Egypt just updated its tracked merchant table. Tap below to check the latest 18/24-month 0% offers:",
+                        f"<b>Direct NBE Link:</b> {npg['url']}",
+                    ]
+                )
+            )
+            alert_summaries.append(f"NBE page updated: {npg['name']}")
+
+        seen_nbe_news = set(state["seen_offers"].get("nbe_news_alerts", []))
+        for article in nbe_news:
+            n_key = article["link"] or article["title"].lower()
+            if n_key not in seen_nbe_news:
+                seen_nbe_news.add(n_key)
+                alerts_to_send.append(
+                    "\n".join(
+                        [
+                            "<b>NBE DECEMBER OFFER NEWS HEADS-UP</b>",
+                            f"<b>Headline:</b> {html.escape(article['title'])}",
+                            f"<b>Published:</b> {html.escape(article['pub_date'] or 'Recent')}",
+                            f"<b>Link:</b> {article['link']}",
+                        ]
+                    )
+                )
+                alert_summaries.append(f"NBE news: {article['title'][:80]}")
+        state["seen_offers"]["nbe_news_alerts"] = sorted(seen_nbe_news)
+
+        prev_nbe_dec = set(
+            prune_expired_offer_strings(state["seen_offers"].get("nbe_dec_2026_18_24m"), today_cairo)
+        )
+        prev_nbe_nq = set(
+            prune_expired_offer_strings(state["seen_offers"].get("nbe_dec_2026_non_qualifying"), today_cairo)
+        )
+        if nbe_data.get("nbe_fetched_any") or store_nbe.get("nbe_fetched_any"):
+            kept_nbe_dec: set[str] = set()
+            kept_nbe_nq: set[str] = set()
+        else:
+            kept_nbe_dec = set(prev_nbe_dec)
+            kept_nbe_nq = set(prev_nbe_nq)
+
+        for offer in nbe_data["qualifying"]:
+            exp = offer["expiry"]
+            tens = [t for t in offer["tenures"] if t in (18, 24)]
+            if not tens or (exp != "unknown" and exp < today_cairo):
+                continue
+            offer_key = f"{offer['merchant_key']}:{exp}:{','.join(map(str, tens))}"
+            kept_nbe_dec.add(offer_key)
+            nbe_active_by_store[offer["merchant_key"]] = offer
+            if offer_key not in prev_nbe_dec:
+                tenures_str = "/".join(f"{t}M" for t in tens)
+                alerts_to_send.append(
+                    "\n".join(
+                        [
+                            "<b>NEW NBE DEC 2026 TRIPLE ZERO OFFER</b>",
+                            f"<b>Store:</b> {html.escape(offer['merchant_name'])}",
+                            f"<b>Tenure:</b> {tenures_str} (0% Interest, 0% Admin Fee, 0% Down)",
+                            f"<b>Expiry:</b> {exp}",
+                            f"<b>Activation:</b> {html.escape(offer['activation'])}",
+                            f"<b>Offer URL:</b> {offer['url']}",
+                        ]
+                    )
+                )
+                alert_summaries.append(f"New Dec 2026 NBE offer at {offer['merchant_name']} ({tenures_str})")
+                real_deal_alerted = True
+
+        for offer in nbe_data["non_qualifying"]:
+            if offer["merchant_key"] in nbe_active_by_store:
+                continue
+            nq_tens = offer.get("non_qualifying_tenures") or [
+                t for t in offer.get("all_tenures", []) if t not in (18, 24)
+            ]
+            if nq_tens and (offer["expiry"] == "unknown" or offer["expiry"] >= today_cairo):
+                kept_nbe_nq.add(f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, nq_tens))}")
+
+        state["seen_offers"]["nbe_dec_2026_18_24m"] = sorted(kept_nbe_dec)
+        state["seen_offers"]["nbe_dec_2026_non_qualifying"] = sorted(kept_nbe_nq)
+
+        saved_nbe_qual, _ = get_active_nbe_maps(state, today_cairo)
+        for m_key, saved_offer in saved_nbe_qual.items():
+            if m_key not in nbe_active_by_store:
+                nbe_active_by_store[m_key] = {
+                    "merchant_key": m_key,
+                    "merchant_name": NBE_MERCHANT_NAMES.get(m_key, m_key),
+                    "url": NBE_PORTAL_PAGES["nbe_monthly"]["url"],
+                    "channel": "",
+                    "tenures": saved_offer["tenures"],
+                    "expiry": saved_offer["expiry"],
+                    "activation": "NBE Ahly Installments (Call 19623 to confirm if needed)",
+                }
+
     active_by_store = dict(qnb["active_by_store"])
     saved_qualifying, _ = get_active_qnb_maps(state, today_cairo)
     for m_key, saved_offer in saved_qualifying.items():
@@ -2754,6 +3455,7 @@ def main() -> int:
     for store_key, st in stores.items():
         prev_entry = state["seen_stock"].get(store_key, {})
         last_alerted_key = prev_entry.get("last_alerted_key")
+        nbe_last_alerted_key = prev_entry.get("nbe_last_alerted_key")
         early_alerted_key = prev_entry.get("early_stock_alerted_key")
         prev_lowest = prev_entry.get("lowest_seen_price_egp")
         last_drop_alerted = prev_entry.get("last_price_drop_alerted_egp")
@@ -2763,6 +3465,11 @@ def main() -> int:
         qualifying = None
         if st["valid_model"] and st["in_stock"] and offer:
             qualifying = choose_qualifying_tenure(st["price_egp"], offer["tenures"])
+
+        nbe_offer = nbe_active_by_store.get(store_key) if nbe_enabled else None
+        nbe_qualifying = None
+        if nbe_enabled and st["valid_model"] and st["in_stock"] and nbe_offer:
+            nbe_qualifying = choose_qualifying_tenure(st["price_egp"], nbe_offer["tenures"])
 
         if qualifying is not None:
             tenure, monthly = qualifying
@@ -2810,11 +3517,58 @@ def main() -> int:
                     }
                 )
                 alert_summaries.append(
-                    f"{st['store_name']} in stock at {st['price_egp']:,.0f} EGP ({monthly:,.2f} EGP/mo x {tenure}M)"
+                    f"{st['store_name']} (QNB) in stock at {st['price_egp']:,.0f} EGP ({monthly:,.2f} EGP/mo x {tenure}M)"
                 )
                 real_deal_alerted = True
-        elif (
-            st["valid_model"]
+
+        if nbe_qualifying is not None:
+            nbe_tenure, nbe_monthly = nbe_qualifying
+            nbe_alert_key = f"nbe:{store_key}:{int(st['price_egp'])}:{nbe_tenure}"
+            if nbe_alert_key != nbe_last_alerted_key:
+                nbe_last_alerted_key = nbe_alert_key
+                nbe_chan = str(nbe_offer.get("channel") or "")
+                nbe_branch_note = (
+                    ["4. Branch reminder: NBE lists this offer for branches only — call the store to confirm Alexandria branch stock first."]
+                    if ("branch" in nbe_chan.lower() and "online" not in nbe_chan.lower())
+                    else []
+                )
+                nbe_caption = "\n".join(
+                    [
+                        "<b>PS5 SLIM DISC 1TB IN STOCK + NBE TRIPLE ZERO</b>",
+                        f"<b>Store:</b> {html.escape(st['store_name'])}",
+                        f"<b>Availability:</b> {html.escape(channel)}",
+                        f"<b>Model:</b> {html.escape(st['model'])}",
+                        f"<b>Price:</b> {st['price_egp']:,.0f} EGP",
+                        f"<b>NBE Tenure:</b> {nbe_tenure} months (0% Interest, 0% Admin Fee, 0% Down)",
+                        f"<b>Monthly Payment:</b> {nbe_monthly:,.2f} EGP/month",
+                        f"<b>Offer Expiry:</b> {nbe_offer['expiry']} ({html.escape(nbe_offer['activation'])})",
+                        f"<b>Product URL:</b> {st['url']}",
+                        f"<b>NBE Offer URL:</b> {nbe_offer['url']}",
+                        "",
+                        "<b>Quick Buy Checklist:</b>",
+                        "1. Confirm the box says brand-new PS5 Slim Disc (CD) 1TB (not Digital or 825GB).",
+                        "2. Pay with an eligible National Bank of Egypt (NBE) credit card.",
+                        "3. Ask for NBE Ahly Installments (0% interest &amp; 0% admin fee) before paying (or verify via 19623).",
+                        *nbe_branch_note,
+                    ]
+                )
+                photo_alerts_to_send.append(
+                    {
+                        "store_key": store_key,
+                        "store_name": st["store_name"],
+                        "url": st.get("url") or "",
+                        "caption": nbe_caption,
+                    }
+                )
+                alert_summaries.append(
+                    f"{st['store_name']} (NBE) in stock at {st['price_egp']:,.0f} EGP ({nbe_monthly:,.2f} EGP/mo x {nbe_tenure}M)"
+                )
+                real_deal_alerted = True
+
+        if (
+            qualifying is None
+            and nbe_qualifying is None
+            and st["valid_model"]
             and st["in_stock"]
             and st["price_egp"] is not None
             and st["price_egp"] < EARLY_STOCK_MAX_EGP
@@ -2824,21 +3578,22 @@ def main() -> int:
                 early_alerted_key = early_key
                 est_18 = st["price_egp"] / 18.0
                 est_24 = st["price_egp"] / 24.0
+                bank_tag = "QNB/NBE" if nbe_enabled else "QNB"
                 alerts_to_send.append(
                     "\n".join(
                         [
-                            "<b>EARLY STOCK HEADS-UP (Pending QNB 18/24M Offer)</b>",
+                            f"<b>EARLY STOCK HEADS-UP (Pending {bank_tag} 18/24M Offer)</b>",
                             f"<b>Store:</b> {html.escape(st['store_name'])}",
                             f"<b>Availability:</b> {html.escape(channel)}",
                             f"<b>Model:</b> {html.escape(st['model'])}",
                             f"<b>Price:</b> {st['price_egp']:,.0f} EGP (under 54,000 EGP)",
-                            f"<b>If QNB adds 18M/24M:</b> {est_18:,.0f} EGP/mo (18M) or {est_24:,.0f} EGP/mo (24M)",
+                            f"<b>If {bank_tag} adds 18M/24M:</b> {est_18:,.0f} EGP/mo (18M) or {est_24:,.0f} EGP/mo (24M)",
                             f"<b>Product URL:</b> {st['url']}",
                         ]
                     )
                 )
                 alert_summaries.append(
-                    f"Early stock at {st['store_name']} ({st['price_egp']:,.0f} EGP, waiting for QNB 18/24M)"
+                    f"Early stock at {st['store_name']} ({st['price_egp']:,.0f} EGP, waiting for {bank_tag} 18/24M)"
                 )
 
         current_price = st["price_egp"]
@@ -2888,6 +3643,7 @@ def main() -> int:
             last_drop_alerted=last_drop_alerted,
             last_alerted_key=last_alerted_key,
             early_alerted_key=early_alerted_key,
+            nbe_last_alerted_key=nbe_last_alerted_key,
         )
 
     store_failure_warnings = update_store_failure_watchdog(
