@@ -221,21 +221,21 @@
     }
   },
   "consecutive_store_failures": {
-    "dubai_phone": 4,
+    "dubai_phone": 5,
     "vodafone_egypt": 0,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
-    "amazon_eg": 1,
-    "noon_eg": 4,
+    "amazon_eg": 2,
+    "noon_eg": 5,
     "cairo_sales": 0,
     "games2egypt": 0,
-    "games_world_eg": 4,
+    "games_world_eg": 5,
     "elghazawy": 0,
     "raneen": 0,
     "miami_center": 0,
-    "carrefour_eg": 4
+    "carrefour_eg": 5
   },
   "store_failure_alerted_date": {
     "amazon_eg": "2026-11-30",
@@ -245,18 +245,19 @@
     "dubai_phone": "2026-12-01",
     "carrefour_eg": "2026-12-01"
   },
-  "previous_check_timestamp": "2026-12-01T03:51:16Z",
+  "previous_check_timestamp": "2026-12-01T04:20:53Z",
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-01T04:27:05Z",
+    "audited_at_utc": "2026-12-01T04:57:05Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
       "dubai_phone",
       "games2egypt",
-      "raneen"
+      "raneen",
+      "vodafone_egypt"
     ],
     "corrections_made": [
       "Dubai Phone: Phase 2 hit block during re-verify; kept previous verified status",
@@ -273,5 +274,5 @@
   },
   "last_laptop_heartbeat": "2026-12-01T01:15:54Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-01T04:20:53Z"
+  "last_run_timestamp": "2026-12-01T04:50:53Z"
 }
