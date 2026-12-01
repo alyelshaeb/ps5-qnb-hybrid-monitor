@@ -114,7 +114,7 @@ function Test-TenureMention {
         [int]$Months
     )
     if (-not $LowerText) { return $false }
-    $pat = "\b$Months\b(?:\s*(?:or|and|,|/|&|-|to)\s*\d+\b)*\s*(?:months?|mos?|m)\b|up to $Months\b"
+    $pat = "\b$Months\b(?:\s*(?:or|and|,|/|&|-|to)\s*\d+\b)*\s*(?:months?|monthly|mos?|m)\b|up to $Months\b"
     return [regex]::IsMatch($LowerText, $pat)
 }
 

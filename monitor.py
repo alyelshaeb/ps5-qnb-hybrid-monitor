@@ -1262,7 +1262,7 @@ def has_tenure_mention(lower_text: str, months: int) -> bool:
     """Detect installment tenures in formats like '18 months', '18 or 24 months', or 'up to 24'."""
     return bool(
         re.search(
-            rf"\b{months}\b(?:\s*(?:or|and|,|/|&|-|to)\s*\d+\b)*\s*(?:months?|mos?|m)\b|up to {months}\b",
+            rf"\b{months}\b(?:\s*(?:or|and|,|/|&|-|to)\s*\d+\b)*\s*(?:months?|monthly|mos?|m)\b|up to {months}\b",
             lower_text,
         )
     )
