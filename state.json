@@ -71,7 +71,20 @@
                                                     "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enSwitchPlus",
                                                     "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
                                                     "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
-                                                ]
+                                                ],
+                        "nbe_dec_2026_18_24m":  [
+
+                                                ],
+                        "nbe_dec_2026_non_qualifying":  [
+                                                            "dubai_phone:2026-12-31:6"
+                                                        ],
+                        "nbe_news_alerts":  [
+
+                                            ],
+                        "nbe_page_hashes":  {
+                                                "nbe_seasonal":  "D7514F6873D22DEFDC09F1A4254F2E68A72DDE6A909CE09BFE3576CF6B3D67A5",
+                                                "nbe_monthly":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+                                            }
                     },
     "seen_stock":  {
                        "dubai_phone":  {
@@ -82,6 +95,7 @@
                                            "last_price_drop_alerted_egp":  null,
                                            "in_stock":  true,
                                            "last_alerted_key":  "dubai_phone:51999:24",
+                                           "nbe_last_alerted_key":  null,
                                            "early_stock_alerted_key":  "dubai_phone:51999"
                                        },
                        "vodafone_egypt":  {
@@ -92,6 +106,7 @@
                                               "last_price_drop_alerted_egp":  null,
                                               "in_stock":  false,
                                               "last_alerted_key":  null,
+                                              "nbe_last_alerted_key":  null,
                                               "early_stock_alerted_key":  null
                                           },
                        "2b_egypt":  {
@@ -102,6 +117,7 @@
                                         "last_price_drop_alerted_egp":  null,
                                         "in_stock":  false,
                                         "last_alerted_key":  null,
+                                        "nbe_last_alerted_key":  null,
                                         "early_stock_alerted_key":  null
                                     },
                        "dream_2000":  {
@@ -112,6 +128,7 @@
                                           "last_price_drop_alerted_egp":  null,
                                           "in_stock":  false,
                                           "last_alerted_key":  null,
+                                          "nbe_last_alerted_key":  null,
                                           "early_stock_alerted_key":  null
                                       },
                        "btech":  {
@@ -122,6 +139,7 @@
                                      "last_price_drop_alerted_egp":  49510,
                                      "in_stock":  true,
                                      "last_alerted_key":  null,
+                                     "nbe_last_alerted_key":  null,
                                      "early_stock_alerted_key":  "btech:49510"
                                  },
                        "raya":  {
@@ -132,26 +150,29 @@
                                     "last_price_drop_alerted_egp":  null,
                                     "in_stock":  false,
                                     "last_alerted_key":  null,
+                                    "nbe_last_alerted_key":  null,
                                     "early_stock_alerted_key":  null
                                 },
                        "amazon_eg":  {
                                          "model":  "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty: Buy Online at Best Price in Egypt - Souq is now Amazon.eg",
                                          "price_egp":  51000,
-                                         "url":  "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.Hvl1-rAKEkuzAWzry7-C_0gSlu3mG5_fa06a-CMqB3U\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796144836\u0026sr=8-1",
+                                         "url":  "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.dQZUsFF1u9zHUDUT07rivg4Lel9vJUBxnWUfC9zbl7g\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796148477\u0026sr=8-1",
                                          "lowest_seen_price_egp":  46959,
                                          "last_price_drop_alerted_egp":  null,
                                          "in_stock":  true,
                                          "last_alerted_key":  null,
+                                         "nbe_last_alerted_key":  null,
                                          "early_stock_alerted_key":  "amazon_eg:51000"
                                      },
                        "noon_eg":  {
-                                       "model":  "PlayStation 5 Disc Version Slim Console With Controller (UAE Version)",
+                                       "model":  "PlayStation 5 Slim (International Version) Disc DualSense Wireless Controller Double Pack",
                                        "price_egp":  48500,
-                                       "url":  "https://www.noon.com/egypt-en/playstation-5-disc-version-slim-console-with-controller-uae-version/N70022611V/p/",
+                                       "url":  "https://www.noon.com/egypt-en/playstation-5-slim-international-version-disc-dualsense-wireless-controller-double-pack/N70023291V/p/",
                                        "lowest_seen_price_egp":  46882,
                                        "last_price_drop_alerted_egp":  null,
                                        "in_stock":  true,
                                        "last_alerted_key":  null,
+                                       "nbe_last_alerted_key":  null,
                                        "early_stock_alerted_key":  "noon_eg:48500"
                                    },
                        "cairo_sales":  {
@@ -162,6 +183,7 @@
                                            "last_price_drop_alerted_egp":  null,
                                            "in_stock":  false,
                                            "last_alerted_key":  null,
+                                           "nbe_last_alerted_key":  null,
                                            "early_stock_alerted_key":  null
                                        },
                        "games2egypt":  {
@@ -172,6 +194,7 @@
                                            "last_price_drop_alerted_egp":  null,
                                            "in_stock":  true,
                                            "last_alerted_key":  null,
+                                           "nbe_last_alerted_key":  null,
                                            "early_stock_alerted_key":  "games2egypt:48999"
                                        },
                        "games_world_eg":  {
@@ -182,6 +205,7 @@
                                               "last_price_drop_alerted_egp":  null,
                                               "in_stock":  false,
                                               "last_alerted_key":  null,
+                                              "nbe_last_alerted_key":  null,
                                               "early_stock_alerted_key":  null
                                           },
                        "elghazawy":  {
@@ -192,6 +216,7 @@
                                          "last_price_drop_alerted_egp":  null,
                                          "in_stock":  false,
                                          "last_alerted_key":  null,
+                                         "nbe_last_alerted_key":  null,
                                          "early_stock_alerted_key":  null
                                      },
                        "raneen":  {
@@ -202,6 +227,7 @@
                                       "last_price_drop_alerted_egp":  null,
                                       "in_stock":  false,
                                       "last_alerted_key":  null,
+                                      "nbe_last_alerted_key":  null,
                                       "early_stock_alerted_key":  "raneen:49514"
                                   },
                        "miami_center":  {
@@ -212,6 +238,7 @@
                                             "last_price_drop_alerted_egp":  null,
                                             "in_stock":  false,
                                             "last_alerted_key":  null,
+                                            "nbe_last_alerted_key":  null,
                                             "early_stock_alerted_key":  null
                                         },
                        "carrefour_eg":  {
@@ -222,12 +249,13 @@
                                             "last_price_drop_alerted_egp":  null,
                                             "in_stock":  false,
                                             "last_alerted_key":  null,
+                                            "nbe_last_alerted_key":  null,
                                             "early_stock_alerted_key":  null
                                         }
                    },
     "consecutive_store_failures":  {
-                                       "dubai_phone":  0,
-                                       "vodafone_egypt":  0,
+                                       "dubai_phone":  1,
+                                       "vodafone_egypt":  1,
                                        "2b_egypt":  0,
                                        "dream_2000":  0,
                                        "btech":  0,
@@ -250,36 +278,37 @@
                                        "dubai_phone":  "2026-12-01",
                                        "carrefour_eg":  "2026-12-01"
                                    },
-    "previous_check_timestamp":  "2026-12-01T16:15:27Z",
+    "previous_check_timestamp":  "2026-12-01T17:15:56Z",
+    "nbe_enabled":  true,
     "last_changes":  [
 
                      ],
     "has_changes_from_previous":  false,
     "last_audit":  {
                        "phase2_passed":  true,
-                       "audited_at_utc":  "2026-12-01T17:15:56Z",
+                       "audited_at_utc":  "2026-12-01T18:17:09Z",
                        "stores_rechecked":  [
                                                 "amazon_eg",
                                                 "btech",
-                                                "dubai_phone",
                                                 "games2egypt",
                                                 "noon_eg"
                                             ],
                        "corrections_made":  [
-
+                                                "Noon Egypt: Phase 2 corrected price from 59999 to 48500"
                                             ],
                        "blocked_stores":  [
-
+                                              "dubai_phone",
+                                              "vodafone_egypt"
                                           ],
                        "new_ads_found":  [
-                                             "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.Hvl1-rAKEkuzAWzry7-C_0gSlu3mG5_fa06a-CMqB3U\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796144836\u0026sr=8-1",
-                                             "Noon Egypt: https://www.noon.com/egypt-en/playstation-5-disc-version-slim-console-with-controller-uae-version/N70022611V/p/"
+                                             "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.dQZUsFF1u9zHUDUT07rivg4Lel9vJUBxnWUfC9zbl7g\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796148477\u0026sr=8-1",
+                                             "Noon Egypt: https://www.noon.com/egypt-en/playstation-5-slim-international-version-disc-dualsense-wireless-controller-double-pack/N70023291V/p/"
                                          ],
                        "verified_alerts_sent":  [
 
                                                 ]
                    },
-    "last_laptop_heartbeat":  "2026-12-01T17:15:56Z",
+    "last_laptop_heartbeat":  "2026-12-01T18:17:09Z",
     "last_run_source":  "laptop",
-    "last_run_timestamp":  "2026-12-01T17:15:56Z"
+    "last_run_timestamp":  "2026-12-01T18:17:09Z"
 }
