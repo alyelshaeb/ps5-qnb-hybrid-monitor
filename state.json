@@ -1,278 +1,284 @@
 {
-  "last_daily_ping_date": "2026-12-01",
-  "consecutive_degraded_runs": 0,
-  "last_health_alert_date": null,
-  "telegram_last_update_id": 976413512,
-  "pending_github_alert": false,
-  "last_github_alert_summary": null,
-  "seen_offers": {
-    "qnb_dec_2026_18_24m": [],
-    "qnb_nov_2026_18_24m": [],
-    "qnb_dec_2026_non_qualifying": [
-      "amazon_eg:unknown:6",
-      "btech:2026-12-31:6,12",
-      "raya:2026-12-31:6,12",
-      "vodafone_egypt:unknown:6,12"
-    ],
-    "qnb_news_alerts": [
-      "https://news.google.com/rss/articles/CBMipwJBVV95cUxNRWFPYnB2Y0J2WFNlYzRGVjI5WTVXR2hSQ1pKVmU0QlI0OS13UW1BV3QyQUpZWjVjS09YSDdyZDR5QlJJbVBUelg1cF91S25OeFp6WHZicEZpMzR3MjZTUEpvb3V2cXM0YWg4UUE3RE5RSkh6TGJMNlpJQmlfR3EyLUtqa2FVaHBnNk1NODIyQlltaDVGYk1PNUw0dHZocDRqSnFUc2tWUWw0VXlhcHdhTEpXdVFscjY2MGdxeEpHaGh1b2h1ZDNxeGoyZlpXVGFqZjlveS1RMV9VVlRKbnI2bF9URko3VlNMaWppQlNRemJpLWZILTFWTzIzYUhvTkVhUW0wSmhMWUlUakZaTlZYMC1rY2RmdWt5Z1FEc2ZSOFpETmhOSEZn?oc=5"
-    ],
-    "qnb_pdf_hashes": {
-      "enfreeinstallment": "2CCFE1FCF02FE7A1F68C33ED4907E082E22F161C32C3A126BACCC462ACE3E09D",
-      "envodaf": "A724DD13B3B6FEE933DB19D90C02886F2D517011E760652B8EFEC673B1E57A54",
-      "endubaiphone": "1C2E2971FAA0E61C4DEA3572E4ECB8D18CEB235AED2013DD465DE53638A219AF",
-      "endream2000": "F34A7E426811FEC1A1CD9AFDB99F1D4638812770A401266142EF07691EC15758",
-      "en2B": "7038D4CCF2E8304FAAB6EA095612E7EFA11E77D9E3F859EF320FB2AAC8A711AB",
-      "enraya": "B840B3D7443964AAE63FA5682FC95B163916C6D009ADCC9E3822B0AD7A2F6056",
-      "enbtech": "358F26806A97D15D03D9C90C94FD40A824B4825089C7E295B74B2C771851A82B",
-      "enAmazon": "E36030367C02C6428C4A8C980A961F7A0C41D792C5E3FE5ACA581C9C5F904199",
-      "encairosales": "89F2F1E72916DCF3E06E2C610A27393F6B4D2AD38FB09D4DB18CAD0DAEFD0602",
-      "enSwitchPlus": "DC5CA4E18012A9F7DBB4228C443FA94B81E59DCBCCFD29340E3B860D256285E8",
-      "enraneenn": "D08056456AD798243041EBC992BA982A8781F1C3E250AB571D1BE77DD1EBA23A",
-      "enpaymo": "FF4E8467F1EC353F85E79BF6519A27F2488BB6FB5FE91E5989745508FE126706",
-      "enabdelazizstores": "8883D5ABAA3599598D151C6A7218F713EE28F50A867D5C9F09D8D04719D10DFF",
-      "enMobilaty": "22E82A738CAA3EC1C51EEBA59DF7E9B1AF345620CE9E03E7FB85F93AEBE76A18"
-    },
-    "qnb_known_doc_links": [
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/en2B",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enAmazon",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enDalydress",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enDefacto",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enGeideaInstallments",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enHappyVision",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enLCWaikik",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enLinkem",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enLuxuryfashion",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enMobilaty",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enPremoda",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enSwitchPlus",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enabdelazizstores",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enbtech",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/encairosales",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/endream2000",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/endubaiphone",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enelaraby",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfaces",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfreeinstallment",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfresh",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enhechterparis",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enhyperone",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enikea",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enjolyOptics",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enlazurde",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enmazaya",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enmorshedy",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enraneenn",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enraya",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enricrac",
-      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
-      "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
-    ]
-  },
-  "seen_stock": {
-    "dubai_phone": {
-      "model": "Sony PlayStation 5 Slim Standard Edition 1TB with Wireless Controller",
-      "price_egp": 51999,
-      "url": "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)",
-      "lowest_seen_price_egp": 51999,
-      "last_price_drop_alerted_egp": null,
-      "in_stock": false,
-      "last_alerted_key": "dubai_phone:51999:24",
-      "early_stock_alerted_key": null
-    },
-    "vodafone_egypt": {
-      "model": "No PS5 Slim Disc 1TB listed",
-      "price_egp": 49999,
-      "url": "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty",
-      "lowest_seen_price_egp": 49999,
-      "last_price_drop_alerted_egp": null,
-      "in_stock": false,
-      "last_alerted_key": null,
-      "early_stock_alerted_key": null
-    },
-    "2b_egypt": {
-      "model": "Sony Playstation 5 Standard Slim  (1 year warranty)",
-      "price_egp": 48999.0,
-      "url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
-      "lowest_seen_price_egp": 48999,
-      "last_price_drop_alerted_egp": null,
-      "in_stock": false,
-      "last_alerted_key": null,
-      "early_stock_alerted_key": null
-    },
-    "dream_2000": {
-      "model": "Sony PlayStation 5 Slim Edition Console 1TB Hard Disk – CD Version - ibs egypt",
-      "price_egp": 57999.0,
-      "url": "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
-      "lowest_seen_price_egp": 57999,
-      "last_price_drop_alerted_egp": null,
-      "in_stock": false,
-      "last_alerted_key": null,
-      "early_stock_alerted_key": null
-    },
-    "btech": {
-      "model": "Sony Playstation 5 Disc Slim 1 TB ,1 Controllers ,White - CFI-2116",
-      "price_egp": 49510.0,
-      "url": "https://btech.com/en/p/sony-ps-5-disc-slim-uae-1tb-ssd-wireless-controller?offering_id=2c858276-e6fb-4bef-a19c-1bf1a7c056a7",
-      "lowest_seen_price_egp": 49510.0,
-      "last_price_drop_alerted_egp": 49510,
-      "in_stock": true,
-      "last_alerted_key": null,
-      "early_stock_alerted_key": "btech:49510"
-    },
-    "raya": {
-      "model": "No PS5 Slim Disc 1TB listed",
-      "price_egp": null,
-      "url": "https://www.rayashop.com/en/game-consoles",
-      "lowest_seen_price_egp": null,
-      "last_price_drop_alerted_egp": null,
-      "in_stock": false,
-      "last_alerted_key": null,
-      "early_stock_alerted_key": null
-    },
-    "amazon_eg": {
-      "model": "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty",
-      "price_egp": 51000.0,
-      "url": "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.9CHZIkCQ4kWNk-cpUzSUZbDcu4peqYOBzaUvHx-IoH4&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1796087270&sr=8-1",
-      "lowest_seen_price_egp": 46959.0,
-      "last_price_drop_alerted_egp": null,
-      "in_stock": true,
-      "last_alerted_key": null,
-      "early_stock_alerted_key": "amazon_eg:51000"
-    },
-    "noon_eg": {
-      "model": "PlayStation 5 Disc Version Slim Console With Controller (UAE Version)",
-      "price_egp": 46882,
-      "url": "https://www.noon.com/egypt-en/playstation-5-disc-version-slim-console-with-controller-uae-version/N70022611V/p/",
-      "lowest_seen_price_egp": 46882,
-      "last_price_drop_alerted_egp": null,
-      "in_stock": true,
-      "last_alerted_key": null,
-      "early_stock_alerted_key": "noon_eg:46882"
-    },
-    "cairo_sales": {
-      "model": "No PS5 Slim Disc 1TB listed",
-      "price_egp": null,
-      "url": null,
-      "lowest_seen_price_egp": null,
-      "last_price_drop_alerted_egp": null,
-      "in_stock": false,
-      "last_alerted_key": null,
-      "early_stock_alerted_key": null
-    },
-    "games2egypt": {
-      "model": "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1Y Warranty",
-      "price_egp": 48999.0,
-      "url": "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
-      "lowest_seen_price_egp": 48499.0,
-      "last_price_drop_alerted_egp": null,
-      "in_stock": true,
-      "last_alerted_key": null,
-      "early_stock_alerted_key": "games2egypt:48999"
-    },
-    "games_world_eg": {
-      "model": "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - IBS 1Y Warranty",
-      "price_egp": 43499,
-      "url": "https://www.gamesworldegypt.com/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty",
-      "lowest_seen_price_egp": null,
-      "last_price_drop_alerted_egp": null,
-      "in_stock": false,
-      "last_alerted_key": null,
-      "early_stock_alerted_key": null
-    },
-    "elghazawy": {
-      "model": "Sony Playstation 5 PS5 Slim , 1TB SSD Storage , 4K 120Hz TVs , 8K TVs , ( International Warranty) , White , CFI-2000 A01",
-      "price_egp": 32500.0,
-      "url": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
-      "lowest_seen_price_egp": 32500,
-      "last_price_drop_alerted_egp": null,
-      "in_stock": false,
-      "last_alerted_key": null,
-      "early_stock_alerted_key": null
-    },
-    "raneen": {
-      "model": "Sony PlayStation 5 Slim Disc Edition Console with Controller, 1TB SSD, UAE Version, CFI-2000 - White",
-      "price_egp": 49514.0,
-      "url": "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white",
-      "lowest_seen_price_egp": 49514.0,
-      "last_price_drop_alerted_egp": null,
-      "in_stock": false,
-      "last_alerted_key": null,
-      "early_stock_alerted_key": "raneen:49514"
-    },
-    "miami_center": {
-      "model": "No PS5 Slim Disc 1TB listed",
-      "price_egp": null,
-      "url": null,
-      "lowest_seen_price_egp": null,
-      "last_price_drop_alerted_egp": null,
-      "in_stock": false,
-      "last_alerted_key": null,
-      "early_stock_alerted_key": null
-    },
-    "carrefour_eg": {
-      "model": "No PS5 Slim Disc 1TB listed",
-      "price_egp": null,
-      "url": "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim",
-      "lowest_seen_price_egp": null,
-      "last_price_drop_alerted_egp": null,
-      "in_stock": false,
-      "last_alerted_key": null,
-      "early_stock_alerted_key": null
-    }
-  },
-  "consecutive_store_failures": {
-    "dubai_phone": 22,
-    "vodafone_egypt": 0,
-    "2b_egypt": 0,
-    "dream_2000": 0,
-    "btech": 0,
-    "raya": 0,
-    "amazon_eg": 1,
-    "noon_eg": 22,
-    "cairo_sales": 0,
-    "games2egypt": 0,
-    "games_world_eg": 22,
-    "elghazawy": 0,
-    "raneen": 0,
-    "miami_center": 0,
-    "carrefour_eg": 22
-  },
-  "store_failure_alerted_date": {
-    "amazon_eg": "2026-11-30",
-    "noon_eg": "2026-12-01",
-    "games_world_eg": "2026-12-01",
-    "vodafone_egypt": "2026-12-01",
-    "dubai_phone": "2026-12-01",
-    "carrefour_eg": "2026-12-01"
-  },
-  "previous_check_timestamp": "2026-12-01T12:50:40Z",
-  "last_changes": [],
-  "has_changes_from_previous": false,
-  "last_audit": {
-    "phase2_passed": true,
-    "audited_at_utc": "2026-12-01T13:26:55Z",
-    "stores_rechecked": [
-      "amazon_eg",
-      "btech",
-      "dubai_phone",
-      "games2egypt",
-      "vodafone_egypt"
-    ],
-    "corrections_made": [
-      "Dubai Phone: Phase 2 hit block during re-verify; kept previous verified status",
-      "Noon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
-    ],
-    "blocked_stores": [
-      "amazon_eg",
-      "carrefour_eg",
-      "dubai_phone",
-      "games_world_eg",
-      "noon_eg"
-    ],
-    "new_ads_found": []
-  },
-  "last_laptop_heartbeat": "2026-12-01T01:15:54Z",
-  "last_run_source": "github",
-  "last_run_timestamp": "2026-12-01T13:20:51Z"
+    "last_daily_ping_date":  "2026-12-01",
+    "consecutive_degraded_runs":  0,
+    "last_health_alert_date":  null,
+    "telegram_last_update_id":  976413512,
+    "pending_github_alert":  false,
+    "last_github_alert_summary":  null,
+    "seen_offers":  {
+                        "qnb_dec_2026_18_24m":  [
+
+                                                ],
+                        "qnb_nov_2026_18_24m":  [
+
+                                                ],
+                        "qnb_dec_2026_non_qualifying":  [
+                                                            "amazon_eg:unknown:6",
+                                                            "btech:2026-12-31:6,12",
+                                                            "raya:2026-12-31:6,12",
+                                                            "vodafone_egypt:unknown:6,12"
+                                                        ],
+                        "qnb_news_alerts":  [
+                                                "https://news.google.com/rss/articles/CBMipwJBVV95cUxNRWFPYnB2Y0J2WFNlYzRGVjI5WTVXR2hSQ1pKVmU0QlI0OS13UW1BV3QyQUpZWjVjS09YSDdyZDR5QlJJbVBUelg1cF91S25OeFp6WHZicEZpMzR3MjZTUEpvb3V2cXM0YWg4UUE3RE5RSkh6TGJMNlpJQmlfR3EyLUtqa2FVaHBnNk1NODIyQlltaDVGYk1PNUw0dHZocDRqSnFUc2tWUWw0VXlhcHdhTEpXdVFscjY2MGdxeEpHaGh1b2h1ZDNxeGoyZlpXVGFqZjlveS1RMV9VVlRKbnI2bF9URko3VlNMaWppQlNRemJpLWZILTFWTzIzYUhvTkVhUW0wSmhMWUlUakZaTlZYMC1rY2RmdWt5Z1FEc2ZSOFpETmhOSEZn?oc=5"
+                                            ],
+                        "qnb_pdf_hashes":  {
+                                               "enfreeinstallment":  "2CCFE1FCF02FE7A1F68C33ED4907E082E22F161C32C3A126BACCC462ACE3E09D",
+                                               "envodaf":  "A724DD13B3B6FEE933DB19D90C02886F2D517011E760652B8EFEC673B1E57A54",
+                                               "endubaiphone":  "1C2E2971FAA0E61C4DEA3572E4ECB8D18CEB235AED2013DD465DE53638A219AF",
+                                               "endream2000":  "F34A7E426811FEC1A1CD9AFDB99F1D4638812770A401266142EF07691EC15758",
+                                               "en2B":  "7038D4CCF2E8304FAAB6EA095612E7EFA11E77D9E3F859EF320FB2AAC8A711AB",
+                                               "enraya":  "B840B3D7443964AAE63FA5682FC95B163916C6D009ADCC9E3822B0AD7A2F6056",
+                                               "enbtech":  "358F26806A97D15D03D9C90C94FD40A824B4825089C7E295B74B2C771851A82B",
+                                               "enAmazon":  "E36030367C02C6428C4A8C980A961F7A0C41D792C5E3FE5ACA581C9C5F904199",
+                                               "encairosales":  "89F2F1E72916DCF3E06E2C610A27393F6B4D2AD38FB09D4DB18CAD0DAEFD0602",
+                                               "enSwitchPlus":  "DC5CA4E18012A9F7DBB4228C443FA94B81E59DCBCCFD29340E3B860D256285E8",
+                                               "enraneenn":  "D08056456AD798243041EBC992BA982A8781F1C3E250AB571D1BE77DD1EBA23A",
+                                               "enpaymo":  "FF4E8467F1EC353F85E79BF6519A27F2488BB6FB5FE91E5989745508FE126706",
+                                               "enabdelazizstores":  "8883D5ABAA3599598D151C6A7218F713EE28F50A867D5C9F09D8D04719D10DFF",
+                                               "enMobilaty":  "22E82A738CAA3EC1C51EEBA59DF7E9B1AF345620CE9E03E7FB85F93AEBE76A18"
+                                           },
+                        "qnb_known_doc_links":  [
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/en2B",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enabdelazizstores",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enAmazon",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enbtech",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/encairosales",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enDalydress",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enDefacto",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/endream2000",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/endubaiphone",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enelaraby",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfaces",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfreeinstallment",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfresh",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enGeideaInstallments",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enHappyVision",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enhechterparis",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enhyperone",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enikea",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enjolyOptics",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enlazurde",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enLCWaikik",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enLinkem",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enLuxuryfashion",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enmazaya",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enMobilaty",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enmorshedy",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enPremoda",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enraneenn",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enraya",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enricrac",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enSwitchPlus",
+                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
+                                                    "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
+                                                ]
+                    },
+    "seen_stock":  {
+                       "dubai_phone":  {
+                                           "model":  "Sony PlayStation 5 Slim Standard Edition 1TB with Wireless Controller",
+                                           "price_egp":  51999,
+                                           "url":  "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)",
+                                           "lowest_seen_price_egp":  51999,
+                                           "last_price_drop_alerted_egp":  null,
+                                           "in_stock":  true,
+                                           "last_alerted_key":  "dubai_phone:51999:24",
+                                           "early_stock_alerted_key":  "dubai_phone:51999"
+                                       },
+                       "vodafone_egypt":  {
+                                              "model":  "No PS5 Slim Disc 1TB listed",
+                                              "price_egp":  49999,
+                                              "url":  "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty",
+                                              "lowest_seen_price_egp":  49999,
+                                              "last_price_drop_alerted_egp":  null,
+                                              "in_stock":  false,
+                                              "last_alerted_key":  null,
+                                              "early_stock_alerted_key":  null
+                                          },
+                       "2b_egypt":  {
+                                        "model":  "Sony Playstation 5 Standard Slim  (1 year warranty)",
+                                        "price_egp":  48999,
+                                        "url":  "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
+                                        "lowest_seen_price_egp":  48999,
+                                        "last_price_drop_alerted_egp":  null,
+                                        "in_stock":  false,
+                                        "last_alerted_key":  null,
+                                        "early_stock_alerted_key":  null
+                                    },
+                       "dream_2000":  {
+                                          "model":  "Sony PlayStation 5 Slim Edition Console 1TB Hard Disk – CD Version - ibs egypt",
+                                          "price_egp":  57999,
+                                          "url":  "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
+                                          "lowest_seen_price_egp":  57999,
+                                          "last_price_drop_alerted_egp":  null,
+                                          "in_stock":  false,
+                                          "last_alerted_key":  null,
+                                          "early_stock_alerted_key":  null
+                                      },
+                       "btech":  {
+                                     "model":  "Sony Playstation 5 Disc Slim 1 TB ,1 Controllers ,White - CFI-2116",
+                                     "price_egp":  49510,
+                                     "url":  "https://btech.com/en/p/sony-ps-5-disc-slim-uae-1tb-ssd-wireless-controller?offering_id=2c858276-e6fb-4bef-a19c-1bf1a7c056a7",
+                                     "lowest_seen_price_egp":  49510,
+                                     "last_price_drop_alerted_egp":  49510,
+                                     "in_stock":  true,
+                                     "last_alerted_key":  null,
+                                     "early_stock_alerted_key":  "btech:49510"
+                                 },
+                       "raya":  {
+                                    "model":  "No PS5 Slim Disc 1TB listed",
+                                    "price_egp":  null,
+                                    "url":  "https://www.rayashop.com/en/game-consoles",
+                                    "lowest_seen_price_egp":  null,
+                                    "last_price_drop_alerted_egp":  null,
+                                    "in_stock":  false,
+                                    "last_alerted_key":  null,
+                                    "early_stock_alerted_key":  null
+                                },
+                       "amazon_eg":  {
+                                         "model":  "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty: Buy Online at Best Price in Egypt - Souq is now Amazon.eg",
+                                         "price_egp":  51000,
+                                         "url":  "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.3b1zzV_O_ITFg8T54eIFZ4TEqW0FYiFpfqKtttkXLWA\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796131803\u0026sr=8-1",
+                                         "lowest_seen_price_egp":  46959,
+                                         "last_price_drop_alerted_egp":  null,
+                                         "in_stock":  true,
+                                         "last_alerted_key":  null,
+                                         "early_stock_alerted_key":  "amazon_eg:51000"
+                                     },
+                       "noon_eg":  {
+                                       "model":  "PlayStation 5 Disc Version Slim Console With Controller (UAE Version)",
+                                       "price_egp":  46882,
+                                       "url":  "https://www.noon.com/egypt-en/playstation-5-disc-version-slim-console-with-controller-uae-version/N70022611V/p/",
+                                       "lowest_seen_price_egp":  46882,
+                                       "last_price_drop_alerted_egp":  null,
+                                       "in_stock":  true,
+                                       "last_alerted_key":  null,
+                                       "early_stock_alerted_key":  "noon_eg:46882"
+                                   },
+                       "cairo_sales":  {
+                                           "model":  "No PS5 Slim Disc 1TB listed",
+                                           "price_egp":  null,
+                                           "url":  null,
+                                           "lowest_seen_price_egp":  null,
+                                           "last_price_drop_alerted_egp":  null,
+                                           "in_stock":  false,
+                                           "last_alerted_key":  null,
+                                           "early_stock_alerted_key":  null
+                                       },
+                       "games2egypt":  {
+                                           "model":  "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1Y Warranty",
+                                           "price_egp":  48999,
+                                           "url":  "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
+                                           "lowest_seen_price_egp":  48499,
+                                           "last_price_drop_alerted_egp":  null,
+                                           "in_stock":  true,
+                                           "last_alerted_key":  null,
+                                           "early_stock_alerted_key":  "games2egypt:48999"
+                                       },
+                       "games_world_eg":  {
+                                              "model":  "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - IBS 1Y Warranty",
+                                              "price_egp":  43499,
+                                              "url":  "https://www.gamesworldegypt.com/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty",
+                                              "lowest_seen_price_egp":  null,
+                                              "last_price_drop_alerted_egp":  null,
+                                              "in_stock":  false,
+                                              "last_alerted_key":  null,
+                                              "early_stock_alerted_key":  null
+                                          },
+                       "elghazawy":  {
+                                         "model":  "Sony Playstation 5 PS5 Slim , 1TB SSD Storage , 4K 120Hz TVs , 8K TVs , ( International Warranty) , White , CFI-2000 A01",
+                                         "price_egp":  32500,
+                                         "url":  "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
+                                         "lowest_seen_price_egp":  32500,
+                                         "last_price_drop_alerted_egp":  null,
+                                         "in_stock":  false,
+                                         "last_alerted_key":  null,
+                                         "early_stock_alerted_key":  null
+                                     },
+                       "raneen":  {
+                                      "model":  "Sony PlayStation 5 Slim Disc Edition Console with Controller, 1TB SSD, UAE Version, CFI-2000 - White",
+                                      "price_egp":  49514,
+                                      "url":  "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white",
+                                      "lowest_seen_price_egp":  49514,
+                                      "last_price_drop_alerted_egp":  null,
+                                      "in_stock":  false,
+                                      "last_alerted_key":  null,
+                                      "early_stock_alerted_key":  "raneen:49514"
+                                  },
+                       "miami_center":  {
+                                            "model":  "No PS5 Slim Disc 1TB listed",
+                                            "price_egp":  null,
+                                            "url":  null,
+                                            "lowest_seen_price_egp":  null,
+                                            "last_price_drop_alerted_egp":  null,
+                                            "in_stock":  false,
+                                            "last_alerted_key":  null,
+                                            "early_stock_alerted_key":  null
+                                        },
+                       "carrefour_eg":  {
+                                            "model":  "No PS5 Slim Disc 1TB listed",
+                                            "price_egp":  null,
+                                            "url":  "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim",
+                                            "lowest_seen_price_egp":  null,
+                                            "last_price_drop_alerted_egp":  null,
+                                            "in_stock":  false,
+                                            "last_alerted_key":  null,
+                                            "early_stock_alerted_key":  null
+                                        }
+                   },
+    "consecutive_store_failures":  {
+                                       "dubai_phone":  0,
+                                       "vodafone_egypt":  1,
+                                       "2b_egypt":  0,
+                                       "dream_2000":  0,
+                                       "btech":  0,
+                                       "raya":  0,
+                                       "amazon_eg":  0,
+                                       "noon_eg":  22,
+                                       "cairo_sales":  0,
+                                       "games2egypt":  0,
+                                       "games_world_eg":  0,
+                                       "elghazawy":  0,
+                                       "raneen":  0,
+                                       "miami_center":  0,
+                                       "carrefour_eg":  0
+                                   },
+    "previous_check_timestamp":  "2026-12-01T12:50:40Z",
+    "last_changes":  [
+                         "Dubai Phone: back IN STOCK — 51,999 EGP"
+                     ],
+    "has_changes_from_previous":  true,
+    "last_audit":  {
+                       "phase2_passed":  true,
+                       "audited_at_utc":  "2026-12-01T13:37:29Z",
+                       "stores_rechecked":  [
+                                                "amazon_eg",
+                                                "btech",
+                                                "dubai_phone",
+                                                "games2egypt"
+                                            ],
+                       "corrections_made":  [
+
+                                            ],
+                       "blocked_stores":  [
+                                              "noon_eg",
+                                              "vodafone_egypt"
+                                          ],
+                       "new_ads_found":  [
+                                             "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.3b1zzV_O_ITFg8T54eIFZ4TEqW0FYiFpfqKtttkXLWA\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796131803\u0026sr=8-1"
+                                         ],
+                       "verified_alerts_sent":  [
+                                                    "Early Stock: Dubai Phone (51,999 EGP)"
+                                                ]
+                   },
+    "last_laptop_heartbeat":  "2026-12-01T13:37:29Z",
+    "last_run_source":  "laptop",
+    "last_run_timestamp":  "2026-12-01T13:37:29Z",
+    "store_failure_alerted_date":  {
+                                       "amazon_eg":  "2026-11-30",
+                                       "noon_eg":  "2026-12-01",
+                                       "games_world_eg":  "2026-12-01",
+                                       "vodafone_egypt":  "2026-12-01",
+                                       "dubai_phone":  "2026-12-01",
+                                       "carrefour_eg":  "2026-12-01"
+                                   }
 }
