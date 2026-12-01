@@ -1,4 +1,4 @@
-"""Verification suite for PS5 & QNB V2.6 (all 17 cases)."""
+"""Verification suite for PS5, QNB & NBE V2.7 (all 18 cases)."""
 
 from __future__ import annotations
 
@@ -527,7 +527,7 @@ def main() -> None:
     assert dp_parsed["non_qualifying_tenures"] == [6], f"Expected 6M non-qualifying, got {dp_parsed['non_qualifying_tenures']}"
     assert dp_parsed["expiry"] == "2026-12-31"
 
-    nbe_state_on = copy.deepcopy(base_state)
+    nbe_state_on = build_base_state()
     nbe_state_on["nbe_enabled"] = True
     nbe_state_on["last_run_timestamp"] = "2026-12-01T18:00:00Z"
     nbe_state_on["previous_check_timestamp"] = "2026-12-01T17:00:00Z"
