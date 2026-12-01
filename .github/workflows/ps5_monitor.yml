@@ -35,17 +35,82 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check laptop heartbeat before setup
+        id: gate
+        env:
+          FORCE_RUN: ${{ github.event.inputs.force }}
+          RUN_TESTS: ${{ github.event.inputs.run_tests }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timedelta, timezone
+
+          force = os.environ.get("FORCE_RUN", "").lower() == "true"
+          run_tests = os.environ.get("RUN_TESTS", "").lower() == "true"
+          run_live = True
+
+          if not force:
+              try:
+                  with open("state.json", encoding="utf-8-sig") as fh:
+                      state = json.load(fh)
+                  raw_hb = state.get("last_laptop_heartbeat")
+                  if raw_hb:
+                      hb = datetime.fromisoformat(str(raw_hb).replace("Z", "+00:00"))
+                      if hb.tzinfo is None:
+                          hb = hb.replace(tzinfo=timezone.utc)
+                      age = datetime.now(timezone.utc) - hb.astimezone(timezone.utc)
+                      if age < timedelta(minutes=70):
+                          run_live = False
+                          mins = int(age.total_seconds() // 60)
+                          print(f"Laptop checked {mins}m ago (< 70m); skipping browser setup and live run.")
+                      else:
+                          mins = int(age.total_seconds() // 60)
+                          print(f"Laptop heartbeat is {mins}m old (>= 70m); running cloud fallback.")
+                  else:
+                      print("No laptop heartbeat recorded; running cloud fallback.")
+              except Exception as exc:
+                  print(f"Could not read laptop heartbeat cleanly ({exc}); running cloud fallback.")
+          else:
+              print("Force run requested; bypassing 70-minute laptop heartbeat skip.")
+
+          need_python = run_live or run_tests
+          out_path = os.environ["GITHUB_OUTPUT"]
+          with open(out_path, "a", encoding="utf-8") as fh:
+              fh.write(f"run_live={'true' if run_live else 'false'}\n")
+              fh.write(f"need_python={'true' if need_python else 'false'}\n")
+          PY
+
       - name: Set up Python 3.12
+        if: steps.gate.outputs.need_python == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: 'pip'
 
       - name: Install dependencies
+        if: steps.gate.outputs.need_python == 'true'
         run: pip install -r requirements.txt
 
       - name: Install Chromium for Playwright
-        run: python -m playwright install --with-deps chromium
+        if: steps.gate.outputs.run_live == 'true'
+        run: |
+          printf 'Acquire::http::Timeout "30";\nAcquire::https::Timeout "30";\nAcquire::Retries "2";\n' | sudo tee /etc/apt/apt.conf.d/99-ps5-timeouts >/dev/null || true
+          installed=0
+          for attempt in 1 2 3; do
+            echo "Installing Playwright Chromium with system deps (attempt ${attempt}/3)..."
+            sudo apt-get update -qq || true
+            if python -m playwright install --with-deps chromium; then
+              installed=1
+              break
+            fi
+            echo "Attempt ${attempt} failed; waiting 10 seconds before retry..."
+            sleep 10
+          done
+          if [ "$installed" -ne 1 ]; then
+            echo "System deps mirror timed out after 3 tries; falling back to installing Chromium without apt font packages..."
+            python -m playwright install chromium
+          fi
 
       - name: Run V2 verification suite (when requested)
         if: ${{ github.event.inputs.run_tests == 'true' }}
@@ -54,6 +119,7 @@ jobs:
           python test_v2_suite.py
 
       - name: Run cloud fallback monitor
+        if: steps.gate.outputs.run_live == 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -68,6 +134,7 @@ jobs:
           python monitor.py "${args[@]}"
 
       - name: Commit and push updated state.json
+        if: steps.gate.outputs.run_live == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
