@@ -136,7 +136,7 @@
                        "amazon_eg":  {
                                          "model":  "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty: Buy Online at Best Price in Egypt - Souq is now Amazon.eg",
                                          "price_egp":  51000,
-                                         "url":  "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.MXXAb5dv42I5Ckq0bTLkYOxy5dIM_hskKmCCDMiFqxQ\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796083644\u0026sr=8-1",
+                                         "url":  "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.9CHZIkCQ4kWNk-cpUzSUZbDcu4peqYOBzaUvHx-IoH4\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796087270\u0026sr=8-1",
                                          "lowest_seen_price_egp":  46959,
                                          "last_price_drop_alerted_egp":  null,
                                          "in_stock":  true,
@@ -144,14 +144,14 @@
                                          "early_stock_alerted_key":  "amazon_eg:51000"
                                      },
                        "noon_eg":  {
-                                       "model":  "PlayStation 5 Slim (International Version) Disc DualSense Wireless Controller Double Pack",
-                                       "price_egp":  48500,
-                                       "url":  "https://www.noon.com/egypt-en/playstation-5-slim-international-version-disc-dualsense-wireless-controller-double-pack/N70023291V/p/",
+                                       "model":  "PlayStation 5 Disc Version Slim Console With Controller (UAE Version)",
+                                       "price_egp":  46882,
+                                       "url":  "https://www.noon.com/egypt-en/playstation-5-disc-version-slim-console-with-controller-uae-version/N70022611V/p/",
                                        "lowest_seen_price_egp":  46882,
                                        "last_price_drop_alerted_egp":  null,
                                        "in_stock":  true,
                                        "last_alerted_key":  null,
-                                       "early_stock_alerted_key":  "noon_eg:48500"
+                                       "early_stock_alerted_key":  "noon_eg:46882"
                                    },
                        "cairo_sales":  {
                                            "model":  "No PS5 Slim Disc 1TB listed",
@@ -226,7 +226,7 @@
                    },
     "consecutive_store_failures":  {
                                        "dubai_phone":  0,
-                                       "vodafone_egypt":  6,
+                                       "vodafone_egypt":  7,
                                        "2b_egypt":  0,
                                        "dream_2000":  0,
                                        "btech":  0,
@@ -248,14 +248,14 @@
                                        "vodafone_egypt":  "2026-12-01",
                                        "dubai_phone":  "2026-11-30"
                                    },
-    "previous_check_timestamp":  "2026-11-30T23:21:50Z",
+    "previous_check_timestamp":  "2026-12-01T00:15:48Z",
     "last_changes":  [
-                         "Noon Egypt: price changed from 46,882 EGP to 48,500 EGP"
+                         "Noon Egypt: price changed from 48,500 EGP to 46,882 EGP"
                      ],
     "has_changes_from_previous":  true,
     "last_audit":  {
                        "phase2_passed":  true,
-                       "audited_at_utc":  "2026-12-01T00:15:48Z",
+                       "audited_at_utc":  "2026-12-01T01:15:54Z",
                        "stores_rechecked":  [
                                                 "amazon_eg",
                                                 "btech",
@@ -264,20 +264,20 @@
                                                 "raneen"
                                             ],
                        "corrections_made":  [
-                                                "Noon Egypt: Phase 2 corrected price from 59999 to 48500"
+
                                             ],
                        "blocked_stores":  [
                                               "vodafone_egypt"
                                           ],
                        "new_ads_found":  [
-                                             "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.MXXAb5dv42I5Ckq0bTLkYOxy5dIM_hskKmCCDMiFqxQ\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796083644\u0026sr=8-1",
-                                             "Noon Egypt: https://www.noon.com/egypt-en/playstation-5-slim-international-version-disc-dualsense-wireless-controller-double-pack/N70023291V/p/"
+                                             "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.9CHZIkCQ4kWNk-cpUzSUZbDcu4peqYOBzaUvHx-IoH4\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796087270\u0026sr=8-1",
+                                             "Noon Egypt: https://www.noon.com/egypt-en/playstation-5-disc-version-slim-console-with-controller-uae-version/N70022611V/p/"
                                          ],
                        "verified_alerts_sent":  [
-                                                    "Early Stock: Noon Egypt (48,500 EGP)"
+                                                    "Early Stock: Noon Egypt (46,882 EGP)"
                                                 ]
                    },
-    "last_laptop_heartbeat":  "2026-12-01T00:15:48Z",
+    "last_laptop_heartbeat":  "2026-12-01T01:15:54Z",
     "last_run_source":  "laptop",
-    "last_run_timestamp":  "2026-12-01T00:15:48Z"
+    "last_run_timestamp":  "2026-12-01T01:15:54Z"
 }
