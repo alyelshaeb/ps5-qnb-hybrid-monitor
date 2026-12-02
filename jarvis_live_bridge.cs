@@ -7,6 +7,7 @@ using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
@@ -309,6 +310,160 @@ public static class JarvisLiveBridge
         return s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
     }
 
+    private static string HttpGetText(string url, int timeoutMs)
+    {
+        try
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            var req = (HttpWebRequest)WebRequest.Create(url);
+            req.Method = "GET";
+            req.UserAgent = "JarvisAssistant/1.0";
+            req.Timeout = timeoutMs;
+            req.ReadWriteTimeout = timeoutMs;
+            using (var resp = (HttpWebResponse)req.GetResponse())
+            using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+            {
+                return sr.ReadToEnd();
+            }
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static string LookupWebInfo(string query)
+    {
+        string cleanQ = Regex.Replace(query ?? "", @"\s+", " ").Trim();
+        if (string.IsNullOrEmpty(cleanQ)) return "No search query was provided.";
+        string qLow = cleanQ.ToLowerInvariant();
+        var findings = new List<string>();
+        var jss = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+
+        if (Regex.IsMatch(qLow, @"\b(weather|temperature|forecast|rain|hot|cold|climate)\b"))
+        {
+            string city = "Cairo";
+            var cm = Regex.Match(cleanQ, @"\bin\s+([A-Za-z][A-Za-z\s\-]{1,30})");
+            if (cm.Success)
+            {
+                city = Regex.Split(cm.Groups[1].Value.Trim(), @"\b(today|tomorrow|now|tonight|and|or|what|vs)\b", RegexOptions.IgnoreCase)[0].Trim();
+                if (string.IsNullOrEmpty(city)) city = "Cairo";
+            }
+            string wt = HttpGetText("https://wttr.in/" + Uri.EscapeDataString(city) + "?format=3", 6000);
+            if (!string.IsNullOrEmpty(wt)) findings.Add("Weather: " + wt.Trim());
+        }
+
+        if (Regex.IsMatch(qLow, @"\b(exchange rate|currency|usd|dollar|euro|eur|gbp|pound|sar|egp|rate|convert)\b"))
+        {
+            var bases = new List<string> { "USD" };
+            if (qLow.Contains("euro") || qLow.Contains("eur")) bases.Add("EUR");
+            foreach (string b in bases)
+            {
+                string fxRaw = HttpGetText("https://open.er-api.com/v6/latest/" + b, 6000);
+                if (!string.IsNullOrEmpty(fxRaw))
+                {
+                    try
+                    {
+                        var fxObj = jss.Deserialize<Dictionary<string, object>>(fxRaw);
+                        if (fxObj != null && fxObj.ContainsKey("rates"))
+                        {
+                            var rates = fxObj["rates"] as Dictionary<string, object>;
+                            if (rates != null && rates.ContainsKey("EGP"))
+                            {
+                                double egp = Convert.ToDouble(rates["EGP"]);
+                                findings.Add("Exchange rate: 1 " + b + " = " + egp.ToString("F2") + " EGP");
+                            }
+                        }
+                    }
+                    catch { }
+                }
+            }
+        }
+
+        string ddgRaw = HttpGetText("https://api.duckduckgo.com/?q=" + Uri.EscapeDataString(cleanQ) + "&format=json&no_html=1&skip_disambig=1", 6000);
+        if (!string.IsNullOrEmpty(ddgRaw))
+        {
+            try
+            {
+                var ddg = jss.Deserialize<Dictionary<string, object>>(ddgRaw);
+                if (ddg != null)
+                {
+                    string ans = ddg.ContainsKey("Answer") && ddg["Answer"] != null ? ddg["Answer"].ToString().Trim() : "";
+                    if (string.IsNullOrEmpty(ans) && ddg.ContainsKey("AbstractText") && ddg["AbstractText"] != null)
+                    {
+                        ans = ddg["AbstractText"].ToString().Trim();
+                    }
+                    if (!string.IsNullOrEmpty(ans))
+                    {
+                        findings.Add("Summary: " + (ans.Length > 450 ? ans.Substring(0, 450) : ans));
+                    }
+                }
+            }
+            catch { }
+        }
+
+        string wikiRaw = HttpGetText("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + Uri.EscapeDataString(cleanQ) + "&utf8=&format=json&srlimit=3", 6000);
+        if (!string.IsNullOrEmpty(wikiRaw))
+        {
+            try
+            {
+                var wObj = jss.Deserialize<Dictionary<string, object>>(wikiRaw);
+                var qDict = (wObj != null && wObj.ContainsKey("query")) ? wObj["query"] as Dictionary<string, object> : null;
+                var hits = (qDict != null && qDict.ContainsKey("search")) ? qDict["search"] as System.Collections.ArrayList : null;
+                if (hits != null)
+                {
+                    var wParts = new List<string>();
+                    int taken = 0;
+                    foreach (var hObj in hits)
+                    {
+                        if (taken >= 2) break;
+                        var h = hObj as Dictionary<string, object>;
+                        if (h == null) continue;
+                        string title = h.ContainsKey("title") && h["title"] != null ? h["title"].ToString().Trim() : "";
+                        string rawSnip = h.ContainsKey("snippet") && h["snippet"] != null ? h["snippet"].ToString() : "";
+                        string snip = WebUtility.HtmlDecode(Regex.Replace(rawSnip, "<[^>]+>", "")).Trim();
+                        if (!string.IsNullOrEmpty(title) && !string.IsNullOrEmpty(snip))
+                        {
+                            wParts.Add(title + ": " + snip);
+                            taken++;
+                        }
+                    }
+                    if (wParts.Count > 0) findings.Add("Wikipedia: " + string.Join(" | ", wParts));
+                }
+            }
+            catch { }
+        }
+
+        string newsRaw = HttpGetText("https://news.google.com/rss/search?q=" + Uri.EscapeDataString(cleanQ) + "&hl=en-US&gl=EG&ceid=EG:en", 6000);
+        if (!string.IsNullOrEmpty(newsRaw))
+        {
+            try
+            {
+                var itemMatches = Regex.Matches(newsRaw, "<item>([\\s\\S]*?)</item>");
+                var nItems = new List<string>();
+                for (int i = 0; i < itemMatches.Count && nItems.Count < 4; i++)
+                {
+                    string block = itemMatches[i].Groups[1].Value;
+                    var tm = Regex.Match(block, "<title>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?<\\/title>");
+                    var dm = Regex.Match(block, "<pubDate>([\\s\\S]*?)</pubDate>");
+                    string tTxt = tm.Success ? WebUtility.HtmlDecode(tm.Groups[1].Value).Trim() : "";
+                    string dTxt = dm.Success ? dm.Groups[1].Value.Trim() : "";
+                    if (dTxt.Length > 16) dTxt = dTxt.Substring(0, 16);
+                    if (!string.IsNullOrEmpty(tTxt)) nItems.Add(string.IsNullOrEmpty(dTxt) ? tTxt : (tTxt + " (" + dTxt + ")"));
+                }
+                if (nItems.Count > 0) findings.Add("Recent News: " + string.Join("; ", nItems));
+            }
+            catch { }
+        }
+
+        if (findings.Count == 0)
+        {
+            return "No live web results found; answer carefully from general knowledge and tell Aly if you are unsure.";
+        }
+        string combined = string.Join("\n", findings);
+        return (combined.Length > 1400) ? combined.Substring(0, 1400) : combined;
+    }
+
     private static bool SendTelegramHtml(string botToken, string chatId, string htmlText)
     {
         if (string.IsNullOrEmpty(botToken) || string.IsNullOrEmpty(chatId)) return false;
@@ -434,10 +589,30 @@ public static class JarvisLiveBridge
             var connectCts = new CancellationTokenSource(12000);
             ws.ConnectAsync(uri, connectCts.Token).GetAwaiter().GetResult();
 
+            var lookupDecl = new Dictionary<string, object>
+            {
+                { "name", "lookup_info" },
+                { "description", "Look up live web info (weather, currency exchange rates, facts, Wikipedia, news) for any question outside your PS5 or bank notes. Say 'Okay, give me a second to check' while running." },
+                { "behavior", "NON_BLOCKING" },
+                {
+                    "parameters", new Dictionary<string, object>
+                    {
+                        { "type", "OBJECT" },
+                        {
+                            "properties", new Dictionary<string, object>
+                            {
+                                { "query", new Dictionary<string, object> { { "type", "STRING" }, { "description", "Clear English search query" } } }
+                            }
+                        },
+                        { "required", new string[] { "query" } }
+                    }
+                }
+            };
             var sendTgDecl = new Dictionary<string, object>
             {
                 { "name", "send_telegram_info" },
                 { "description", "Send a store link, price comparison, or short note directly to Aly's Telegram chat." },
+                { "behavior", "NON_BLOCKING" },
                 {
                     "parameters", new Dictionary<string, object>
                     {
@@ -458,6 +633,7 @@ public static class JarvisLiveBridge
             {
                 { "name", "end_call" },
                 { "description", "Hang up the phone call after saying goodbye when Aly is done talking." },
+                { "behavior", "NON_BLOCKING" },
                 {
                     "parameters", new Dictionary<string, object>
                     {
@@ -480,6 +656,7 @@ public static class JarvisLiveBridge
                                 {
                                     "speechConfig", new Dictionary<string, object>
                                     {
+                                        { "languageCode", "en-US" },
                                         {
                                             "voiceConfig", new Dictionary<string, object>
                                             {
@@ -499,11 +676,21 @@ public static class JarvisLiveBridge
                         {
                             "tools", new object[]
                             {
-                                new Dictionary<string, object> { { "functionDeclarations", new object[] { sendTgDecl, endCallDecl } } }
+                                new Dictionary<string, object> { { "functionDeclarations", new object[] { lookupDecl, sendTgDecl, endCallDecl } } }
                             }
                         },
-                        { "inputAudioTranscription", new Dictionary<string, object>() },
-                        { "outputAudioTranscription", new Dictionary<string, object>() }
+                        {
+                            "inputAudioTranscription", new Dictionary<string, object>
+                            {
+                                { "languageCodes", new string[] { "ar-EG", "en-US" } }
+                            }
+                        },
+                        {
+                            "outputAudioTranscription", new Dictionary<string, object>
+                            {
+                                { "languageCodes", new string[] { "en-US" } }
+                            }
+                        }
                     }
                 }
             };
@@ -794,7 +981,6 @@ public static class JarvisLiveBridge
                             var fnCalls = (tc != null && tc.ContainsKey("functionCalls")) ? tc["functionCalls"] as System.Collections.ArrayList : null;
                             if (fnCalls != null)
                             {
-                                var responses = new List<object>();
                                 foreach (var fObj in fnCalls)
                                 {
                                     var fc = fObj as Dictionary<string, object>;
@@ -803,39 +989,62 @@ public static class JarvisLiveBridge
                                     string fid = fc.ContainsKey("id") && fc["id"] != null ? fc["id"].ToString() : "";
                                     var fargs = fc.ContainsKey("args") ? fc["args"] as Dictionary<string, object> : null;
 
-                                    if (fname == "send_telegram_info")
+                                    Task bgToolTask = Task.Run(async () =>
                                     {
-                                        string title = (fargs != null && fargs.ContainsKey("title") && fargs["title"] != null) ? fargs["title"].ToString() : "Jarvis Note";
-                                        string body = (fargs != null && fargs.ContainsKey("message") && fargs["message"] != null) ? fargs["message"].ToString() : "";
-                                        string url = (fargs != null && fargs.ContainsKey("url") && fargs["url"] != null) ? fargs["url"].ToString().Trim() : "";
-                                        string tgHtml = "<b>" + EscapeHtml(title) + "</b>\n" + EscapeHtml(body);
-                                        if (!string.IsNullOrEmpty(url)) tgHtml += "\n" + EscapeHtml(url);
-                                        bool tgOk = SendTelegramHtml(tgBotToken, tgChatId, tgHtml);
-                                        responses.Add(new Dictionary<string, object>
+                                        try
                                         {
-                                            { "id", fid },
-                                            { "name", fname },
-                                            { "response", new Dictionary<string, object> { { "result", tgOk ? "sent" : "failed" } } }
-                                        });
-                                    }
-                                    else if (fname == "end_call")
-                                    {
-                                        Interlocked.CompareExchange(ref endRequestedMs, callSw.ElapsedMilliseconds, -1);
-                                        responses.Add(new Dictionary<string, object>
-                                        {
-                                            { "id", fid },
-                                            { "name", fname },
-                                            { "response", new Dictionary<string, object> { { "result", "ending_call" } } }
-                                        });
-                                    }
-                                }
-                                if (responses.Count > 0)
-                                {
-                                    var trMsg = new Dictionary<string, object>
-                                    {
-                                        { "toolResponse", new Dictionary<string, object> { { "functionResponses", responses } } }
-                                    };
-                                    await SendJsonAsync(ws, sendLock, jss, trMsg, stopCts.Token).ConfigureAwait(false);
+                                            Dictionary<string, object> respObj = null;
+                                            if (fname == "lookup_info")
+                                            {
+                                                string q = (fargs != null && fargs.ContainsKey("query") && fargs["query"] != null) ? fargs["query"].ToString().Trim() : "";
+                                                string lookupRes = LookupWebInfo(q);
+                                                WriteLog("[TOOL] lookup_info -> " + lookupRes.Length + " chars");
+                                                respObj = new Dictionary<string, object>
+                                                {
+                                                    { "id", fid },
+                                                    { "name", fname },
+                                                    { "response", new Dictionary<string, object> { { "result", lookupRes }, { "scheduling", "WHEN_IDLE" } } }
+                                                };
+                                            }
+                                            else if (fname == "send_telegram_info")
+                                            {
+                                                string title = (fargs != null && fargs.ContainsKey("title") && fargs["title"] != null) ? fargs["title"].ToString() : "Jarvis Note";
+                                                string body = (fargs != null && fargs.ContainsKey("message") && fargs["message"] != null) ? fargs["message"].ToString() : "";
+                                                string url = (fargs != null && fargs.ContainsKey("url") && fargs["url"] != null) ? fargs["url"].ToString().Trim() : "";
+                                                string tgHtml = "<b>" + EscapeHtml(title) + "</b>\n" + EscapeHtml(body);
+                                                if (!string.IsNullOrEmpty(url)) tgHtml += "\n" + EscapeHtml(url);
+                                                bool tgOk = SendTelegramHtml(tgBotToken, tgChatId, tgHtml);
+                                                WriteLog("[TOOL] send_telegram_info -> " + tgOk);
+                                                respObj = new Dictionary<string, object>
+                                                {
+                                                    { "id", fid },
+                                                    { "name", fname },
+                                                    { "response", new Dictionary<string, object> { { "result", tgOk ? "sent" : "failed" }, { "scheduling", "WHEN_IDLE" } } }
+                                                };
+                                            }
+                                            else if (fname == "end_call")
+                                            {
+                                                Interlocked.CompareExchange(ref endRequestedMs, callSw.ElapsedMilliseconds, -1);
+                                                respObj = new Dictionary<string, object>
+                                                {
+                                                    { "id", fid },
+                                                    { "name", fname },
+                                                    { "response", new Dictionary<string, object> { { "result", "ending_call" } } }
+                                                };
+                                            }
+
+                                            if (respObj != null && !stopCts.IsCancellationRequested)
+                                            {
+                                                var trMsg = new Dictionary<string, object>
+                                                {
+                                                    { "toolResponse", new Dictionary<string, object> { { "functionResponses", new object[] { respObj } } } }
+                                                };
+                                                await SendJsonAsync(ws, sendLock, jss, trMsg, stopCts.Token).ConfigureAwait(false);
+                                            }
+                                        }
+                                        catch { }
+                                    });
+                                    if (bgToolTask == null) break;
                                 }
                             }
                         }

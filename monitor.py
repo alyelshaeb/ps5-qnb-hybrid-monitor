@@ -1431,6 +1431,105 @@ def _stream_srtp_audio(
     return peer_hung_up
 
 
+def lookup_web_info(query: str) -> str:
+    """Look up live free web information (weather, FX, DuckDuckGo, Wikipedia, Google News) for Jarvis."""
+    clean_q = re.sub(r"\s+", " ", (query or "")).strip()
+    if not clean_q:
+        return "No search query was provided."
+    q_low = clean_q.lower()
+    headers = {"User-Agent": "JarvisAssistant/1.0 (personal-assistant)"}
+    findings: list[str] = []
+
+    if any(w in q_low for w in ("weather", "temperature", "forecast", "rain", "hot", "cold", "climate")):
+        city_match = re.search(r"\bin\s+([A-Za-z][A-Za-z\s\-]{1,30})", clean_q)
+        city = city_match.group(1).strip() if city_match else "Cairo"
+        city = re.split(r"\b(today|tomorrow|now|tonight|and|or|what|vs)\b", city, flags=re.IGNORECASE)[0].strip() or "Cairo"
+        try:
+            r = requests.get(f"https://wttr.in/{requests.utils.quote(city)}?format=3", headers=headers, timeout=6)
+            if r.ok and r.text.strip():
+                findings.append(f"Weather: {r.text.strip()}")
+        except Exception:
+            pass
+
+    if any(w in q_low for w in ("exchange rate", "currency", "usd", "dollar", "euro", "eur", "gbp", "pound", "sar", "egp", "rate", "convert")):
+        bases = ["USD"]
+        if any(w in q_low for w in ("euro", "eur")):
+            bases.append("EUR")
+        for base in bases:
+            try:
+                r = requests.get(f"https://open.er-api.com/v6/latest/{base}", headers=headers, timeout=6)
+                if r.ok:
+                    rates = (r.json() or {}).get("rates") or {}
+                    egp = rates.get("EGP")
+                    if egp:
+                        findings.append(f"Exchange rate: 1 {base} = {egp:.2f} EGP")
+            except Exception:
+                pass
+
+    try:
+        r = requests.get(
+            f"https://api.duckduckgo.com/?q={requests.utils.quote(clean_q)}&format=json&no_html=1&skip_disambig=1",
+            headers=headers,
+            timeout=6,
+        )
+        if r.ok:
+            data = r.json() or {}
+            ans = (data.get("Answer") or data.get("AbstractText") or "").strip()
+            if not ans:
+                for topic in (data.get("RelatedTopics") or [])[:2]:
+                    if isinstance(topic, dict) and topic.get("Text"):
+                        ans = (ans + " " + str(topic["Text"])).strip()
+            if ans:
+                findings.append(f"Summary: {ans[:450]}")
+    except Exception:
+        pass
+
+    try:
+        r = requests.get(
+            f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={requests.utils.quote(clean_q)}&utf8=&format=json&srlimit=3",
+            headers=headers,
+            timeout=6,
+        )
+        if r.ok:
+            hits = ((r.json() or {}).get("query") or {}).get("search") or []
+            wiki_parts: list[str] = []
+            for h in hits[:2]:
+                title = str(h.get("title") or "").strip()
+                snip = re.sub(r"<[^>]+>", "", html.unescape(str(h.get("snippet") or ""))).strip()
+                if title and snip:
+                    wiki_parts.append(f"{title}: {snip}")
+            if wiki_parts:
+                findings.append("Wikipedia: " + " | ".join(wiki_parts))
+    except Exception:
+        pass
+
+    try:
+        r = requests.get(
+            f"https://news.google.com/rss/search?q={requests.utils.quote(clean_q)}&hl=en-US&gl=EG&ceid=EG:en",
+            headers=headers,
+            timeout=6,
+        )
+        if r.ok and r.text:
+            root = ET.fromstring(r.text)
+            news_items: list[str] = []
+            for item in root.findall("./channel/item")[:4]:
+                t_el = item.find("title")
+                d_el = item.find("pubDate")
+                t_txt = (t_el.text or "").strip() if t_el is not None else ""
+                d_txt = (d_el.text or "").strip()[:16] if d_el is not None else ""
+                if t_txt:
+                    news_items.append(f"{t_txt} ({d_txt})" if d_txt else t_txt)
+            if news_items:
+                findings.append("Recent News: " + "; ".join(news_items))
+    except Exception:
+        pass
+
+    if not findings:
+        return "No live web results found; answer carefully from general knowledge and tell Aly if you are unsure."
+    combined = "\n".join(findings)
+    return combined[:1400]
+
+
 def build_jarvis_system_prompt(state: dict[str, Any], deal_context: str = "") -> str:
     """Build a concise live briefing for Jarvis during two-way phone calls."""
     seen_stock = state.get("seen_stock") or {}
@@ -1455,10 +1554,11 @@ def build_jarvis_system_prompt(state: dict[str, Any], deal_context: str = "") ->
     checked_at = format_cairo_ts(state.get("last_run_timestamp"), include_cairo_word=True)
 
     lines = [
-        "You are Jarvis, Aly's calm, witty, helpful PlayStation 5 Slim Disc 1TB & Egypt bank installment assistant on a live phone call.",
+        "You are Jarvis, Aly's calm, witty, helpful personal AI assistant and PlayStation 5 & Egypt bank installment tracker on a live phone call.",
         "Speak naturally and concisely for a phone conversation (2 to 3 short sentences per turn unless Aly asks for full detail).",
-        "Understand and reply fluently in either English or Egyptian Arabic depending on what language Aly speaks to you.",
-        f"Latest store check: {checked_at or 'recent'}. Budget ceiling: 55,000 EGP.",
+        "LANGUAGE RULE (STRICT): Aly is Egyptian and may speak to you in Egyptian Arabic (العامية المصرية) or English (or a mix of both). Always understand his Egyptian Arabic or English accurately — NEVER misinterpret his speech as Hindi, Marathi, or any other language. ALWAYS reply ONLY in clear, natural English. Never speak Arabic or any other language.",
+        "GENERAL QUESTIONS & LOOKUP RULE: You can answer ANY question — not just PlayStation 5 or Egyptian banks. Whenever Aly asks about something outside your PlayStation 5 notes (weather, news, sports, exchange rates, science, history, weird or random topics), immediately say a brief natural phrase like \"Okay, give me a second to check that for you\" while calling the lookup_info tool with a clear English search query, and then give him a concise spoken answer in English once the result arrives.",
+        f"Latest PS5 store check: {checked_at or 'recent'}. Budget ceiling: 55,000 EGP.",
     ]
     if deal_context:
         lines.append(f"Reason for this call right now: {deal_context}")
@@ -1480,6 +1580,7 @@ def build_jarvis_system_prompt(state: dict[str, Any], deal_context: str = "") ->
     lines.extend(
         [
             "Tools:",
+            "- Call lookup_info whenever Aly asks about anything outside your PS5/bank notes (weather, news, facts, exchange rates, random topics).",
             "- Call send_telegram_info whenever Aly asks you to send a store link, price summary, or note to his Telegram.",
             "- Call end_call only AFTER saying a brief goodbye when Aly finishes the conversation or says bye.",
         ]
@@ -1519,15 +1620,34 @@ def _run_gemini_live_srtp_bridge(
                 "model": "models/gemini-3.8-live",
                 "generationConfig": {
                     "responseModalities": ["AUDIO"],
-                    "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Charon"}}},
+                    "speechConfig": {
+                        "languageCode": "en-US",
+                        "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Charon"}},
+                    },
                 },
                 "systemInstruction": {"parts": [{"text": system_prompt}]},
                 "tools": [
                     {
                         "functionDeclarations": [
                             {
+                                "name": "lookup_info",
+                                "description": (
+                                    "Look up live web info (weather, currency exchange rates, facts, Wikipedia, news) "
+                                    "for any question outside your PS5 or bank notes. Say 'Okay, give me a second to check' while running."
+                                ),
+                                "behavior": "NON_BLOCKING",
+                                "parameters": {
+                                    "type": "OBJECT",
+                                    "properties": {
+                                        "query": {"type": "STRING", "description": "Clear English search query"}
+                                    },
+                                    "required": ["query"],
+                                },
+                            },
+                            {
                                 "name": "send_telegram_info",
                                 "description": "Send a store link, price comparison, or short note directly to Aly's Telegram chat.",
+                                "behavior": "NON_BLOCKING",
                                 "parameters": {
                                     "type": "OBJECT",
                                     "properties": {
@@ -1541,13 +1661,14 @@ def _run_gemini_live_srtp_bridge(
                             {
                                 "name": "end_call",
                                 "description": "Hang up the phone call after saying goodbye when Aly is done talking.",
+                                "behavior": "NON_BLOCKING",
                                 "parameters": {"type": "OBJECT", "properties": {}},
                             },
                         ]
                     }
                 ],
-                "inputAudioTranscription": {},
-                "outputAudioTranscription": {},
+                "inputAudioTranscription": {"languageCodes": ["ar-EG", "en-US"]},
+                "outputAudioTranscription": {"languageCodes": ["en-US"]},
             }
         }
 
@@ -1688,8 +1809,69 @@ def _run_gemini_live_srtp_bridge(
                     if not got_any:
                         await asyncio.sleep(0.01)
 
-            async def _ws_recv_loop() -> None:
+            bg_tool_tasks: set[asyncio.Task[Any]] = set()
+
+            async def _handle_tool_call(fc: dict[str, Any]) -> None:
                 nonlocal end_requested_at
+                fname = fc.get("name", "")
+                fid = fc.get("id", "")
+                fargs = fc.get("args") or {}
+                try:
+                    if fname == "lookup_info":
+                        q = str(fargs.get("query") or "").strip()
+                        res_txt = await asyncio.to_thread(lookup_web_info, q)
+                        print(f"[TOOL] lookup_info(query={q!r}) -> {len(res_txt)} chars")
+                        await _ws_send(
+                            {
+                                "toolResponse": {
+                                    "functionResponses": [
+                                        {
+                                            "id": fid,
+                                            "name": fname,
+                                            "response": {"result": res_txt, "scheduling": "WHEN_IDLE"},
+                                        }
+                                    ]
+                                }
+                            }
+                        )
+                    elif fname == "send_telegram_info":
+                        title = html.escape(str(fargs.get("title") or "Jarvis Note"))
+                        body = html.escape(str(fargs.get("message") or ""))
+                        link = str(fargs.get("url") or "").strip()
+                        tg_txt = f"<b>{title}</b>\n{body}" + (f"\n{html.escape(link)}" if link else "")
+                        ok_tg = await asyncio.to_thread(send_telegram_message, tg_txt)
+                        print(f"[TOOL] send_telegram_info -> {ok_tg}")
+                        await _ws_send(
+                            {
+                                "toolResponse": {
+                                    "functionResponses": [
+                                        {
+                                            "id": fid,
+                                            "name": fname,
+                                            "response": {
+                                                "result": "sent" if ok_tg else "failed",
+                                                "scheduling": "WHEN_IDLE",
+                                            },
+                                        }
+                                    ]
+                                }
+                            }
+                        )
+                    elif fname == "end_call":
+                        end_requested_at = time.monotonic()
+                        await _ws_send(
+                            {
+                                "toolResponse": {
+                                    "functionResponses": [
+                                        {"id": fid, "name": fname, "response": {"result": "ending_call"}}
+                                    ]
+                                }
+                            }
+                        )
+                except Exception as exc:
+                    print(f"[WARN] Tool '{fname}' failed: {exc}")
+
+            async def _ws_recv_loop() -> None:
                 pcm24_carry = b""
                 while not stop_event.is_set():
                     try:
@@ -1731,27 +1913,11 @@ def _run_gemini_live_srtp_bridge(
 
                     tc = msg.get("toolCall")
                     if isinstance(tc, dict):
-                        responses: list[dict[str, Any]] = []
                         for fc in tc.get("functionCalls") or []:
-                            if not isinstance(fc, dict):
-                                continue
-                            fname = fc.get("name", "")
-                            fid = fc.get("id", "")
-                            fargs = fc.get("args") or {}
-                            if fname == "send_telegram_info":
-                                title = html.escape(str(fargs.get("title") or "Jarvis Note"))
-                                body = html.escape(str(fargs.get("message") or ""))
-                                link = str(fargs.get("url") or "").strip()
-                                tg_txt = f"<b>{title}</b>\n{body}" + (f"\n{html.escape(link)}" if link else "")
-                                ok_tg = await asyncio.to_thread(send_telegram_message, tg_txt)
-                                responses.append(
-                                    {"id": fid, "name": fname, "response": {"result": "sent" if ok_tg else "failed"}}
-                                )
-                            elif fname == "end_call":
-                                end_requested_at = time.monotonic()
-                                responses.append({"id": fid, "name": fname, "response": {"result": "ending_call"}})
-                        if responses:
-                            await _ws_send({"toolResponse": {"functionResponses": responses}})
+                            if isinstance(fc, dict):
+                                t_bg = asyncio.create_task(_handle_tool_call(fc))
+                                bg_tool_tasks.add(t_bg)
+                                t_bg.add_done_callback(bg_tool_tasks.discard)
 
             async def _sip_bye_watch_loop() -> None:
                 nonlocal peer_hung_up
@@ -1786,9 +1952,9 @@ def _run_gemini_live_srtp_bridge(
                 asyncio.create_task(_sip_bye_watch_loop()),
             ]
             await stop_event.wait()
-            for t in tasks:
+            for t in tasks + list(bg_tool_tasks):
                 t.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+            await asyncio.gather(*tasks, *list(bg_tool_tasks), return_exceptions=True)
 
         dur = round(time.monotonic() - call_start, 1)
         print(f"[INFO] Gemini Live call finished (rx_packets={rx_packets}, tx_frames={tx_frames}, duration={dur}s)")

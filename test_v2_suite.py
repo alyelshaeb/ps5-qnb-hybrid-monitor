@@ -725,7 +725,48 @@ def main() -> None:
     sys_prompt = monitor.build_jarvis_system_prompt(sample_state, deal_context="Dubai Phone 48,999 EGP")
     assert "Dubai Phone" in sys_prompt and "48,999 EGP" in sys_prompt and "send_telegram_info" in sys_prompt
     print("[PASS] Case 23: Two-way G.711 decode, SRTP RX decrypt + tamper rejection, resampling & Jarvis prompt")
-    print("ALL 23 V2.12 VERIFICATION CASES PASSED.")
+
+    # Case 24: Strictly English reply enforcement, Egyptian Arabic comprehension & live web lookup helper
+    assert "ALWAYS reply ONLY in clear, natural English" in sys_prompt
+    assert "Egyptian Arabic" in sys_prompt
+    assert "lookup_info" in sys_prompt
+
+    class _MockResp:
+        def __init__(self, text="", json_data=None, ok=True):
+            self.text = text
+            self._json = json_data
+            self.ok = ok
+
+        def json(self):
+            return self._json
+
+    orig_req_get = monitor.requests.get
+    try:
+        def _mock_get(url, **kwargs):
+            if "wttr.in" in url:
+                return _MockResp(text="Cairo: +20C Clear")
+            if "open.er-api.com" in url:
+                return _MockResp(json_data={"rates": {"EGP": 54.08}})
+            if "api.duckduckgo.com" in url:
+                return _MockResp(json_data={"AbstractText": "Cairo is the capital of Egypt."})
+            if "wikipedia.org" in url:
+                return _MockResp(json_data={"query": {"search": [{"title": "Cairo", "snippet": "<b>Largest</b> city in Egypt."}]}})
+            if "news.google.com" in url:
+                return _MockResp(text="<rss><channel><item><title>Cairo Weather Update</title><pubDate>Tue, 02 Dec 2026 03:00:00 GMT</pubDate></item></channel></rss>")
+            return _MockResp(ok=False)
+
+        monitor.requests.get = _mock_get
+        web_res = monitor.lookup_web_info("weather in Cairo and USD exchange rate")
+        assert "Weather: Cairo: +20C Clear" in web_res
+        assert "1 USD = 54.08 EGP" in web_res
+        assert "Wikipedia: Cairo: Largest city in Egypt." in web_res
+        assert "Recent News: Cairo Weather Update" in web_res
+        assert len(web_res) <= 1400
+    finally:
+        monitor.requests.get = orig_req_get
+
+    print("[PASS] Case 24: English-only reply rules, Egyptian Arabic guidance & live web lookup helper")
+    print("ALL 24 V2.13 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":
