@@ -281,21 +281,21 @@
     ]
   },
   "consecutive_store_failures": {
-    "dubai_phone": 14,
+    "dubai_phone": 15,
     "vodafone_egypt": 0,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
-    "amazon_eg": 0,
-    "noon_eg": 13,
+    "amazon_eg": 1,
+    "noon_eg": 14,
     "cairo_sales": 0,
     "games2egypt": 0,
-    "games_world_eg": 13,
+    "games_world_eg": 14,
     "elghazawy": 0,
     "raneen": 0,
     "miami_center": 0,
-    "carrefour_eg": 13
+    "carrefour_eg": 14
   },
   "store_failure_alerted_date": {
     "amazon_eg": "2026-11-30",
@@ -305,37 +305,34 @@
     "dubai_phone": "2026-12-02",
     "carrefour_eg": "2026-12-02"
   },
-  "previous_check_timestamp": "2026-12-02T12:20:52Z",
+  "previous_check_timestamp": "2026-12-02T12:50:51Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "Amazon Egypt: back IN STOCK — 51,000 EGP"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-02T12:57:21Z",
+    "audited_at_utc": "2026-12-02T13:28:10Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
       "dubai_phone",
-      "games2egypt",
-      "vodafone_egypt"
+      "games2egypt"
     ],
     "corrections_made": [
       "Dubai Phone: Phase 2 hit block during re-verify; kept previous verified status",
+      "Amazon Egypt: Phase 2 hit block during re-verify; kept previous verified status",
       "Noon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
+      "amazon_eg",
       "carrefour_eg",
       "dubai_phone",
       "games_world_eg",
       "noon_eg"
     ],
-    "new_ads_found": [
-      "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.SN77C9qP7MbfQjlTUol-sLSLnbzIquIXMxnrV6O99u4&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1796215977&sr=8-1"
-    ]
+    "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-02T05:11:05Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-02T12:50:51Z"
+  "last_run_timestamp": "2026-12-02T13:20:58Z"
 }
