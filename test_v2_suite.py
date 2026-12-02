@@ -1,4 +1,4 @@
-"""Verification suite for PS5, QNB & NBE V2.10 (all 21 cases)."""
+"""Verification suite for PS5, QNB & NBE V2.11 (all 22 cases)."""
 
 from __future__ import annotations
 
@@ -652,7 +652,29 @@ def main() -> None:
                 os.environ[k] = v
 
     print("[PASS] Case 21: Rich direct-hit Caller ID format & Smart Redial retry/stop guarantees")
-    print("ALL 21 V2.10 VERIFICATION CASES PASSED.")
+
+    # Case 22: RFC 3711 Appendix B.3 SRTP key derivation, ITU-T G.711 PCMU/PCMA, SDP answer parsing & SRTP packet framing
+    mk = bytes.fromhex("E1F97A0D3E018BE0D64FA32C06DE4139")
+    ms = bytes.fromhex("0EC675AD498AFEEBB6960B3AABE6")
+    ek, ak, ss = monitor.derive_srtp_session_keys(mk, ms)
+    assert ek.hex().upper() == "C61E7A93744F39EE10734AFE3FF7A087"
+    assert ss.hex().upper() == "30CBBC08863D8C85D49DB34A9AE1"
+    assert ak.hex().upper() == "CEBE321F6FF7716B6FD4AB49AF256A156D38BAA4"
+
+    assert monitor.pcm16_to_g711(b"\x00\x00", 0) == b"\xff"
+    assert monitor.pcm16_to_g711(b"\x00\x00", 8) == b"\xd5"
+    import struct as _st
+
+    assert monitor.pcm16_to_g711(_st.pack("<h", 32635), 0) == b"\x80"
+
+    sample_sdp = "v=0\r\nc=IN IP4 176.31.149.179\r\nt=0 0\r\nm=audio 17662 RTP/SAVP 0 8\r\n"
+    assert monitor.parse_sdp_audio_answer(sample_sdp) == ("176.31.149.179", 17662, 0)
+
+    rtp_hdr = _st.pack(">BBHII", 0x80, 0x80, 1, 0, 123456)
+    srtp_pkt = monitor.build_srtp_packet(rtp_hdr, b"\xff" * 160, ek, ak, ss, 123456, 1)
+    assert len(srtp_pkt) == 182 and srtp_pkt[:12] == rtp_hdr and srtp_pkt[12:172] != (b"\xff" * 160)
+    print("[PASS] Case 22: RFC 3711 Appendix B.3 SRTP keys, ITU-T G.711 codec, SDP parsing & 182-byte SRTP framing")
+    print("ALL 22 V2.11 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

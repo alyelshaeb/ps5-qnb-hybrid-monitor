@@ -3,17 +3,23 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import base64
 import calendar
 import copy
 import hashlib
+import hmac
 import html
 import io
 import json
+import math
 import os
+import random
 import re
 import socket
 import ssl
+import struct
+import subprocess
 import sys
 import tempfile
 import time
@@ -26,6 +32,7 @@ from urllib.parse import unquote, urlencode, urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from dotenv import load_dotenv
 from pypdf import PdfReader
 
@@ -986,15 +993,20 @@ def build_sip_digest_header(
     return "Digest " + ", ".join(parts)
 
 
-def _parse_sip_message(header_text: str) -> dict[str, Any]:
+def _parse_sip_message(header_text: str, body_text: str = "") -> dict[str, Any]:
     lines = header_text.split("\r\n")
     start_line = lines[0].strip() if lines else ""
     status_code = 0
     reason = ""
+    request_method = ""
     m = re.match(r"^SIP/2\.0\s+(\d{3})\s*(.*)$", start_line)
     if m:
         status_code = int(m.group(1))
         reason = m.group(2).strip()
+    else:
+        rm = re.match(r"^([A-Z]+)\s+\S+\s+SIP/2\.0", start_line)
+        if rm:
+            request_method = rm.group(1).strip()
     headers: dict[str, str] = {}
     multi: dict[str, list[str]] = {}
     aliases = {"v": "via", "f": "from", "t": "to", "i": "call-id", "m": "contact", "l": "content-length"}
@@ -1005,7 +1017,14 @@ def _parse_sip_message(header_text: str) -> dict[str, Any]:
         k = aliases.get(k.strip().lower(), k.strip().lower())
         headers[k] = v.strip()
         multi.setdefault(k, []).append(v.strip())
-    return {"status": status_code, "reason": reason, "headers": headers, "multi": multi}
+    return {
+        "status": status_code,
+        "reason": reason,
+        "request_method": request_method,
+        "headers": headers,
+        "multi": multi,
+        "body": body_text,
+    }
 
 
 def _read_next_sip_message(ssock: ssl.SSLSocket, rx_buf: bytearray, timeout_sec: float) -> dict[str, Any] | None:
@@ -1018,12 +1037,13 @@ def _read_next_sip_message(ssock: ssl.SSLSocket, rx_buf: bytearray, timeout_sec:
             cl = int(cl_match.group(1)) if cl_match else 0
             total = sep + 4 + cl
             if len(rx_buf) >= total:
+                body_text = bytes(rx_buf[sep + 4 : total]).decode("utf-8", errors="ignore") if cl > 0 else ""
                 del rx_buf[:total]
-                return _parse_sip_message(hdr_text)
+                return _parse_sip_message(hdr_text, body_text)
         rem = deadline - time.monotonic()
         if rem <= 0:
             return None
-        ssock.settimeout(min(rem, 0.5))
+        ssock.settimeout(min(rem, 0.25))
         try:
             chunk = ssock.recv(8192)
             if not chunk:
@@ -1047,6 +1067,238 @@ def _extract_sip_angle_uri(hdr_val: str, fallback: str) -> str:
     return m2.group(1).strip() if m2 else fallback
 
 
+def derive_srtp_session_keys(master_key: bytes, master_salt: bytes) -> tuple[bytes, bytes, bytes]:
+    """Derive RFC 3711 SRTP session encryption key, auth key, and salt (kdr=0)."""
+    encryptor = Cipher(algorithms.AES(master_key), modes.ECB()).encryptor()
+
+    def _prf(label: int, block_index: int = 0) -> bytes:
+        x = bytearray(16)
+        x[:14] = master_salt[:14]
+        x[7] ^= label
+        x[14] = (block_index >> 8) & 0xFF
+        x[15] = block_index & 0xFF
+        return encryptor.update(bytes(x))
+
+    encr_key = _prf(0x00, 0)[:16]
+    auth_key = (_prf(0x01, 0) + _prf(0x01, 1))[:20]
+    sess_salt = _prf(0x02, 0)[:14]
+    return encr_key, auth_key, sess_salt
+
+
+def pcm16_to_g711(pcm_bytes: bytes, payload_type: int = 0) -> bytes:
+    """Convert mono 16-bit little-endian PCM bytes into ITU-T G.711 PCMU (0) or PCMA (8)."""
+    sample_count = len(pcm_bytes) // 2
+    out = bytearray(sample_count)
+    use_alaw = payload_type == 8
+    for i in range(sample_count):
+        sample = struct.unpack_from("<h", pcm_bytes, i * 2)[0]
+        mag = 32767 if sample == -32768 else abs(sample)
+        if mag > 32635:
+            mag = 32635
+        if use_alaw:
+            sign = 0x80 if sample >= 0 else 0x00
+            if mag >= 256:
+                exp = 7
+                mask = 0x4000
+                while exp > 1 and (mag & mask) == 0:
+                    exp -= 1
+                    mask >>= 1
+                mantissa = (mag >> (exp + 3)) & 0x0F
+                comp = (exp << 4) | mantissa
+            else:
+                comp = mag >> 4
+            out[i] = (sign | comp) ^ 0x55
+        else:
+            sign = 0x80 if sample < 0 else 0x00
+            biased = mag + 0x84
+            exp = 7
+            mask = 0x4000
+            while exp > 0 and (biased & mask) == 0:
+                exp -= 1
+                mask >>= 1
+            mantissa = (biased >> (exp + 3)) & 0x0F
+            out[i] = (~(sign | (exp << 4) | mantissa)) & 0xFF
+    return bytes(out)
+
+
+def build_srtp_packet(
+    rtp_header: bytes,
+    payload: bytes,
+    encr_key: bytes,
+    auth_key: bytes,
+    sess_salt: bytes,
+    ssrc: int,
+    seq: int,
+) -> bytes:
+    """Encrypt one RTP packet using RFC 3711 AES-CM-128 and append 80-bit HMAC-SHA1 tag."""
+    iv = bytearray(16)
+    iv[:14] = sess_salt[:14]
+    struct.pack_into(">I", iv, 4, ssrc & 0xFFFFFFFF)
+    iv[4] ^= sess_salt[4]
+    iv[5] ^= sess_salt[5]
+    iv[6] ^= sess_salt[6]
+    iv[7] ^= sess_salt[7]
+    iv[12] ^= (seq >> 8) & 0xFF
+    iv[13] ^= seq & 0xFF
+
+    encryptor = Cipher(algorithms.AES(encr_key), modes.ECB()).encryptor()
+    enc_payload = bytearray(len(payload))
+    blocks = (len(payload) + 15) // 16
+    for b in range(blocks):
+        iv[14] = (b >> 8) & 0xFF
+        iv[15] = b & 0xFF
+        ks = encryptor.update(bytes(iv))
+        offset = b * 16
+        chunk_len = min(16, len(payload) - offset)
+        for j in range(chunk_len):
+            enc_payload[offset + j] = payload[offset + j] ^ ks[j]
+
+    auth_input = rtp_header + bytes(enc_payload) + b"\x00\x00\x00\x00"
+    tag = hmac.new(auth_key, auth_input, hashlib.sha1).digest()[:10]
+    return rtp_header + bytes(enc_payload) + tag
+
+
+def parse_sdp_audio_answer(sdp_text: str) -> tuple[str | None, int | None, int]:
+    """Extract (remote_ip, remote_port, payload_type) from a 200 OK SDP answer."""
+    if not sdp_text:
+        return None, None, 0
+    m_ip = re.search(r"^c=IN\s+IP4\s+([0-9\.]+)", sdp_text, flags=re.IGNORECASE | re.MULTILINE)
+    m_audio = re.search(r"^m=audio\s+(\d+)\s+RTP/\S+\s+([^\r\n]+)", sdp_text, flags=re.IGNORECASE | re.MULTILINE)
+    remote_ip = m_ip.group(1).strip() if m_ip else None
+    remote_port = int(m_audio.group(1)) if m_audio else None
+    pt = 0
+    if m_audio:
+        pts: list[int] = []
+        for tok in m_audio.group(2).strip().split():
+            if tok.isdigit():
+                pts.append(int(tok))
+        if 0 in pts:
+            pt = 0
+        elif 8 in pts:
+            pt = 8
+        elif pts:
+            pt = pts[0]
+    return remote_ip, remote_port, pt
+
+
+def _generate_chime_pcm16() -> bytes:
+    """Generate a fallback pleasant alert chime in 8kHz mono 16-bit PCM."""
+    buf = bytearray()
+    for freq, dur_sec in ((587.33, 0.25), (880.0, 0.35), (0.0, 0.15)) * 3:
+        n = int(8000 * dur_sec)
+        for i in range(n):
+            val = int(14000 * math.sin(2.0 * math.pi * freq * i / 8000.0)) if freq > 0 else 0
+            buf.extend(struct.pack("<h", val))
+    return bytes(buf)
+
+
+def synthesize_jarvis_pcm16(text: str) -> bytes:
+    """Synthesize spoken British Jarvis voice via edge-tts + ffmpeg into 8kHz mono 16-bit PCM."""
+    clean = re.sub(r"\s+", " ", text or "").strip()
+    if not clean:
+        clean = "Hello Aly, this is Jarvis. A confirmed PlayStation 5 deal is live right now."
+    try:
+        import edge_tts
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            mp3_path = Path(tmp_dir) / "jarvis.mp3"
+            pcm_path = Path(tmp_dir) / "jarvis.pcm"
+
+            async def _synth() -> None:
+                comm = edge_tts.Communicate(clean, "en-GB-RyanNeural")
+                await comm.save(str(mp3_path))
+
+            asyncio.run(_synth())
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", str(mp3_path), "-ar", "8000", "-ac", "1", "-f", "s16le", str(pcm_path)],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=20,
+            )
+            speech = pcm_path.read_bytes()
+            if len(speech) > 1600:
+                return (b"\x00" * 8000) + speech + (b"\x00" * 12800) + speech + (b"\x00" * 6400)
+    except Exception as exc:
+        print(f"[WARN] Neural voice synthesis unavailable ({exc}); using alert chime fallback.")
+    return (b"\x00" * 4000) + _generate_chime_pcm16()
+
+
+def _send_sip_200_ok_to_bye(ssock: ssl.SSLSocket, bye_msg: dict[str, Any]) -> None:
+    via_lines = "".join(f"Via: {v}\r\n" for v in bye_msg["multi"].get("via", []))
+    hdrs = bye_msg["headers"]
+    ok_resp = (
+        "SIP/2.0 200 OK\r\n"
+        f"{via_lines}"
+        f"From: {hdrs.get('from', '')}\r\n"
+        f"To: {hdrs.get('to', '')}\r\n"
+        f"Call-ID: {hdrs.get('call-id', '')}\r\n"
+        f"CSeq: {hdrs.get('cseq', '')}\r\n"
+        "User-Agent: JarvisPS5Monitor/2.11\r\n"
+    )
+    _send_sip_raw(ssock, ok_resp)
+
+
+def _stream_srtp_audio(
+    udp_sock: socket.socket,
+    ssock: ssl.SSLSocket,
+    rx_buf: bytearray,
+    remote_ip: str,
+    remote_port: int,
+    pcm_bytes: bytes,
+    payload_type: int,
+    key30: bytes,
+) -> bool:
+    """Stream 20ms SRTP frames; return True if remote side already sent BYE."""
+    g711 = pcm16_to_g711(pcm_bytes, payload_type)
+    encr_key, auth_key, sess_salt = derive_srtp_session_keys(key30[:16], key30[16:30])
+    silence = b"\xd5" if payload_type == 8 else b"\xff"
+    ssrc = random.randint(100000, 0x7FFFFFFF)
+    seq = 1
+    timestamp = 0
+    total_frames = (len(g711) + 159) // 160
+    print(f"[INFO] SIP Audio -> streaming to {remote_ip}:{remote_port} (pt={payload_type}, packets={total_frames})")
+
+    peer_hung_up = False
+    start_t = time.monotonic()
+    for i in range(total_frames):
+        if i % 10 == 0:
+            ssock.settimeout(0.001)
+            try:
+                chunk = ssock.recv(4096)
+                if chunk:
+                    rx_buf.extend(chunk)
+                    sep = rx_buf.find(b"\r\n\r\n")
+                    if sep >= 0:
+                        msg = _read_next_sip_message(ssock, rx_buf, 0.01)
+                        if msg and msg.get("request_method") == "BYE":
+                            _send_sip_200_ok_to_bye(ssock, msg)
+                            peer_hung_up = True
+                            break
+            except (socket.timeout, TimeoutError, ssl.SSLWantReadError, BlockingIOError):
+                pass
+            except OSError:
+                break
+
+        frame = g711[i * 160 : (i + 1) * 160]
+        if len(frame) < 160:
+            frame = frame + (silence * (160 - len(frame)))
+        pt_byte = (0x80 | (payload_type & 0x7F)) if i == 0 else (payload_type & 0x7F)
+        rtp_hdr = struct.pack(">BBHII", 0x80, pt_byte, seq & 0xFFFF, timestamp & 0xFFFFFFFF, ssrc & 0xFFFFFFFF)
+        pkt = build_srtp_packet(rtp_hdr, frame, encr_key, auth_key, sess_salt, ssrc, seq)
+        udp_sock.sendto(pkt, (remote_ip, remote_port))
+        seq += 1
+        timestamp += 160
+
+        target_t = start_t + (i + 1) * 0.020
+        rem = target_t - time.monotonic()
+        if rem > 0.001:
+            time.sleep(rem)
+
+    print(f"[INFO] SIP Audio -> finished ({seq - 1} frames transmitted).")
+    return peer_hung_up
+
+
 def _place_single_sip_call(
     domain: str,
     port: int,
@@ -1055,203 +1307,222 @@ def _place_single_sip_call(
     target: str,
     safe_display: str,
     ring_seconds: int,
+    spoken_pcm16: bytes | None = None,
 ) -> str:
     """Run one encrypted TLS SIP call attempt and return 'answered_or_declined'|'ring_unanswered'|'offline'|'error'."""
     from_uri = f"sip:{caller}@{domain}"
     target_uri = f"sip:{target}@{domain}"
 
+    udp_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        raw_sock = socket.create_connection((domain, port), timeout=10)
-        ctx = ssl.create_default_context()
-        ssock = ctx.wrap_socket(raw_sock, server_hostname=domain)
-    except OSError as exc:
-        print(f"[WARN] SIP TLS connection failed: {exc}")
-        return "error"
+        udp_sock.bind(("0.0.0.0", 0))
+        local_rtp_port = udp_sock.getsockname()[1]
 
-    try:
-        local_ip, local_port = ssock.getsockname()[:2]
-        contact_hdr = f"<sip:{caller}@{local_ip}:{local_port};transport=tls>"
-        key30 = base64.b64encode(os.urandom(30)).decode("ascii")
-        key46 = base64.b64encode(os.urandom(46)).decode("ascii")
-        sdp_body = (
-            "v=0\r\n"
-            f"o={caller} 123456 654321 IN IP4 {local_ip}\r\n"
-            "s=PS5 Monitor Call\r\n"
-            f"c=IN IP4 {local_ip}\r\n"
-            "t=0 0\r\n"
-            "m=audio 40000 RTP/SAVP 96 0 8 101\r\n"
-            "a=rtpmap:96 opus/48000/2\r\n"
-            "a=fmtp:96 useinbandfec=1\r\n"
-            "a=rtpmap:0 PCMU/8000\r\n"
-            "a=rtpmap:8 PCMA/8000\r\n"
-            "a=rtpmap:101 telephone-event/8000\r\n"
-            f"a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:{key30}\r\n"
-            f"a=crypto:2 AES_256_CM_HMAC_SHA1_80 inline:{key46}\r\n"
-            "a=sendrecv\r\n"
-        )
+        try:
+            raw_sock = socket.create_connection((domain, port), timeout=10)
+            ctx = ssl.create_default_context()
+            ssock = ctx.wrap_socket(raw_sock, server_hostname=domain)
+        except OSError as exc:
+            print(f"[WARN] SIP TLS connection failed: {exc}")
+            return "error"
 
-        rx_buf = bytearray()
-        call_id = f"{uuid.uuid4().hex}@ps5monitor"
-        from_tag = uuid.uuid4().hex[:10]
-        cseq = 1
-        branch = "z9hG4bK" + uuid.uuid4().hex[:12]
+        try:
+            local_ip, local_port = ssock.getsockname()[:2]
+            contact_hdr = f"<sip:{caller}@{local_ip}:{local_port};transport=tls>"
+            key30 = os.urandom(30)
+            key30_b64 = base64.b64encode(key30).decode("ascii")
+            sdp_body = (
+                "v=0\r\n"
+                f"o={caller} 123456 654321 IN IP4 {local_ip}\r\n"
+                "s=PS5 Monitor Call\r\n"
+                f"c=IN IP4 {local_ip}\r\n"
+                "t=0 0\r\n"
+                f"m=audio {local_rtp_port} RTP/SAVP 0 8 101\r\n"
+                "a=rtpmap:0 PCMU/8000\r\n"
+                "a=rtpmap:8 PCMA/8000\r\n"
+                "a=rtpmap:101 telephone-event/8000\r\n"
+                "a=ptime:20\r\n"
+                f"a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:{key30_b64}\r\n"
+                "a=sendrecv\r\n"
+            )
 
-        inv1 = (
-            f"INVITE {target_uri} SIP/2.0\r\n"
-            f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
-            "Max-Forwards: 70\r\n"
-            f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
-            f"To: <{target_uri}>\r\n"
-            f"Call-ID: {call_id}\r\n"
-            f"CSeq: {cseq} INVITE\r\n"
-            f"Contact: {contact_hdr}\r\n"
-            "Allow: INVITE, ACK, CANCEL, BYE, OPTIONS\r\n"
-            "Supported: outbound\r\n"
-            "User-Agent: JarvisPS5Monitor/2.10\r\n"
-            "Content-Type: application/sdp\r\n"
-        )
-        _send_sip_raw(ssock, inv1, sdp_body)
+            rx_buf = bytearray()
+            call_id = f"{uuid.uuid4().hex}@ps5monitor"
+            from_tag = uuid.uuid4().hex[:10]
+            cseq = 1
+            branch = "z9hG4bK" + uuid.uuid4().hex[:12]
 
-        ring_seen = False
-        deadline = time.monotonic() + ring_seconds
-        while time.monotonic() < deadline:
-            msg = _read_next_sip_message(ssock, rx_buf, max(0.5, deadline - time.monotonic()))
-            if not msg or msg["status"] == 0:
-                continue
-            code = msg["status"]
-            hdrs = msg["headers"]
-            to_hdr = hdrs.get("to") or f"<{target_uri}>"
-            print(f"[INFO] SIP <- {code} {msg['reason']}")
+            inv1 = (
+                f"INVITE {target_uri} SIP/2.0\r\n"
+                f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
+                "Max-Forwards: 70\r\n"
+                f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+                f"To: <{target_uri}>\r\n"
+                f"Call-ID: {call_id}\r\n"
+                f"CSeq: {cseq} INVITE\r\n"
+                f"Contact: {contact_hdr}\r\n"
+                "Allow: INVITE, ACK, CANCEL, BYE, OPTIONS\r\n"
+                "Supported: outbound\r\n"
+                "User-Agent: JarvisPS5Monitor/2.11\r\n"
+                "Content-Type: application/sdp\r\n"
+            )
+            _send_sip_raw(ssock, inv1, sdp_body)
 
-            if code in (100, 110):
-                continue
-            if code in (180, 183):
-                ring_seen = True
-                continue
-            if code in (401, 407):
-                ack_hdr = (
-                    f"ACK {target_uri} SIP/2.0\r\n"
-                    f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
-                    "Max-Forwards: 70\r\n"
-                    f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
-                    f"To: {to_hdr}\r\n"
-                    f"Call-ID: {call_id}\r\n"
-                    f"CSeq: {cseq} ACK\r\n"
-                    "User-Agent: JarvisPS5Monitor/2.10\r\n"
-                )
-                _send_sip_raw(ssock, ack_hdr)
-                if cseq >= 2:
-                    return "error"
-                ch_key = "proxy-authenticate" if code == 407 else "www-authenticate"
-                auth_name = "Proxy-Authorization" if code == 407 else "Authorization"
-                challenge = hdrs.get(ch_key, "")
-                if not challenge:
-                    return "error"
-                digest_val = build_sip_digest_header(caller, password, "INVITE", target_uri, challenge)
-                cseq += 1
-                branch = "z9hG4bK" + uuid.uuid4().hex[:12]
-                inv2 = (
-                    f"INVITE {target_uri} SIP/2.0\r\n"
-                    f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
-                    "Max-Forwards: 70\r\n"
-                    f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
-                    f"To: <{target_uri}>\r\n"
-                    f"Call-ID: {call_id}\r\n"
-                    f"CSeq: {cseq} INVITE\r\n"
-                    f"Contact: {contact_hdr}\r\n"
-                    f"{auth_name}: {digest_val}\r\n"
-                    "Allow: INVITE, ACK, CANCEL, BYE, OPTIONS\r\n"
-                    "Supported: outbound\r\n"
-                    "User-Agent: JarvisPS5Monitor/2.10\r\n"
-                    "Content-Type: application/sdp\r\n"
-                )
-                _send_sip_raw(ssock, inv2, sdp_body)
-                deadline = time.monotonic() + ring_seconds
-                continue
-            if code == 200:
-                remote_target = _extract_sip_angle_uri(hdrs.get("contact", ""), target_uri)
-                route_lines = "".join(f"Route: {rr}\r\n" for rr in reversed(msg["multi"].get("record-route", [])))
-                ack_ok = (
-                    f"ACK {remote_target} SIP/2.0\r\n"
-                    f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch=z9hG4bK{uuid.uuid4().hex[:12]};rport\r\n"
-                    "Max-Forwards: 70\r\n"
-                    f"{route_lines}"
-                    f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
-                    f"To: {to_hdr}\r\n"
-                    f"Call-ID: {call_id}\r\n"
-                    f"CSeq: {cseq} ACK\r\n"
-                    "User-Agent: JarvisPS5Monitor/2.10\r\n"
-                )
-                _send_sip_raw(ssock, ack_ok)
-                time.sleep(3)
-                bye_hdr = (
-                    f"BYE {remote_target} SIP/2.0\r\n"
-                    f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch=z9hG4bK{uuid.uuid4().hex[:12]};rport\r\n"
-                    "Max-Forwards: 70\r\n"
-                    f"{route_lines}"
-                    f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
-                    f"To: {to_hdr}\r\n"
-                    f"Call-ID: {call_id}\r\n"
-                    f"CSeq: {cseq + 1} BYE\r\n"
-                    "User-Agent: JarvisPS5Monitor/2.10\r\n"
-                )
-                _send_sip_raw(ssock, bye_hdr)
-                _read_next_sip_message(ssock, rx_buf, 2.0)
-                return "answered_or_declined"
-            if code >= 300:
-                ack_err = (
-                    f"ACK {target_uri} SIP/2.0\r\n"
-                    f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
-                    "Max-Forwards: 70\r\n"
-                    f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
-                    f"To: {to_hdr}\r\n"
-                    f"Call-ID: {call_id}\r\n"
-                    f"CSeq: {cseq} ACK\r\n"
-                    "User-Agent: JarvisPS5Monitor/2.10\r\n"
-                )
-                _send_sip_raw(ssock, ack_err)
-                if code in (486, 603):
+            ring_seen = False
+            deadline = time.monotonic() + ring_seconds
+            while time.monotonic() < deadline:
+                msg = _read_next_sip_message(ssock, rx_buf, max(0.25, deadline - time.monotonic()))
+                if not msg or msg["status"] == 0:
+                    continue
+                code = msg["status"]
+                hdrs = msg["headers"]
+                to_hdr = hdrs.get("to") or f"<{target_uri}>"
+                print(f"[INFO] SIP <- {code} {msg['reason']}")
+
+                if code in (100, 110):
+                    continue
+                if code in (180, 183):
+                    ring_seen = True
+                    continue
+                if code in (401, 407):
+                    ack_hdr = (
+                        f"ACK {target_uri} SIP/2.0\r\n"
+                        f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
+                        "Max-Forwards: 70\r\n"
+                        f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+                        f"To: {to_hdr}\r\n"
+                        f"Call-ID: {call_id}\r\n"
+                        f"CSeq: {cseq} ACK\r\n"
+                        "User-Agent: JarvisPS5Monitor/2.11\r\n"
+                    )
+                    _send_sip_raw(ssock, ack_hdr)
+                    if cseq >= 2:
+                        return "error"
+                    ch_key = "proxy-authenticate" if code == 407 else "www-authenticate"
+                    auth_name = "Proxy-Authorization" if code == 407 else "Authorization"
+                    challenge = hdrs.get(ch_key, "")
+                    if not challenge:
+                        return "error"
+                    digest_val = build_sip_digest_header(caller, password, "INVITE", target_uri, challenge)
+                    cseq += 1
+                    branch = "z9hG4bK" + uuid.uuid4().hex[:12]
+                    inv2 = (
+                        f"INVITE {target_uri} SIP/2.0\r\n"
+                        f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
+                        "Max-Forwards: 70\r\n"
+                        f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+                        f"To: <{target_uri}>\r\n"
+                        f"Call-ID: {call_id}\r\n"
+                        f"CSeq: {cseq} INVITE\r\n"
+                        f"Contact: {contact_hdr}\r\n"
+                        f"{auth_name}: {digest_val}\r\n"
+                        "Allow: INVITE, ACK, CANCEL, BYE, OPTIONS\r\n"
+                        "Supported: outbound\r\n"
+                        "User-Agent: JarvisPS5Monitor/2.11\r\n"
+                        "Content-Type: application/sdp\r\n"
+                    )
+                    _send_sip_raw(ssock, inv2, sdp_body)
+                    deadline = time.monotonic() + ring_seconds
+                    continue
+                if code == 200:
+                    remote_target = _extract_sip_angle_uri(hdrs.get("contact", ""), target_uri)
+                    route_lines = "".join(f"Route: {rr}\r\n" for rr in reversed(msg["multi"].get("record-route", [])))
+                    ack_ok = (
+                        f"ACK {remote_target} SIP/2.0\r\n"
+                        f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch=z9hG4bK{uuid.uuid4().hex[:12]};rport\r\n"
+                        "Max-Forwards: 70\r\n"
+                        f"{route_lines}"
+                        f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+                        f"To: {to_hdr}\r\n"
+                        f"Call-ID: {call_id}\r\n"
+                        f"CSeq: {cseq} ACK\r\n"
+                        "User-Agent: JarvisPS5Monitor/2.11\r\n"
+                    )
+                    _send_sip_raw(ssock, ack_ok)
+
+                    remote_ip, remote_port, pt = parse_sdp_audio_answer(msg.get("body", ""))
+                    peer_hung_up = False
+                    if remote_ip and remote_port and spoken_pcm16:
+                        peer_hung_up = _stream_srtp_audio(
+                            udp_sock, ssock, rx_buf, remote_ip, remote_port, spoken_pcm16, pt, key30
+                        )
+                    else:
+                        time.sleep(3)
+
+                    if not peer_hung_up:
+                        bye_hdr = (
+                            f"BYE {remote_target} SIP/2.0\r\n"
+                            f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch=z9hG4bK{uuid.uuid4().hex[:12]};rport\r\n"
+                            "Max-Forwards: 70\r\n"
+                            f"{route_lines}"
+                            f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+                            f"To: {to_hdr}\r\n"
+                            f"Call-ID: {call_id}\r\n"
+                            f"CSeq: {cseq + 1} BYE\r\n"
+                            "User-Agent: JarvisPS5Monitor/2.11\r\n"
+                        )
+                        _send_sip_raw(ssock, bye_hdr)
+                        _read_next_sip_message(ssock, rx_buf, 2.0)
                     return "answered_or_declined"
-                if code in (480, 404):
-                    return "ring_unanswered" if ring_seen else "offline"
-                return "ring_unanswered" if ring_seen else "error"
+                if code >= 300:
+                    ack_err = (
+                        f"ACK {target_uri} SIP/2.0\r\n"
+                        f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
+                        "Max-Forwards: 70\r\n"
+                        f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+                        f"To: {to_hdr}\r\n"
+                        f"Call-ID: {call_id}\r\n"
+                        f"CSeq: {cseq} ACK\r\n"
+                        "User-Agent: JarvisPS5Monitor/2.11\r\n"
+                    )
+                    _send_sip_raw(ssock, ack_err)
+                    if code in (486, 603):
+                        return "answered_or_declined"
+                    if code in (480, 404):
+                        return "ring_unanswered" if ring_seen else "offline"
+                    return "ring_unanswered" if ring_seen else "error"
 
-        cancel_hdr = (
-            f"CANCEL {target_uri} SIP/2.0\r\n"
-            f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
-            "Max-Forwards: 70\r\n"
-            f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
-            f"To: <{target_uri}>\r\n"
-            f"Call-ID: {call_id}\r\n"
-            f"CSeq: {cseq} CANCEL\r\n"
-            "User-Agent: JarvisPS5Monitor/2.10\r\n"
-        )
-        _send_sip_raw(ssock, cancel_hdr)
-        for _ in range(3):
-            cm = _read_next_sip_message(ssock, rx_buf, 2.0)
-            if not cm:
-                break
-            if cm["status"] == 487:
-                to_487 = cm["headers"].get("to") or f"<{target_uri}>"
-                ack_487 = (
-                    f"ACK {target_uri} SIP/2.0\r\n"
-                    f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
-                    "Max-Forwards: 70\r\n"
-                    f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
-                    f"To: {to_487}\r\n"
-                    f"Call-ID: {call_id}\r\n"
-                    f"CSeq: {cseq} ACK\r\n"
-                    "User-Agent: JarvisPS5Monitor/2.10\r\n"
-                )
-                _send_sip_raw(ssock, ack_487)
-                break
-        return "ring_unanswered" if ring_seen else "offline"
-    except OSError as exc:
-        print(f"[WARN] SIP call error: {exc}")
-        return "error"
+            cancel_hdr = (
+                f"CANCEL {target_uri} SIP/2.0\r\n"
+                f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
+                "Max-Forwards: 70\r\n"
+                f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+                f"To: <{target_uri}>\r\n"
+                f"Call-ID: {call_id}\r\n"
+                f"CSeq: {cseq} CANCEL\r\n"
+                "User-Agent: JarvisPS5Monitor/2.11\r\n"
+            )
+            _send_sip_raw(ssock, cancel_hdr)
+            for _ in range(3):
+                cm = _read_next_sip_message(ssock, rx_buf, 2.0)
+                if not cm:
+                    break
+                if cm["status"] == 487:
+                    to_487 = cm["headers"].get("to") or f"<{target_uri}>"
+                    ack_487 = (
+                        f"ACK {target_uri} SIP/2.0\r\n"
+                        f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
+                        "Max-Forwards: 70\r\n"
+                        f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+                        f"To: {to_487}\r\n"
+                        f"Call-ID: {call_id}\r\n"
+                        f"CSeq: {cseq} ACK\r\n"
+                        "User-Agent: JarvisPS5Monitor/2.11\r\n"
+                    )
+                    _send_sip_raw(ssock, ack_487)
+                    break
+            return "ring_unanswered" if ring_seen else "offline"
+        except OSError as exc:
+            print(f"[WARN] SIP call error: {exc}")
+            return "error"
+        finally:
+            try:
+                ssock.close()
+            except OSError:
+                pass
     finally:
         try:
-            ssock.close()
+            udp_sock.close()
         except OSError:
             pass
 
@@ -1261,8 +1532,9 @@ def send_sip_voice_call(
     ring_seconds: int = 28,
     max_attempts: int = 3,
     retry_delay_seconds: int = 15,
+    spoken_text: str = "",
 ) -> bool:
-    """Place a direct username-to-username encrypted TLS SIP call with smart redial."""
+    """Place a direct username-to-username encrypted TLS SIP call with spoken audio and smart redial."""
     domain = os.environ.get("SIP_DOMAIN", "").strip()
     caller = os.environ.get("SIP_CALLER_USER", "").strip()
     password = os.environ.get("SIP_CALLER_PASS", "").strip()
@@ -1276,12 +1548,15 @@ def send_sip_voice_call(
         port = 5061
 
     safe_display = sanitize_sip_display_name(display_name)
+    spoken_pcm16 = synthesize_jarvis_pcm16(spoken_text) if spoken_text else b""
     attempts_total = max(1, int(max_attempts))
     any_ring = False
 
     for attempt_num in range(1, attempts_total + 1):
         print(f"[INFO] SIP call attempt {attempt_num}/{attempts_total} (caller_id='{safe_display}')...")
-        outcome = _place_single_sip_call(domain, port, caller, password, target, safe_display, ring_seconds)
+        outcome = _place_single_sip_call(
+            domain, port, caller, password, target, safe_display, ring_seconds, spoken_pcm16
+        )
         if outcome == "answered_or_declined":
             return True
         if outcome == "ring_unanswered":
@@ -3602,7 +3877,17 @@ def main() -> int:
         return 0 if ok else 1
 
     if args.test_call:
-        ok = send_sip_voice_call(display_name="PS5 Cloud Test", ring_seconds=22, max_attempts=1)
+        test_speech = (
+            "Hello Aly, this is Jarvis calling from your online backup. "
+            "Your PlayStation 5 voice call alarm is working loud and clear. "
+            "I will call you like this whenever a perfect deal goes live."
+        )
+        ok = send_sip_voice_call(
+            display_name="PS5 Cloud Test",
+            ring_seconds=22,
+            max_attempts=1,
+            spoken_text=test_speech,
+        )
         if ok:
             send_telegram_message("<b>Test Call Complete!</b>\nYour online backup just rang your iPhone cleanly.")
         else:
@@ -4145,6 +4430,11 @@ def main() -> int:
         print("[INFO] No new qualifying PS5 Slim Disc 1TB stock or December QNB Triple Zero offers found.")
 
     if perfect_deal_call_items:
+        call_text = (
+            "Perfect PlayStation 5 deal found! "
+            + ". Also ".join(perfect_deal_call_items)
+            + ". Open your Telegram chat now."
+        )
         sip_label = (
             perfect_deal_caller_id
             or (f"PS5 DEAL - {perfect_deal_call_store}" if perfect_deal_call_store else "PS5 PERFECT DEAL")
@@ -4154,13 +4444,9 @@ def main() -> int:
             ring_seconds=28,
             max_attempts=3,
             retry_delay_seconds=15,
+            spoken_text="Hello Aly, this is Jarvis. " + call_text,
         )
         if not sip_ok:
-            call_text = (
-                "Perfect PS5 deal found! "
-                + ". Also ".join(perfect_deal_call_items)
-                + ". Open your PS5 Telegram chat now."
-            )
             send_callmebot_voice_alert(call_text)
 
     run_health_watchdog(state, stores, now)

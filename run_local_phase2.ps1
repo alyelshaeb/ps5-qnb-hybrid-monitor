@@ -897,8 +897,9 @@ if ($perfectDealCallItems.Count -gt 0) {
     $sipOk = $false
     if (Test-Path $SendSipCallScript) {
         $sipLabel = if ($perfectDealCallerId) { $perfectDealCallerId } elseif ($perfectDealCallStore) { "PS5 DEAL - $perfectDealCallStore" } else { "PS5 PERFECT DEAL" }
+        $spokenCall = "Hello Aly, this is Jarvis. " + $callText
         try {
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $SendSipCallScript -DisplayName $sipLabel -RingSeconds 28 -MaxAttempts 3 -RetryDelaySeconds 15
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $SendSipCallScript -DisplayName $sipLabel -SpokenText $spokenCall -RingSeconds 28 -MaxAttempts 3 -RetryDelaySeconds 15
             if ($LASTEXITCODE -eq 0) { $sipOk = $true }
         } catch {
             Write-Host "WARNING: Direct SIP call script failed: $_"

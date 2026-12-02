@@ -1,5 +1,6 @@
 param(
     [string]$DisplayName = "PS5 PERFECT DEAL",
+    [string]$SpokenText = "Hello Aly. This is Jarvis. A confirmed PlayStation 5 deal is live right now. Open your Telegram chat immediately.",
     [int]$RingSeconds = 25,
     [int]$MaxAttempts = 3,
     [int]$RetryDelaySeconds = 15
@@ -8,6 +9,238 @@ param(
 $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $EnvFile = Join-Path $ScriptDir ".env"
+
+Add-Type -AssemblyName System.Speech
+Add-Type -ReferencedAssemblies @("System.dll") -TypeDefinition @"
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Threading;
+
+public static class JarvisSrtpAudio
+{
+    public static byte LinearToMuLaw(short pcm)
+    {
+        int sign = (pcm < 0) ? 0x80 : 0x00;
+        int sample = (pcm < 0) ? ((pcm == short.MinValue) ? 32767 : -pcm) : pcm;
+        if (sample > 32635) sample = 32635;
+        sample += 0x84;
+        int exp = 7;
+        for (int mask = 0x4000; (sample & mask) == 0 && exp > 0; exp--, mask >>= 1) { }
+        int mantissa = (sample >> (exp + 3)) & 0x0F;
+        return (byte)(~(sign | (exp << 4) | mantissa));
+    }
+
+    public static byte LinearToALaw(short pcm)
+    {
+        int sign = (pcm >= 0) ? 0x80 : 0x00;
+        int sample = (pcm < 0) ? ((pcm == short.MinValue) ? 32767 : -pcm) : pcm;
+        if (sample > 32635) sample = 32635;
+        int comp;
+        if (sample >= 256)
+        {
+            int exp = 7;
+            for (int mask = 0x4000; (sample & mask) == 0 && exp > 1; exp--, mask >>= 1) { }
+            int mantissa = (sample >> (exp + 3)) & 0x0F;
+            comp = (exp << 4) | mantissa;
+        }
+        else
+        {
+            comp = sample >> 4;
+        }
+        return (byte)((sign | comp) ^ 0x55);
+    }
+
+    public static byte[] Pcm16ToG711(byte[] pcm16, int payloadType)
+    {
+        int samples = pcm16.Length / 2;
+        byte[] outBytes = new byte[samples];
+        bool useALaw = (payloadType == 8);
+        for (int i = 0; i < samples; i++)
+        {
+            short s = (short)(pcm16[i * 2] | (pcm16[i * 2 + 1] << 8));
+            outBytes[i] = useALaw ? LinearToALaw(s) : LinearToMuLaw(s);
+        }
+        return outBytes;
+    }
+
+    private static byte[] AesEcbBlock(ICryptoTransform enc, byte[] block16)
+    {
+        byte[] dst = new byte[16];
+        enc.TransformBlock(block16, 0, 16, dst, 0);
+        return dst;
+    }
+
+    public static void DeriveSessionKeys(byte[] masterKey, byte[] masterSalt, out byte[] encrKey, out byte[] authKey, out byte[] sessSalt)
+    {
+        using (var aes = Aes.Create())
+        {
+            aes.Mode = CipherMode.ECB;
+            aes.Padding = PaddingMode.None;
+            aes.Key = masterKey;
+            using (var enc = aes.CreateEncryptor())
+            {
+                byte[] x0 = new byte[16];
+                Buffer.BlockCopy(masterSalt, 0, x0, 0, 14);
+                x0[7] ^= 0x00;
+                encrKey = AesEcbBlock(enc, x0);
+
+                byte[] x1a = new byte[16];
+                Buffer.BlockCopy(masterSalt, 0, x1a, 0, 14);
+                x1a[7] ^= 0x01;
+                byte[] b1a = AesEcbBlock(enc, x1a);
+
+                byte[] x1b = new byte[16];
+                Buffer.BlockCopy(masterSalt, 0, x1b, 0, 14);
+                x1b[7] ^= 0x01;
+                x1b[15] = 0x01;
+                byte[] b1b = AesEcbBlock(enc, x1b);
+
+                authKey = new byte[20];
+                Buffer.BlockCopy(b1a, 0, authKey, 0, 16);
+                Buffer.BlockCopy(b1b, 0, authKey, 16, 4);
+
+                byte[] x2 = new byte[16];
+                Buffer.BlockCopy(masterSalt, 0, x2, 0, 14);
+                x2[7] ^= 0x02;
+                byte[] b2 = AesEcbBlock(enc, x2);
+                sessSalt = new byte[14];
+                Buffer.BlockCopy(b2, 0, sessSalt, 0, 14);
+            }
+        }
+    }
+
+    public static byte[] EncryptSrtpPacket(
+        byte[] rtpHeader,
+        byte[] payload,
+        ICryptoTransform aesEnc,
+        HMACSHA1 hmac,
+        byte[] sessSalt,
+        uint ssrc,
+        ushort seq)
+    {
+        byte[] iv = new byte[16];
+        Buffer.BlockCopy(sessSalt, 0, iv, 0, 14);
+        iv[4] ^= (byte)((ssrc >> 24) & 0xFF);
+        iv[5] ^= (byte)((ssrc >> 16) & 0xFF);
+        iv[6] ^= (byte)((ssrc >> 8) & 0xFF);
+        iv[7] ^= (byte)(ssrc & 0xFF);
+        iv[12] ^= (byte)((seq >> 8) & 0xFF);
+        iv[13] ^= (byte)(seq & 0xFF);
+
+        byte[] encPayload = new byte[payload.Length];
+        byte[] ks = new byte[16];
+        int blocks = (payload.Length + 15) / 16;
+        for (int b = 0; b < blocks; b++)
+        {
+            iv[14] = (byte)((b >> 8) & 0xFF);
+            iv[15] = (byte)(b & 0xFF);
+            aesEnc.TransformBlock(iv, 0, 16, ks, 0);
+            int offset = b * 16;
+            int chunk = Math.Min(16, payload.Length - offset);
+            for (int j = 0; j < chunk; j++)
+            {
+                encPayload[offset + j] = (byte)(payload[offset + j] ^ ks[j]);
+            }
+        }
+
+        byte[] authInput = new byte[rtpHeader.Length + encPayload.Length + 4];
+        Buffer.BlockCopy(rtpHeader, 0, authInput, 0, rtpHeader.Length);
+        Buffer.BlockCopy(encPayload, 0, authInput, rtpHeader.Length, encPayload.Length);
+        // ROC = 0 -> last 4 bytes already 0x00
+        byte[] fullTag = hmac.ComputeHash(authInput);
+
+        byte[] packet = new byte[rtpHeader.Length + encPayload.Length + 10];
+        Buffer.BlockCopy(rtpHeader, 0, packet, 0, rtpHeader.Length);
+        Buffer.BlockCopy(encPayload, 0, packet, rtpHeader.Length, encPayload.Length);
+        Buffer.BlockCopy(fullTag, 0, packet, rtpHeader.Length + encPayload.Length, 10);
+        return packet;
+    }
+
+    public static int StreamAudio(
+        UdpClient udp,
+        string remoteIp,
+        int remotePort,
+        byte[] g711Bytes,
+        int payloadType,
+        byte[] key30,
+        Func<bool> shouldStop)
+    {
+        byte[] masterKey = new byte[16];
+        byte[] masterSalt = new byte[14];
+        Buffer.BlockCopy(key30, 0, masterKey, 0, 16);
+        Buffer.BlockCopy(key30, 16, masterSalt, 0, 14);
+
+        byte[] encrKey, authKey, sessSalt;
+        DeriveSessionKeys(masterKey, masterSalt, out encrKey, out authKey, out sessSalt);
+
+        byte silenceByte = (payloadType == 8) ? (byte)0xD5 : (byte)0xFF;
+        uint ssrc = (uint)new Random().Next(100000, int.MaxValue);
+        ushort seq = 1;
+        uint timestamp = 0;
+
+        int totalFrames = (g711Bytes.Length + 159) / 160;
+        int sentFrames = 0;
+
+        using (var aes = Aes.Create())
+        using (var hmac = new HMACSHA1(authKey))
+        {
+            aes.Mode = CipherMode.ECB;
+            aes.Padding = PaddingMode.None;
+            aes.Key = encrKey;
+            using (var aesEnc = aes.CreateEncryptor())
+            {
+                var sw = Stopwatch.StartNew();
+                for (int i = 0; i < totalFrames; i++)
+                {
+                    if ((i % 10 == 0) && shouldStop != null && shouldStop())
+                    {
+                        break;
+                    }
+
+                    byte[] frame = new byte[160];
+                    int offset = i * 160;
+                    int take = Math.Min(160, g711Bytes.Length - offset);
+                    if (take > 0) Buffer.BlockCopy(g711Bytes, offset, frame, 0, take);
+                    for (int k = take; k < 160; k++) frame[k] = silenceByte;
+
+                    byte[] hdr = new byte[12];
+                    hdr[0] = 0x80;
+                    hdr[1] = (byte)((i == 0 ? 0x80 : 0x00) | (payloadType & 0x7F));
+                    hdr[2] = (byte)((seq >> 8) & 0xFF);
+                    hdr[3] = (byte)(seq & 0xFF);
+                    hdr[4] = (byte)((timestamp >> 24) & 0xFF);
+                    hdr[5] = (byte)((timestamp >> 16) & 0xFF);
+                    hdr[6] = (byte)((timestamp >> 8) & 0xFF);
+                    hdr[7] = (byte)(timestamp & 0xFF);
+                    hdr[8] = (byte)((ssrc >> 24) & 0xFF);
+                    hdr[9] = (byte)((ssrc >> 16) & 0xFF);
+                    hdr[10] = (byte)((ssrc >> 8) & 0xFF);
+                    hdr[11] = (byte)(ssrc & 0xFF);
+
+                    byte[] srtpPacket = EncryptSrtpPacket(hdr, frame, aesEnc, hmac, sessSalt, ssrc, seq);
+                    udp.Send(srtpPacket, srtpPacket.Length, remoteIp, remotePort);
+
+                    seq++;
+                    timestamp += 160;
+                    sentFrames++;
+
+                    long targetMs = (long)(i + 1) * 20L;
+                    while (sw.ElapsedMilliseconds < targetMs)
+                    {
+                        long rem = targetMs - sw.ElapsedMilliseconds;
+                        if (rem > 2) Thread.Sleep((int)Math.Min(rem - 1, 10));
+                        else Thread.SpinWait(50);
+                    }
+                }
+            }
+        }
+        return sentFrames;
+    }
+}
+"@
 
 function Get-SipConfig {
     $cfg = @{}
@@ -38,6 +271,50 @@ function Get-SanitizedDisplayName {
     if (-not $clean) { $clean = "PS5 PERFECT DEAL" }
     if ($clean.Length -gt 32) { $clean = $clean.Substring(0, 32).Trim() }
     return $clean
+}
+
+function New-SpokenPcm16Bytes {
+    param([string]$Text)
+    $msgText = ([regex]::Replace([string]$Text, "\s+", " ")).Trim()
+    if (-not $msgText) {
+        $msgText = "Hello Aly. This is Jarvis. A confirmed PlayStation 5 deal is live right now."
+    }
+    $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer
+    $ms = New-Object System.IO.MemoryStream
+    try {
+        $voices = @($synth.GetInstalledVoices() | Where-Object { $_.Enabled })
+        $david = $voices | Where-Object { $_.VoiceInfo.Name -match "David" } | Select-Object -First 1
+        if ($david) {
+            $synth.SelectVoice($david.VoiceInfo.Name)
+        }
+        $synth.Rate = 0
+        $synth.Volume = 100
+        $fmt = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(
+            8000,
+            [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen,
+            [System.Speech.AudioFormat.AudioChannel]::Mono
+        )
+        $synth.SetOutputToAudioStream($ms, $fmt)
+        $synth.Speak($msgText)
+        $synth.SetOutputToNull()
+
+        $speechBytes = $ms.ToArray()
+        # 8000 samples/sec * 2 bytes = 16000 bytes/sec
+        $leadSilence = New-Object byte[] 8000    # 0.5s
+        $midSilence = New-Object byte[] 12800    # 0.8s
+        $tailSilence = New-Object byte[] 6400    # 0.4s
+
+        $combined = New-Object System.IO.MemoryStream
+        $combined.Write($leadSilence, 0, $leadSilence.Length)
+        $combined.Write($speechBytes, 0, $speechBytes.Length)
+        $combined.Write($midSilence, 0, $midSilence.Length)
+        $combined.Write($speechBytes, 0, $speechBytes.Length)
+        $combined.Write($tailSilence, 0, $tailSilence.Length)
+        return $combined.ToArray()
+    } finally {
+        $synth.Dispose()
+        $ms.Dispose()
+    }
 }
 
 function Get-HexDigest {
@@ -132,14 +409,17 @@ function Find-HeaderEndIndex {
 }
 
 function Parse-SipMessage {
-    param([string]$HeaderText)
+    param([string]$HeaderText, [string]$BodyText = "")
     $lines = $HeaderText -split "`r`n"
     $startLine = if ($lines.Count -gt 0) { $lines[0].Trim() } else { "" }
     $statusCode = 0
     $reason = ""
+    $requestMethod = ""
     if ($startLine -match '^SIP/2\.0\s+(\d{3})\s*(.*)$') {
         $statusCode = [int]$matches[1]
         $reason = $matches[2].Trim()
+    } elseif ($startLine -match '^([A-Z]+)\s+\S+\s+SIP/2\.0') {
+        $requestMethod = $matches[1].Trim()
     }
     $headers = @{}
     $multi = @{}
@@ -162,11 +442,13 @@ function Parse-SipMessage {
         $multi[$name].Add($val)
     }
     return @{
-        StartLine  = $startLine
-        StatusCode = $statusCode
-        Reason     = $reason
-        Headers    = $headers
-        Multi      = $multi
+        StartLine     = $startLine
+        StatusCode    = $statusCode
+        Reason        = $reason
+        RequestMethod = $requestMethod
+        Headers       = $headers
+        Multi         = $multi
+        Body          = $BodyText
     }
 }
 
@@ -194,8 +476,12 @@ function Read-NextSipMessage {
             }
             $totalNeeded = $hdrEnd + 4 + $cl
             if ($arr.Length -ge $totalNeeded) {
+                $bodyText = ""
+                if ($cl -gt 0) {
+                    $bodyText = [System.Text.Encoding]::UTF8.GetString($arr, $hdrEnd + 4, $cl)
+                }
                 $ReaderState.RxBuffer.RemoveRange(0, $totalNeeded)
-                return (Parse-SipMessage -HeaderText $hdrText)
+                return (Parse-SipMessage -HeaderText $hdrText -BodyText $bodyText)
             }
         }
 
@@ -205,7 +491,7 @@ function Read-NextSipMessage {
         if ($null -eq $ReaderState.ReadTask) {
             $ReaderState.ReadTask = $ReaderState.Stream.ReadAsync($ReaderState.Chunk, 0, $ReaderState.Chunk.Length)
         }
-        $waitMs = [Math]::Min($remMs, 500)
+        $waitMs = [Math]::Min($remMs, 200)
         if ($ReaderState.ReadTask.Wait($waitMs)) {
             $n = $ReaderState.ReadTask.Result
             $ReaderState.ReadTask = $null
@@ -236,6 +522,53 @@ function Get-SipAngleUri {
     return $FallbackUri
 }
 
+function Parse-SdpAudioAnswer {
+    param([string]$SdpText)
+    $remoteIp = $null
+    $remotePort = $null
+    $pt = 0
+    if (-not $SdpText) {
+        return @{ Ip = $null; Port = $null; PayloadType = 0 }
+    }
+    if ($SdpText -match '(?im)^c=IN\s+IP4\s+([0-9\.]+)') {
+        $remoteIp = $matches[1].Trim()
+    }
+    if ($SdpText -match '(?im)^m=audio\s+(\d+)\s+RTP/\S+\s+([^\r\n]+)') {
+        $remotePort = [int]$matches[1]
+        $pts = @($matches[2].Trim() -split '\s+' | ForEach-Object { $_ -as [int] } | Where-Object { $null -ne $_ })
+        if ($pts -contains 0) {
+            $pt = 0
+        } elseif ($pts -contains 8) {
+            $pt = 8
+        } elseif ($pts.Count -gt 0) {
+            $pt = $pts[0]
+        }
+    }
+    return @{ Ip = $remoteIp; Port = $remotePort; PayloadType = $pt }
+}
+
+function Send-Sip200OkToBye {
+    param([System.IO.Stream]$Stream, [hashtable]$ByeMsg)
+    $viaLines = ""
+    if ($ByeMsg.Multi.ContainsKey("via")) {
+        foreach ($v in $ByeMsg.Multi["via"]) { $viaLines += "Via: $v`r`n" }
+    }
+    $fromHdr = $ByeMsg.Headers["from"]
+    $toHdr = $ByeMsg.Headers["to"]
+    $callIdHdr = $ByeMsg.Headers["call-id"]
+    $cseqHdr = $ByeMsg.Headers["cseq"]
+    $okResp = (
+        "SIP/2.0 200 OK`r`n" +
+        $viaLines +
+        "From: $fromHdr`r`n" +
+        "To: $toHdr`r`n" +
+        "Call-ID: $callIdHdr`r`n" +
+        "CSeq: $cseqHdr`r`n" +
+        "User-Agent: JarvisPS5Monitor/2.11`r`n"
+    )
+    Send-SipRawMessage -Stream $Stream -HeaderText $okResp
+}
+
 function Invoke-SingleSipCallAttempt {
     param(
         [string]$Domain,
@@ -244,12 +577,17 @@ function Invoke-SingleSipCallAttempt {
         [string]$Password,
         [string]$Target,
         [string]$SafeDisplay,
-        [int]$RingSec
+        [int]$RingSec,
+        [byte[]]$SpokenPcm16
     )
 
     $tcp = $null
     $ssl = $null
+    $udp = $null
     try {
+        $udp = New-Object System.Net.Sockets.UdpClient(0)
+        $localRtpPort = ([System.Net.IPEndPoint]$udp.Client.LocalEndPoint).Port
+
         $tcp = New-Object System.Net.Sockets.TcpClient
         $connAr = $tcp.BeginConnect($Domain, $Port, $null, $null)
         if (-not $connAr.AsyncWaitHandle.WaitOne(10000, $false) -or -not $tcp.Connected) {
@@ -268,14 +606,12 @@ function Invoke-SingleSipCallAttempt {
         $fromUri = "sip:${Caller}@${Domain}"
         $targetUri = "sip:${Target}@${Domain}"
         $contactHeader = "<sip:${Caller}@${localIp}:${localPort};transport=tls>"
+
         $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
         $key30 = New-Object byte[] 30
         $rng.GetBytes($key30)
-        $key30B64 = [Convert]::ToBase64String($key30)
-        $key46 = New-Object byte[] 46
-        $rng.GetBytes($key46)
-        $key46B64 = [Convert]::ToBase64String($key46)
         $rng.Dispose()
+        $key30B64 = [Convert]::ToBase64String($key30)
 
         $sdpBody = (
             "v=0`r`n" +
@@ -283,14 +619,12 @@ function Invoke-SingleSipCallAttempt {
             "s=PS5 Monitor Call`r`n" +
             "c=IN IP4 ${localIp}`r`n" +
             "t=0 0`r`n" +
-            "m=audio 40000 RTP/SAVP 96 0 8 101`r`n" +
-            "a=rtpmap:96 opus/48000/2`r`n" +
-            "a=fmtp:96 useinbandfec=1`r`n" +
+            "m=audio ${localRtpPort} RTP/SAVP 0 8 101`r`n" +
             "a=rtpmap:0 PCMU/8000`r`n" +
             "a=rtpmap:8 PCMA/8000`r`n" +
             "a=rtpmap:101 telephone-event/8000`r`n" +
+            "a=ptime:20`r`n" +
             "a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:${key30B64}`r`n" +
-            "a=crypto:2 AES_256_CM_HMAC_SHA1_80 inline:${key46B64}`r`n" +
             "a=sendrecv`r`n"
         )
 
@@ -308,7 +642,7 @@ function Invoke-SingleSipCallAttempt {
                 "CSeq: 1 REGISTER`r`n" +
                 "Contact: $contactHeader`r`n" +
                 "Expires: 120`r`n" +
-                "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                "User-Agent: JarvisPS5Monitor/2.11`r`n"
             )
             Send-SipRawMessage -Stream $ssl -HeaderText $regHdr1
             $r1 = $null
@@ -336,7 +670,7 @@ function Invoke-SingleSipCallAttempt {
                     "Contact: $contactHeader`r`n" +
                     "Expires: 120`r`n" +
                     "${authHeaderName}: $digestVal`r`n" +
-                    "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                    "User-Agent: JarvisPS5Monitor/2.11`r`n"
                 )
                 Send-SipRawMessage -Stream $ssl -HeaderText $regHdr2
                 while ($true) {
@@ -369,7 +703,7 @@ function Invoke-SingleSipCallAttempt {
                 "Contact: $contactHeader`r`n" +
                 "Allow: INVITE, ACK, CANCEL, BYE, OPTIONS`r`n" +
                 "Supported: outbound`r`n" +
-                "User-Agent: JarvisPS5Monitor/2.10`r`n" +
+                "User-Agent: JarvisPS5Monitor/2.11`r`n" +
                 "Content-Type: application/sdp`r`n"
             )
             Send-SipRawMessage -Stream $ssl -HeaderText $inv1 -BodyText $sdpBody
@@ -379,7 +713,7 @@ function Invoke-SingleSipCallAttempt {
             $ringDeadline = [DateTime]::UtcNow.AddSeconds($RingSec)
 
             while ([DateTime]::UtcNow -lt $ringDeadline) {
-                $remMs = [int]([Math]::Max(500, ($ringDeadline - [DateTime]::UtcNow).TotalMilliseconds))
+                $remMs = [int]([Math]::Max(200, ($ringDeadline - [DateTime]::UtcNow).TotalMilliseconds))
                 $msg = Read-NextSipMessage -ReaderState $reader -TimeoutMs $remMs
                 if ($null -eq $msg) { continue }
                 if ($msg.StatusCode -eq 0) { continue }
@@ -404,7 +738,7 @@ function Invoke-SingleSipCallAttempt {
                         "To: $toHdr`r`n" +
                         "Call-ID: $callId`r`n" +
                         "CSeq: $cseq ACK`r`n" +
-                        "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                        "User-Agent: JarvisPS5Monitor/2.11`r`n"
                     )
                     Send-SipRawMessage -Stream $ssl -HeaderText $ackHdr
 
@@ -437,7 +771,7 @@ function Invoke-SingleSipCallAttempt {
                         "${authName}: $digestVal`r`n" +
                         "Allow: INVITE, ACK, CANCEL, BYE, OPTIONS`r`n" +
                         "Supported: outbound`r`n" +
-                        "User-Agent: JarvisPS5Monitor/2.10`r`n" +
+                        "User-Agent: JarvisPS5Monitor/2.11`r`n" +
                         "Content-Type: application/sdp`r`n"
                     )
                     Send-SipRawMessage -Stream $ssl -HeaderText $inv2 -BodyText $sdpBody
@@ -454,7 +788,7 @@ function Invoke-SingleSipCallAttempt {
                         "To: $toHdr`r`n" +
                         "Call-ID: $callId`r`n" +
                         "CSeq: $cseq ACK`r`n" +
-                        "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                        "User-Agent: JarvisPS5Monitor/2.11`r`n"
                     )
                     Send-SipRawMessage -Stream $ssl -HeaderText $ackHdr
                     Write-Host "SIP 403 received; registering $Caller first before retrying INVITE..."
@@ -481,26 +815,63 @@ function Invoke-SingleSipCallAttempt {
                         "To: $toHdr`r`n" +
                         "Call-ID: $callId`r`n" +
                         "CSeq: $cseq ACK`r`n" +
-                        "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                        "User-Agent: JarvisPS5Monitor/2.11`r`n"
                     )
                     Send-SipRawMessage -Stream $ssl -HeaderText $ackOk
-                    Start-Sleep -Seconds 3
 
-                    $byeSeq = $cseq + 1
-                    $byeBranch = "z9hG4bK" + ([Guid]::NewGuid().ToString("N")).Substring(0, 12)
-                    $byeHdr = (
-                        "BYE $remoteTarget SIP/2.0`r`n" +
-                        "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${byeBranch};rport`r`n" +
-                        "Max-Forwards: 70`r`n" +
-                        $routeLines +
-                        "From: ""$SafeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
-                        "To: $toHdr`r`n" +
-                        "Call-ID: $callId`r`n" +
-                        "CSeq: $byeSeq BYE`r`n" +
-                        "User-Agent: JarvisPS5Monitor/2.10`r`n"
-                    )
-                    Send-SipRawMessage -Stream $ssl -HeaderText $byeHdr
-                    $null = Read-NextSipMessage -ReaderState $reader -TimeoutMs 2500
+                    $peerHungUp = $false
+                    $sdpInfo = Parse-SdpAudioAnswer -SdpText $msg.Body
+                    if ($sdpInfo.Ip -and $sdpInfo.Port -and $SpokenPcm16 -and $SpokenPcm16.Length -gt 0) {
+                        $g711 = [JarvisSrtpAudio]::Pcm16ToG711($SpokenPcm16, [int]$sdpInfo.PayloadType)
+                        $pktCount = [Math]::Ceiling($g711.Length / 160.0)
+                        Write-Host "SIP Audio -> streaming to $($sdpInfo.Ip):$($sdpInfo.Port) (pt=$($sdpInfo.PayloadType), packets=$pktCount)"
+                        $stopCheck = {
+                            if ($null -eq $reader.ReadTask) {
+                                $reader.ReadTask = $reader.Stream.ReadAsync($reader.Chunk, 0, $reader.Chunk.Length)
+                            }
+                            if ($reader.ReadTask.IsCompleted) {
+                                $n = $reader.ReadTask.Result
+                                $reader.ReadTask = $null
+                                if ($n -le 0) { return $true }
+                                for ($j = 0; $j -lt $n; $j++) { $reader.RxBuffer.Add($reader.Chunk[$j]) }
+                                $peek = Read-NextSipMessage -ReaderState $reader -TimeoutMs 1
+                                if ($peek -and $peek.RequestMethod -eq "BYE") {
+                                    Send-Sip200OkToBye -Stream $ssl -ByeMsg $peek
+                                    return $true
+                                }
+                            }
+                            return $false
+                        }
+                        $sentFrames = [JarvisSrtpAudio]::StreamAudio($udp, $sdpInfo.Ip, [int]$sdpInfo.Port, $g711, [int]$sdpInfo.PayloadType, $key30, $stopCheck)
+                        Write-Host "SIP Audio -> finished ($sentFrames frames transmitted)."
+                        # Quick check if remote sent BYE near end of stream
+                        $tailBye = Read-NextSipMessage -ReaderState $reader -TimeoutMs 50
+                        if ($tailBye -and $tailBye.RequestMethod -eq "BYE") {
+                            Send-Sip200OkToBye -Stream $ssl -ByeMsg $tailBye
+                            $peerHungUp = $true
+                        }
+                    } else {
+                        Write-Host "SIP Audio -> no SDP audio endpoint found; holding briefly."
+                        Start-Sleep -Seconds 3
+                    }
+
+                    if (-not $peerHungUp) {
+                        $byeSeq = $cseq + 1
+                        $byeBranch = "z9hG4bK" + ([Guid]::NewGuid().ToString("N")).Substring(0, 12)
+                        $byeHdr = (
+                            "BYE $remoteTarget SIP/2.0`r`n" +
+                            "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${byeBranch};rport`r`n" +
+                            "Max-Forwards: 70`r`n" +
+                            $routeLines +
+                            "From: ""$SafeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
+                            "To: $toHdr`r`n" +
+                            "Call-ID: $callId`r`n" +
+                            "CSeq: $byeSeq BYE`r`n" +
+                            "User-Agent: JarvisPS5Monitor/2.11`r`n"
+                        )
+                        Send-SipRawMessage -Stream $ssl -HeaderText $byeHdr
+                        $null = Read-NextSipMessage -ReaderState $reader -TimeoutMs 2500
+                    }
                     $outcome = "answered_or_declined"
                     break
                 }
@@ -516,7 +887,7 @@ function Invoke-SingleSipCallAttempt {
                         "To: $toHdr`r`n" +
                         "Call-ID: $callId`r`n" +
                         "CSeq: $cseq ACK`r`n" +
-                        "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                        "User-Agent: JarvisPS5Monitor/2.11`r`n"
                     )
                     Send-SipRawMessage -Stream $ssl -HeaderText $ackErr
                     if ($msg.StatusCode -eq 486 -or $msg.StatusCode -eq 603) {
@@ -541,7 +912,7 @@ function Invoke-SingleSipCallAttempt {
                     "To: <$targetUri>`r`n" +
                     "Call-ID: $callId`r`n" +
                     "CSeq: $cseq CANCEL`r`n" +
-                    "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                    "User-Agent: JarvisPS5Monitor/2.11`r`n"
                 )
                 Send-SipRawMessage -Stream $ssl -HeaderText $cancelHdr
                 for ($k = 0; $k -lt 3; $k++) {
@@ -558,7 +929,7 @@ function Invoke-SingleSipCallAttempt {
                             "To: $to487`r`n" +
                             "Call-ID: $callId`r`n" +
                             "CSeq: $cseq ACK`r`n" +
-                            "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                            "User-Agent: JarvisPS5Monitor/2.11`r`n"
                         )
                         Send-SipRawMessage -Stream $ssl -HeaderText $ack487
                         break
@@ -574,6 +945,7 @@ function Invoke-SingleSipCallAttempt {
         Write-Host "SIP call error: $_"
         return "error"
     } finally {
+        if ($udp) { try { $udp.Close() } catch {} }
         if ($ssl) { try { $ssl.Dispose() } catch {} }
         if ($tcp) { try { $tcp.Close() } catch {} }
     }
@@ -591,6 +963,7 @@ $caller = $cfg["SIP_CALLER_USER"]
 $pass = $cfg["SIP_CALLER_PASS"]
 $target = $cfg["SIP_TARGET_USER"]
 $safeDisplay = Get-SanitizedDisplayName -Name $DisplayName
+$spokenPcm16 = New-SpokenPcm16Bytes -Text $SpokenText
 
 $attemptsTotal = [Math]::Max(1, $MaxAttempts)
 $anyRing = $false
@@ -598,7 +971,7 @@ $lastOutcome = "error"
 
 for ($attemptNum = 1; $attemptNum -le $attemptsTotal; $attemptNum++) {
     Write-Host "SIP call attempt $attemptNum/$attemptsTotal (caller_id='$safeDisplay')..."
-    $outcome = Invoke-SingleSipCallAttempt -Domain $domain -Port $port -Caller $caller -Password $pass -Target $target -SafeDisplay $safeDisplay -RingSec $RingSeconds
+    $outcome = Invoke-SingleSipCallAttempt -Domain $domain -Port $port -Caller $caller -Password $pass -Target $target -SafeDisplay $safeDisplay -RingSec $RingSeconds -SpokenPcm16 $spokenPcm16
     $lastOutcome = $outcome
     if ($outcome -eq "answered_or_declined") {
         Write-Host "SIP call reached user ($outcome); stopping redial."
