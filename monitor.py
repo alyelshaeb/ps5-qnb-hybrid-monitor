@@ -16,6 +16,7 @@ import math
 import os
 import random
 import re
+import shutil
 import socket
 import ssl
 import struct
@@ -1209,8 +1210,13 @@ def synthesize_jarvis_pcm16(text: str) -> bytes:
                 await comm.save(str(mp3_path))
 
             asyncio.run(_synth())
+            ffmpeg_bin = shutil.which("ffmpeg")
+            if not ffmpeg_bin:
+                import imageio_ffmpeg
+
+                ffmpeg_bin = imageio_ffmpeg.get_ffmpeg_exe()
             subprocess.run(
-                ["ffmpeg", "-y", "-i", str(mp3_path), "-ar", "8000", "-ac", "1", "-f", "s16le", str(pcm_path)],
+                [ffmpeg_bin, "-y", "-i", str(mp3_path), "-ar", "8000", "-ac", "1", "-f", "s16le", str(pcm_path)],
                 check=True,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
