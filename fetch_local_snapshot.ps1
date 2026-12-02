@@ -468,6 +468,7 @@ function Get-RenderedDom {
     $errTask = $proc.StandardError.ReadToEndAsync()
 
     if (-not $proc.WaitForExit($TimeoutMs)) {
+        try { & taskkill.exe /PID $proc.Id /T /F 2>$null | Out-Null } catch {}
         try { $proc.Kill() } catch {}
         return $null
     }
@@ -484,9 +485,83 @@ function Invoke-ParallelDomBatch {
     $results = @{}
     if (-not $Jobs -or $Jobs.Count -eq 0) { return $results }
 
-    for ($i = 0; $i -lt $Jobs.Count; $i += $BatchSize) {
-        $endIdx = [Math]::Min($Jobs.Count - 1, $i + $BatchSize - 1)
-        $batch = @($Jobs[$i..$endIdx])
+    $jsOnlyRegex = '(?i)(nbe\.com\.eg|eshop\.vodafone\.com\.eg|noon\.com|carrefouregypt\.com|dubaiphone\.net|rayashop\.com)'
+    $httpCandidates = New-Object System.Collections.Generic.List[object]
+    $chromeQueue = New-Object System.Collections.Generic.List[object]
+    $skippedHttpKeys = New-Object System.Collections.Generic.HashSet[string]
+
+    foreach ($j in $Jobs) {
+        if ([string]$j.Url -match $jsOnlyRegex) {
+            $null = $skippedHttpKeys.Add([string]$j.Key)
+            $chromeQueue.Add($j)
+        } else {
+            $httpCandidates.Add($j)
+        }
+    }
+
+    # Pass 1: Fast Parallel HTTP via curl.exe (8 concurrent, 9s cap)
+    $httpBatchSize = 8
+    for ($hIdx = 0; $hIdx -lt $httpCandidates.Count; $hIdx += $httpBatchSize) {
+        $hEnd = [Math]::Min($httpCandidates.Count - 1, $hIdx + $httpBatchSize - 1)
+        $hBatch = @($httpCandidates[$hIdx..$hEnd])
+        $hProcs = @()
+
+        foreach ($j in $hBatch) {
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $CurlExe
+            $psi.Arguments = "-sSL --max-time 9 -A `"$UserAgent`" `"$($j.Url)`""
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $psi.UseShellExecute = $false
+            $psi.CreateNoWindow = $true
+            $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+
+            $p = New-Object System.Diagnostics.Process
+            $p.StartInfo = $psi
+            $null = $p.Start()
+            $hProcs += @{
+                Key     = $j.Key
+                Job     = $j
+                Proc    = $p
+                OutTask = $p.StandardOutput.ReadToEndAsync()
+                ErrTask = $p.StandardError.ReadToEndAsync()
+                Start   = Get-Date
+            }
+        }
+
+        foreach ($item in $hProcs) {
+            $j = $item.Job
+            $html = $null
+            $elapsed = ((Get-Date) - $item.Start).TotalMilliseconds
+            $remMs = [Math]::Max(500, [int](11000 - $elapsed))
+            if (-not $item.Proc.WaitForExit($remMs)) {
+                try { & taskkill.exe /PID $item.Proc.Id /T /F 2>$null | Out-Null } catch {}
+                try { $item.Proc.Kill() } catch {}
+            } else {
+                $null = $item.OutTask.Wait(1500)
+                $null = $item.ErrTask.Wait(500)
+                $html = $item.OutTask.Result
+            }
+            $accepted = $false
+            if ($html -and $html.Length -ge 4000) {
+                $txt = Decode-FullText -Html $html
+                $blk = Test-BlockedPage -Html $html -FullText $txt
+                if ($null -eq $blk) {
+                    $results[$j.Key] = $html
+                    $accepted = $true
+                }
+            }
+            if (-not $accepted) {
+                $chromeQueue.Add($j)
+            }
+        }
+    }
+
+    # Pass 2: Selective Headless Chrome (max 3 concurrent, clean tree-kill on timeout)
+    $chromeBatchSize = [Math]::Min(3, [Math]::Max(1, $BatchSize))
+    for ($i = 0; $i -lt $chromeQueue.Count; $i += $chromeBatchSize) {
+        $endIdx = [Math]::Min($chromeQueue.Count - 1, $i + $chromeBatchSize - 1)
+        $batch = @($chromeQueue[$i..$endIdx])
         $procs = @()
 
         foreach ($j in $batch) {
@@ -525,6 +600,7 @@ function Invoke-ParallelDomBatch {
                 $elapsed = ((Get-Date) - $item.Start).TotalMilliseconds
                 $remaining = [Math]::Max(500, [int]($j.Timeout - $elapsed))
                 if (-not $item.Proc.WaitForExit($remaining)) {
+                    try { & taskkill.exe /PID $item.Proc.Id /T /F 2>$null | Out-Null } catch {}
                     try { $item.Proc.Kill() } catch {}
                 } else {
                     $null = $item.OutTask.Wait(2000)
@@ -532,11 +608,8 @@ function Invoke-ParallelDomBatch {
                     $html = $item.OutTask.Result
                 }
             }
-            if ((-not $html -or $html.Length -lt 500) -and -not $j.NoFallback -and $EdgeExe -and $EdgeExe -ne $PrimaryBrowser) {
-                $html = Get-RenderedDom -Url $j.Url -TimeoutMs $j.Timeout -BudgetMs $j.Budget -BrowserPath $EdgeExe -AllowHttp2 ([bool]$j.AllowHttp2)
-            }
-            if ((-not $html -or $html.Length -lt 500) -and -not $j.NoFallback) {
-                $html = (& $CurlExe -sSL --max-time 15 -A $UserAgent $j.Url 2>$null) -join "`n"
+            if ((-not $html -or $html.Length -lt 500) -and -not $j.NoFallback -and $skippedHttpKeys.Contains([string]$j.Key)) {
+                $html = (& $CurlExe -sSL --max-time 9 -A $UserAgent $j.Url 2>$null) -join "`n"
             }
             $results[$item.Key] = $html
         }
@@ -951,7 +1024,7 @@ if ($vodafoneFirstJobs.Count -gt 0) {
     foreach ($ek in $m1.Keys) { $storeHtmlMap[$ek] = $m1[$ek] }
 }
 if ($parallelJobs.Count -gt 0) {
-    $m2 = Invoke-ParallelDomBatch -Jobs $parallelJobs -BatchSize 6
+    $m2 = Invoke-ParallelDomBatch -Jobs $parallelJobs -BatchSize 3
     foreach ($ek in $m2.Keys) { $storeHtmlMap[$ek] = $m2[$ek] }
 }
 if ($vodafoneLastJobs.Count -gt 0) {
@@ -1033,7 +1106,7 @@ $lines.Add("=== NEWLY DISCOVERED AD CANDIDATES ===")
 if ($discoveredNewAds.Count -eq 0) {
     $lines.Add("None beyond already fetched direct/saved URLs.")
 } else {
-    $newAdHtmlMap = Invoke-ParallelDomBatch -Jobs $discoveredNewAds.ToArray() -BatchSize 5
+    $newAdHtmlMap = Invoke-ParallelDomBatch -Jobs $discoveredNewAds.ToArray() -BatchSize 3
     foreach ($na in $discoveredNewAds) {
         $html = $newAdHtmlMap[$na.Key]
         $lines.Add("--- NEW_AD_CANDIDATE: $($na.Store) ($($na.Url)) ---")
