@@ -1013,7 +1013,51 @@ def main() -> None:
     assert "Stale local_check.lock detected" in local_check_src
     print("[PASS] Case 28: Free Tavily/Serper web search, cloud blocked-store filter & stale lock recovery")
 
-    print("ALL 28 V2.17 VERIFICATION CASES PASSED.")
+    # 29. V2.18 Strict %PDF- flyer validation, Phase 2 failed-download guard & cloud laptop-overwrite guard
+    import hashlib
+
+    class _FakePdfSess:
+        def __init__(self, content: bytes, ctype: str = "application/pdf", status_code: int = 200):
+            self._content = content
+            self._ctype = ctype
+            self.status_code = status_code
+
+        def get(self, url, **kwargs):
+            class _R:
+                pass
+            r = _R()
+            r.content = self._content
+            r.status_code = self.status_code
+            r.headers = {"Content-Type": self._ctype}
+            r.raise_for_status = lambda: None
+            return r
+
+    class _NoopBrowser:
+        def fetch_bytes(self, url):
+            return None
+
+    fake_html_err = b"<html><title>QNB - Application Error</title></html>" * 70
+    txt_bad, sha_bad = monitor.fetch_pdf_bytes_and_text(
+        _FakePdfSess(fake_html_err, ctype="application/pdf"), _NoopBrowser(), "https://www.qnb.com.eg/enbtech"
+    )
+    assert txt_bad == "" and sha_bad is None
+
+    real_pdf_bytes = b"%PDF-1.7\n" + (b"0" * 12000)
+    txt_good, sha_good = monitor.fetch_pdf_bytes_and_text(
+        _FakePdfSess(real_pdf_bytes, ctype="application/pdf"), _NoopBrowser(), "https://www.qnb.com.eg/enbtech"
+    )
+    assert sha_good == hashlib.sha256(real_pdf_bytes).hexdigest().upper()
+
+    snap_src = Path("fetch_local_snapshot.ps1").read_text(encoding="utf-8")
+    p2_src = Path("run_local_phase2.ps1").read_text(encoding="utf-8")
+    assert "Test-ValidPdfFile" in snap_src and "%PDF-" in snap_src
+    assert "Test-ValidPdfFile" in p2_src and "%PDF-" in p2_src
+    assert "INVALID_PDF_SKIPPED" in snap_src
+    assert "else {\n                $confirmedChanged = $false" in p2_src or "else {\r\n                $confirmedChanged = $false" in p2_src
+    assert "last_laptop_heartbeat" in wf_src and "lhb > ohb" in wf_src
+    print("[PASS] Case 29: Strict %PDF- flyer guard, Phase 2 error suppression & cloud laptop-heartbeat guard")
+
+    print("ALL 29 V2.18 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

@@ -73,6 +73,27 @@ function Clean-HtmlText {
     return $FullText
 }
 
+function Test-ValidPdfFile {
+    param([string]$Path)
+    if (-not $Path -or -not (Test-Path $Path)) { return $false }
+    try {
+        $item = Get-Item -Path $Path -ErrorAction Stop
+        if ($item.Length -lt 10000) { return $false }
+        $fs = [System.IO.File]::OpenRead($Path)
+        try {
+            $buf = New-Object byte[] 5
+            $read = $fs.Read($buf, 0, 5)
+            if ($read -lt 5) { return $false }
+            $sig = [System.Text.Encoding]::ASCII.GetString($buf)
+            return ($sig -eq "%PDF-")
+        } finally {
+            $fs.Dispose()
+        }
+    } catch {
+        return $false
+    }
+}
+
 function Test-BlockedPage {
     param(
         [string]$Html,
@@ -632,16 +653,29 @@ $lines.Add("=== QNB MERCHANT PDFS ===")
 foreach ($k in $qnbDocs.Keys) {
     $pdfUrl = $qnbDocs[$k]
     $pdfPath = Join-Path $PdfDir "$k.pdf"
-    $httpCode = (& $CurlExe -sSL --max-time 15 -A $UserAgent -w "%{http_code}" -o $pdfPath $pdfUrl 2>$null)
-    if ($httpCode -eq "200" -and (Test-Path $pdfPath)) {
+    $tmpPath = "$pdfPath.tmp"
+    $httpCode = ""
+    $validPdf = $false
+    for ($attempt = 1; $attempt -le 2; $attempt++) {
+        if (Test-Path $tmpPath) { Remove-Item -Path $tmpPath -Force -ErrorAction SilentlyContinue }
+        $httpCode = (& $CurlExe -sSL --max-time 15 -A $UserAgent -w "%{http_code}" -o $tmpPath $pdfUrl 2>$null)
+        if ($httpCode -eq "200" -and (Test-ValidPdfFile -Path $tmpPath)) {
+            $validPdf = $true
+            break
+        }
+        if ($attempt -eq 1) { Start-Sleep -Seconds 2 }
+    }
+    if ($validPdf) {
+        Move-Item -Path $tmpPath -Destination $pdfPath -Force
         $len = (Get-Item $pdfPath).Length
         $hash = (Get-FileHash -Path $pdfPath -Algorithm SHA256).Hash.ToUpperInvariant()
         $newHashes[$k] = $hash
         $changed = ($prevHashes.ContainsKey($k) -and [string]$prevHashes[$k] -and ($prevHashes[$k].ToUpperInvariant() -ne $hash))
         $lines.Add("${k}: HTTP=200 Bytes=$len SHA256=$hash ChangedSinceLastRun=$changed URL=$pdfUrl")
     } else {
+        if (Test-Path $tmpPath) { Remove-Item -Path $tmpPath -Force -ErrorAction SilentlyContinue }
         if ($prevHashes.ContainsKey($k)) { $newHashes[$k] = $prevHashes[$k] }
-        $lines.Add("${k}: HTTP=$httpCode FAILED URL=$pdfUrl")
+        $lines.Add("${k}: HTTP=$httpCode INVALID_PDF_SKIPPED URL=$pdfUrl")
     }
 }
 if ($brandNewDocLinks.Count -gt 0) {
@@ -653,12 +687,16 @@ if ($brandNewDocLinks.Count -gt 0) {
         if (-not $safeSlug -or $qnbDocs.Contains($safeSlug)) { continue }
         $dlCount += 1
         $newPdfPath = Join-Path $PdfDir "$safeSlug.pdf"
-        $httpCode = (& $CurlExe -sSL --max-time 15 -A $UserAgent -w "%{http_code}" -o $newPdfPath $newDocUrl 2>$null)
-        if ($httpCode -eq "200" -and (Test-Path $newPdfPath)) {
+        $tmpNewPath = "$newPdfPath.tmp"
+        $httpCode = (& $CurlExe -sSL --max-time 15 -A $UserAgent -w "%{http_code}" -o $tmpNewPath $newDocUrl 2>$null)
+        if ($httpCode -eq "200" -and (Test-ValidPdfFile -Path $tmpNewPath)) {
+            Move-Item -Path $tmpNewPath -Destination $newPdfPath -Force
             $len = (Get-Item $newPdfPath).Length
             $hash = (Get-FileHash -Path $newPdfPath -Algorithm SHA256).Hash.ToUpperInvariant()
             $newHashes[$safeSlug] = $hash
             $lines.Add("${safeSlug}: HTTP=200 Bytes=$len SHA256=$hash ChangedSinceLastRun=True URL=$newDocUrl")
+        } else {
+            if (Test-Path $tmpNewPath) { Remove-Item -Path $tmpNewPath -Force -ErrorAction SilentlyContinue }
         }
     }
 }
@@ -828,37 +866,37 @@ if ($EnableNbe) {
 
 # 5. Store Pages: Direct URLs + Saved Discovered URLs + Category/Search Pages across all 12 stores
 $stores = [ordered]@{
-    "dubai_phone"           = @{ Store = "dubai_phone"; Url = "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
-    "dubai_phone_search"    = @{ Store = "dubai_phone"; Url = "https://www.dubaiphone.net/en/shop?search=playstation+5"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "vodafone_search"       = @{ Store = "vodafone_egypt"; Url = "https://eshop.vodafone.com.eg/en/list?categoryUrls=%2Fgaming"; Timeout = 30000; Budget = 6000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $true }
-    "2b_egypt"              = @{ Store = "2b_egypt"; Url = "https://2b.com.eg/en/sony-playstation-5-standard-slim.html"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
-    "2b_category"           = @{ Store = "2b_egypt"; Url = "https://2b.com.eg/en/gaming/playstation.html"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "2b_search"             = @{ Store = "2b_egypt"; Url = "https://2b.com.eg/en/catalogsearch/result/?q=playstation+5+slim"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "dream_2000"            = @{ Store = "dream_2000"; Url = "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
-    "dream_2000_collection" = @{ Store = "dream_2000"; Url = "https://dream2000.com/en/collections/playstation-5"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "dream_2000_search"     = @{ Store = "dream_2000"; Url = "https://dream2000.com/en/search?q=playstation+5"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "btech"                 = @{ Store = "btech"; Url = "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
-    "btech_search"          = @{ Store = "btech"; Url = "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "raya"                  = @{ Store = "raya"; Url = "https://www.rayashop.com/en/game-consoles"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "amazon_eg"             = @{ Store = "amazon_eg"; Url = "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
-    "amazon_search"         = @{ Store = "amazon_eg"; Url = "https://www.amazon.eg/s?k=PlayStation+5+Slim+Disc+1TB&language=en"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "noon_eg"               = @{ Store = "noon_eg"; Url = "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab"; Timeout = 25000; Budget = 10000; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
-    "noon_search"           = @{ Store = "noon_eg"; Url = "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Disc+1TB"; Timeout = 25000; Budget = 10000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "cairo_sales"           = @{ Store = "cairo_sales"; Url = "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "games2egypt"           = @{ Store = "games2egypt"; Url = "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
-    "games2egypt_consoles"  = @{ Store = "games2egypt"; Url = "https://www.games2egypt.com/Category/3289/ps5-consoles"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "games2egypt_search"    = @{ Store = "games2egypt"; Url = "https://www.games2egypt.com/playstation-5"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "games_world_eg"        = @{ Store = "games_world_eg"; Url = "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
-    "games_world_search"    = @{ Store = "games_world_eg"; Url = "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "elghazawy"             = @{ Store = "elghazawy"; Url = "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01"; Timeout = 22000; Budget = 8000; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
-    "elghazawy_category"    = @{ Store = "elghazawy"; Url = "https://elghazawy.com/en/sub-category/playstation"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "elghazawy_search"      = @{ Store = "elghazawy"; Url = "https://elghazawy.com/en/search?keyword=PlayStation+5+Slim"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "raneen"                = @{ Store = "raneen"; Url = "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white"; Timeout = 25000; Budget = 8000; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
-    "raneen_search"         = @{ Store = "raneen"; Url = "https://www.raneen.com/en/catalogsearch/result/?q=playstation+5+slim"; Timeout = 25000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "miami_center_category" = @{ Store = "miami_center"; Url = "https://miamicenters.com/product-category/gameconsoles/playstation/"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "miami_center_search"   = @{ Store = "miami_center"; Url = "https://miamicenters.com/?s=playstation+5&post_type=product"; Timeout = 22000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "carrefour_search"      = @{ Store = "carrefour_eg"; Url = "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim"; Timeout = 25000; Budget = 8000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
-    "vodafone_egypt"        = @{ Store = "vodafone_egypt"; Url = "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty"; Timeout = 25000; Budget = 6000; IsSearch = $false; NoFallback = $false; AllowHttp2 = $true }
+    "dubai_phone"           = @{ Store = "dubai_phone"; Url = "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)"; Timeout = 16000; Budget = 5500; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
+    "dubai_phone_search"    = @{ Store = "dubai_phone"; Url = "https://www.dubaiphone.net/en/shop?search=playstation+5"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "vodafone_search"       = @{ Store = "vodafone_egypt"; Url = "https://eshop.vodafone.com.eg/en/list?categoryUrls=%2Fgaming"; Timeout = 22000; Budget = 6000; IsSearch = $true; NoFallback = $false; AllowHttp2 = $true }
+    "2b_egypt"              = @{ Store = "2b_egypt"; Url = "https://2b.com.eg/en/sony-playstation-5-standard-slim.html"; Timeout = 16000; Budget = 5500; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
+    "2b_category"           = @{ Store = "2b_egypt"; Url = "https://2b.com.eg/en/gaming/playstation.html"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "2b_search"             = @{ Store = "2b_egypt"; Url = "https://2b.com.eg/en/catalogsearch/result/?q=playstation+5+slim"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "dream_2000"            = @{ Store = "dream_2000"; Url = "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version"; Timeout = 16000; Budget = 5500; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
+    "dream_2000_collection" = @{ Store = "dream_2000"; Url = "https://dream2000.com/en/collections/playstation-5"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "dream_2000_search"     = @{ Store = "dream_2000"; Url = "https://dream2000.com/en/search?q=playstation+5"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "btech"                 = @{ Store = "btech"; Url = "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white"; Timeout = 16000; Budget = 5500; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
+    "btech_search"          = @{ Store = "btech"; Url = "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "raya"                  = @{ Store = "raya"; Url = "https://www.rayashop.com/en/game-consoles"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "amazon_eg"             = @{ Store = "amazon_eg"; Url = "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ"; Timeout = 16000; Budget = 5500; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
+    "amazon_search"         = @{ Store = "amazon_eg"; Url = "https://www.amazon.eg/s?k=PlayStation+5+Slim+Disc+1TB&language=en"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "noon_eg"               = @{ Store = "noon_eg"; Url = "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab"; Timeout = 18000; Budget = 6500; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
+    "noon_search"           = @{ Store = "noon_eg"; Url = "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Disc+1TB"; Timeout = 18000; Budget = 6500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "cairo_sales"           = @{ Store = "cairo_sales"; Url = "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "games2egypt"           = @{ Store = "games2egypt"; Url = "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty"; Timeout = 16000; Budget = 5500; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
+    "games2egypt_consoles"  = @{ Store = "games2egypt"; Url = "https://www.games2egypt.com/Category/3289/ps5-consoles"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "games2egypt_search"    = @{ Store = "games2egypt"; Url = "https://www.games2egypt.com/playstation-5"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "games_world_eg"        = @{ Store = "games_world_eg"; Url = "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty"; Timeout = 16000; Budget = 5500; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
+    "games_world_search"    = @{ Store = "games_world_eg"; Url = "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "elghazawy"             = @{ Store = "elghazawy"; Url = "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01"; Timeout = 16000; Budget = 5500; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
+    "elghazawy_category"    = @{ Store = "elghazawy"; Url = "https://elghazawy.com/en/sub-category/playstation"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "elghazawy_search"      = @{ Store = "elghazawy"; Url = "https://elghazawy.com/en/search?keyword=PlayStation+5+Slim"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "raneen"                = @{ Store = "raneen"; Url = "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white"; Timeout = 18000; Budget = 6500; IsSearch = $false; NoFallback = $false; AllowHttp2 = $false }
+    "raneen_search"         = @{ Store = "raneen"; Url = "https://www.raneen.com/en/catalogsearch/result/?q=playstation+5+slim"; Timeout = 18000; Budget = 6500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "miami_center_category" = @{ Store = "miami_center"; Url = "https://miamicenters.com/product-category/gameconsoles/playstation/"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "miami_center_search"   = @{ Store = "miami_center"; Url = "https://miamicenters.com/?s=playstation+5&post_type=product"; Timeout = 16000; Budget = 5500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "carrefour_search"      = @{ Store = "carrefour_eg"; Url = "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim"; Timeout = 18000; Budget = 6500; IsSearch = $true; NoFallback = $false; AllowHttp2 = $false }
+    "vodafone_egypt"        = @{ Store = "vodafone_egypt"; Url = "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty"; Timeout = 22000; Budget = 6000; IsSearch = $false; NoFallback = $false; AllowHttp2 = $true }
 }
 
 $knownUrls = New-Object System.Collections.Generic.HashSet[string]
@@ -874,8 +912,8 @@ if ($stateObj -and $stateObj.seen_stock) {
                 $stores["$($prop.Name)_saved"] = @{
                     Store      = $prop.Name
                     Url        = $savedUrl
-                    Timeout    = if ($isVf) { 25000 } else { 22000 }
-                    Budget     = if ($isVf) { 6000 } else { 8000 }
+                    Timeout    = if ($isVf) { 22000 } else { 16000 }
+                    Budget     = if ($isVf) { 6000 } else { 5500 }
                     IsSearch   = $false
                     NoFallback = $false
                     AllowHttp2 = $isVf
@@ -913,7 +951,7 @@ if ($vodafoneFirstJobs.Count -gt 0) {
     foreach ($ek in $m1.Keys) { $storeHtmlMap[$ek] = $m1[$ek] }
 }
 if ($parallelJobs.Count -gt 0) {
-    $m2 = Invoke-ParallelDomBatch -Jobs $parallelJobs -BatchSize 3
+    $m2 = Invoke-ParallelDomBatch -Jobs $parallelJobs -BatchSize 6
     foreach ($ek in $m2.Keys) { $storeHtmlMap[$ek] = $m2[$ek] }
 }
 if ($vodafoneLastJobs.Count -gt 0) {
@@ -952,10 +990,16 @@ foreach ($storeKey in $stores.Keys) {
                     $parentStore = $cfg.Store
                     if (-not $perStoreCandidateCount.ContainsKey($parentStore)) { $perStoreCandidateCount[$parentStore] = 0 }
                     foreach ($entry in $ps5Cands) {
+                        if ($discoveredNewAds.Count -ge 6) { break }
                         if ($perStoreCandidateCount[$parentStore] -ge 2) { break }
                         $parts = $entry -split " => ", 2
                         if ($parts.Count -eq 2) {
+                            $candLabel = $parts[0].Trim()
                             $candUrl = ($parts[1].Trim() -split "#")[0]
+                            $candCheck = "$candLabel $candUrl"
+                            if ($candCheck -match '(?i)\b(digital|825\s*gb|pro\s*2\s*tb|controller|dualsense|headset|charging|stand|cooling|cover|skin|case|ssd|nvme|fifa|fc\s*2[456]|spider[\s\-]*man|uncharted|gta|cod|call of duty|ps4|pre[\s\-]*owned|used|refurbished)\b') {
+                                continue
+                            }
                             if ($knownUrls.Add($candUrl)) {
                                 $perStoreCandidateCount[$parentStore] += 1
                                     $isVfCand = ($parentStore -eq "vodafone_egypt")
@@ -963,8 +1007,8 @@ foreach ($storeKey in $stores.Keys) {
                                         Key        = "newad_${parentStore}_$($perStoreCandidateCount[$parentStore])"
                                         Store      = $parentStore
                                         Url        = $candUrl
-                                        Timeout    = if ($isVfCand) { 25000 } else { 22000 }
-                                        Budget     = if ($isVfCand) { 6000 } else { 8000 }
+                                        Timeout    = if ($isVfCand) { 22000 } else { 16000 }
+                                        Budget     = if ($isVfCand) { 6000 } else { 5500 }
                                         NoFallback = $false
                                         AllowHttp2 = $isVfCand
                                     })
@@ -989,7 +1033,7 @@ $lines.Add("=== NEWLY DISCOVERED AD CANDIDATES ===")
 if ($discoveredNewAds.Count -eq 0) {
     $lines.Add("None beyond already fetched direct/saved URLs.")
 } else {
-    $newAdHtmlMap = Invoke-ParallelDomBatch -Jobs $discoveredNewAds.ToArray() -BatchSize 3
+    $newAdHtmlMap = Invoke-ParallelDomBatch -Jobs $discoveredNewAds.ToArray() -BatchSize 5
     foreach ($na in $discoveredNewAds) {
         $html = $newAdHtmlMap[$na.Key]
         $lines.Add("--- NEW_AD_CANDIDATE: $($na.Store) ($($na.Url)) ---")

@@ -58,6 +58,27 @@ function Escape-HtmlText {
     return ($Value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace('"', "&quot;"))
 }
 
+function Test-ValidPdfFile {
+    param([string]$Path)
+    if (-not $Path -or -not (Test-Path $Path)) { return $false }
+    try {
+        $item = Get-Item -Path $Path -ErrorAction Stop
+        if ($item.Length -lt 10000) { return $false }
+        $fs = [System.IO.File]::OpenRead($Path)
+        try {
+            $buf = New-Object byte[] 5
+            $read = $fs.Read($buf, 0, 5)
+            if ($read -lt 5) { return $false }
+            $sig = [System.Text.Encoding]::ASCII.GetString($buf)
+            return ($sig -eq "%PDF-")
+        } finally {
+            $fs.Dispose()
+        }
+    } catch {
+        return $false
+    }
+}
+
 function Get-TelegramCreds {
     if (-not (Test-Path $EnvFile)) { return $null }
     $envMap = @{}
@@ -378,14 +399,14 @@ if ($Draft.qnb_pdf_hashes) {
             $ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
             $code = (& $CurlExe -sSL --max-time 15 -A $ua -w "%{http_code}" -o $verifyPath $pdfUrl 2>$null)
             $confirmedChanged = $false
-            if ($code -eq "200" -and (Test-Path $verifyPath)) {
+            if ($code -eq "200" -and (Test-ValidPdfFile -Path $verifyPath)) {
                 $p2Hash = (Get-FileHash -Path $verifyPath -Algorithm SHA256).Hash.ToUpperInvariant()
                 if ($p2Hash -eq $newHash -or $p2Hash -ne $prevPdfHashes[$pdfKey]) {
                     $newHash = $p2Hash
                     $confirmedChanged = $true
                 }
             } else {
-                $confirmedChanged = $true
+                $confirmedChanged = $false
             }
             if (Test-Path $verifyPath) { Remove-Item -Path $verifyPath -Force -ErrorAction SilentlyContinue }
             if ($confirmedChanged) {
@@ -397,8 +418,8 @@ if ($Draft.qnb_pdf_hashes) {
                     "<b>Direct QNB Link:</b> $pdfUrl"
                 ))
                 $verifiedAlertsSent.Add("QNB Flyer Updated: $friendly")
+                $prevPdfHashes[$pdfKey] = $newHash
             }
-            $prevPdfHashes[$pdfKey] = $newHash
         } else {
             $prevPdfHashes[$pdfKey] = $newHash
         }

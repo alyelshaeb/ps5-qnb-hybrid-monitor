@@ -715,6 +715,11 @@ def extract_pdf_text(content: bytes) -> str:
     return "\n".join(pages)
 
 
+def _is_valid_pdf_bytes(raw: bytes | None) -> bool:
+    """Reject tiny HTML error pages even if a server labels them application/pdf."""
+    return bool(raw) and len(raw) >= 10000 and raw[:5] == b"%PDF-"
+
+
 def fetch_pdf_bytes_and_text(
     session: requests.Session,
     browser: BrowserFetcher,
@@ -725,8 +730,7 @@ def fetch_pdf_bytes_and_text(
         resp = session.get(url, timeout=20, allow_redirects=True)
         if resp.status_code not in (403, 429, 500, 502, 503, 504):
             resp.raise_for_status()
-            ctype = resp.headers.get("Content-Type", "").lower()
-            if "pdf" in ctype or resp.content[:4] == b"%PDF":
+            if _is_valid_pdf_bytes(resp.content):
                 sha = hashlib.sha256(resp.content).hexdigest().upper()
                 try:
                     return extract_pdf_text(resp.content), sha
@@ -737,8 +741,8 @@ def fetch_pdf_bytes_and_text(
 
     fetched = browser.fetch_bytes(url)
     if fetched is not None:
-        raw, ctype = fetched
-        if "pdf" in ctype.lower() or raw[:4] == b"%PDF":
+        raw, _ctype = fetched
+        if _is_valid_pdf_bytes(raw):
             sha = hashlib.sha256(raw).hexdigest().upper()
             try:
                 return extract_pdf_text(raw), sha

@@ -226,7 +226,7 @@ jobs:
             cp state.json /tmp/state.json.new
             git checkout -- state.json
             git pull --rebase origin main
-            python -c "import json; latest=json.load(open('state.json', encoding='utf-8-sig')); ours=json.load(open('/tmp/state.json.new', encoding='utf-8-sig')); hb=latest.get('last_laptop_heartbeat'); ours['last_laptop_heartbeat']=max(hb or '', ours.get('last_laptop_heartbeat') or '') or None; json.dump(ours, open('state.json', 'w', encoding='utf-8'), indent=2, ensure_ascii=False); open('state.json', 'a', encoding='utf-8').write('\n')"
+            python -c "import json; latest=json.load(open('state.json', encoding='utf-8-sig')); ours=json.load(open('/tmp/state.json.new', encoding='utf-8-sig')); lhb=latest.get('last_laptop_heartbeat') or ''; ohb=ours.get('last_laptop_heartbeat') or ''; (print('Laptop pushed a newer verified check while cloud run was executing; keeping laptop state.json.') if lhb > ohb else (ours.__setitem__('last_laptop_heartbeat', max(lhb, ohb) or None), json.dump(ours, open('state.json', 'w', encoding='utf-8'), indent=2, ensure_ascii=False), open('state.json', 'a', encoding='utf-8').write('\n')))"
             if ! git diff --quiet state.json; then
               git add state.json
               git commit -m "chore: cloud fallback state update"
