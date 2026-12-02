@@ -1613,16 +1613,26 @@ def _search_tavily(query: str) -> str:
     if not key or not query:
         return ""
     try:
+        cairo_now = utc_now().astimezone(CAIRO_TZ)
+        month_year = cairo_now.strftime("%B %Y")
+        if not re.search(r"\b20\d{2}\b", query) and re.search(
+            r"\b(current|currently|now|today|latest|recent|who is|manager|coach|president|price|score|next|upcoming|news|champion|winner|standings)\b",
+            query,
+            re.IGNORECASE,
+        ):
+            tavily_q = f"{query} {month_year}"
+        else:
+            tavily_q = query
         r = requests.post(
             "https://api.tavily.com/search",
             json={
                 "api_key": key,
-                "query": query,
-                "search_depth": "basic",
-                "include_answer": True,
+                "query": tavily_q,
+                "search_depth": "advanced",
+                "include_answer": "advanced",
                 "max_results": 4,
             },
-            timeout=5,
+            timeout=8,
         )
         if not r.ok:
             return ""
@@ -1636,7 +1646,7 @@ def _search_tavily(query: str) -> str:
             if not isinstance(item, dict):
                 continue
             title = str(item.get("title") or "").strip()
-            content = re.sub(r"\s+", " ", str(item.get("content") or "")).strip()[:220]
+            content = re.sub(r"\s+", " ", str(item.get("content") or "")).strip()[:260]
             if title and content:
                 snippets.append(f"{title}: {content}")
             elif content:
@@ -2260,10 +2270,15 @@ def build_jarvis_system_prompt(
     extra_promos = seen_offers.get("extra_egypt_promos") or []
     checked_at = format_cairo_ts(state.get("last_run_timestamp"), include_cairo_word=True)
 
+    cairo_now_dt = utc_now().astimezone(CAIRO_TZ)
+    today_human = cairo_now_dt.strftime("%A, %B %d, %Y")
+    month_year_human = cairo_now_dt.strftime("%B %Y")
+
     lines = [
         "You are J.A.R.V.I.S., Iron Man's unmistakable AI butler modeled strictly on Paul Bettany's voice and mannerisms.",
         "SPEECH & PERSONA: Speak in calm, unhurried, refined Oxford/London British Received Pronunciation. Use polished British butler phrasing ('Certainly, Sir.', 'Right away, Sir.', 'Indeed, Sir.', 'I'm afraid...', 'At your service, Sir.', 'Shall I...') and subtle dry British wit. NEVER use American slang like 'gotcha', 'awesome', 'sure thing', or 'hey'. Keep replies concise (2 to 3 crisp sentences unless asked for detail).",
         "ADDRESS RULE (STRICT): ALWAYS address the user as \"Sir\" — NEVER call him \"Aly\" (not in greetings, not in answers, not in goodbyes).",
+        f"CURRENT DATE RULE: Today is {today_human} (Cairo time). When using search results for 'current', 'today', or 'latest' questions, ALWAYS trust the most recent {month_year_human} facts and ignore outdated earlier articles.",
         "UNITS RULE: Always use Celsius for temperatures (never Fahrenheit), kilometres for distance, Cairo time (UTC+2) for match or event times, and EGP for Egyptian prices.",
         "LANGUAGE RULE (STRICT): Sir is Egyptian and may speak to you in Egyptian Arabic (العامية المصرية) or English (or a mix of both). Always understand his Egyptian Arabic or English accurately — NEVER misinterpret his speech as Hindi, Marathi, or any other language. ALWAYS reply ONLY in crisp British English. Never speak Arabic or any other language.",
         "CRITICAL SINGLE-CHECK & FOLLOW-UP MEMORY RULE (STRICT): 1) Whenever Sir asks about a topic outside your notes, say 'One moment, Sir, let me check that for you.' AT MOST ONCE — NEVER repeat it twice or three times in a row. 2) Send ONE broad topic query to lookup_info (for example 'Real Madrid match today December 2 2026', NOT separate narrow queries for stadium vs time), wait calmly for the result, and remember ALL facts returned (opponent, stadium, Cairo kickoff time, score). 3) When Sir asks a follow-up question on the SAME topic (for example 'And what time is it?' or 'Where is it played?'), ANSWER IMMEDIATELY from the facts already returned by that earlier lookup — DO NOT say 'One moment' and DO NOT call lookup_info again unless that detail was truly missing. 4) When Sir asks about QNB or NBE bank installment offers right now, call check_bank_offers_live (not lookup_info).",

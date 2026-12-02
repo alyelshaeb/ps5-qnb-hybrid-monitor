@@ -467,15 +467,22 @@ public static class JarvisLiveBridge
         if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(query)) return "";
         try
         {
+            string monthYear = DateTime.UtcNow.AddHours(2).ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+            string tavilyQ = query;
+            if (!Regex.IsMatch(query, @"\b20\d{2}\b") &&
+                Regex.IsMatch(query, @"\b(current|currently|now|today|latest|recent|who is|manager|coach|president|price|score|next|upcoming|news|champion|winner|standings)\b", RegexOptions.IgnoreCase))
+            {
+                tavilyQ = query + " " + monthYear;
+            }
             string body = jss.Serialize(new Dictionary<string, object>
             {
                 { "api_key", key },
-                { "query", query },
-                { "search_depth", "basic" },
-                { "include_answer", true },
+                { "query", tavilyQ },
+                { "search_depth", "advanced" },
+                { "include_answer", "advanced" },
                 { "max_results", 4 }
             });
-            string raw = HttpPostJson("https://api.tavily.com/search", body, null, 5000);
+            string raw = HttpPostJson("https://api.tavily.com/search", body, null, 8000);
             if (string.IsNullOrEmpty(raw)) return "";
             var obj = jss.Deserialize<Dictionary<string, object>>(raw);
             if (obj == null) return "";
@@ -495,7 +502,7 @@ public static class JarvisLiveBridge
                     if (item == null) continue;
                     string title = item.ContainsKey("title") && item["title"] != null ? item["title"].ToString().Trim() : "";
                     string content = item.ContainsKey("content") && item["content"] != null ? Regex.Replace(item["content"].ToString(), @"\s+", " ").Trim() : "";
-                    if (content.Length > 220) content = content.Substring(0, 220);
+                    if (content.Length > 260) content = content.Substring(0, 260);
                     if (!string.IsNullOrEmpty(title) && !string.IsNullOrEmpty(content)) snippets.Add(title + ": " + content);
                     else if (!string.IsNullOrEmpty(content)) snippets.Add(content);
                 }
