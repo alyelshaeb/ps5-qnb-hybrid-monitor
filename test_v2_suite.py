@@ -835,8 +835,13 @@ def main() -> None:
     assert badge2 == "Dropped 600 EGP"
 
     assert monitor.is_call_alerts_muted(v15_state) is False
-    mute_msg = monitor.mute_deal_call_alerts(v15_state, 12)
-    assert "muted for 12" in mute_msg
+    orig_save_state = monitor.save_state
+    monitor.save_state = lambda s: None
+    try:
+        mute_msg = monitor.mute_deal_call_alerts(v15_state, 12)
+    finally:
+        monitor.save_state = orig_save_state
+    assert "now muted until" in mute_msg and "Cairo" in mute_msg
     assert monitor.is_call_alerts_muted(v15_state) is True
 
     status_html = monitor.format_status_message(v15_state, force_full=True)
