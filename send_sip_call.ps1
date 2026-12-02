@@ -3,14 +3,21 @@ param(
     [string]$SpokenText = "Hello Aly. This is Jarvis. A confirmed PlayStation 5 deal is live right now. Open your Telegram chat immediately.",
     [int]$RingSeconds = 25,
     [int]$MaxAttempts = 3,
-    [int]$RetryDelaySeconds = 15
+    [int]$RetryDelaySeconds = 15,
+    [bool]$InteractiveGemini = $true,
+    [string]$OpeningPrompt = "",
+    [int]$MaxCallSeconds = 240
 )
 
 $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $EnvFile = Join-Path $ScriptDir ".env"
+$BridgeCsFile = Join-Path $ScriptDir "jarvis_live_bridge.cs"
 
 Add-Type -AssemblyName System.Speech
+if (Test-Path $BridgeCsFile) {
+    Add-Type -Path $BridgeCsFile -ReferencedAssemblies @("System.dll", "System.Web.Extensions.dll")
+}
 Add-Type -ReferencedAssemblies @("System.dll") -TypeDefinition @"
 using System;
 using System.Diagnostics;
@@ -251,7 +258,7 @@ function Get-SipConfig {
             }
         }
     }
-    foreach ($k in @("SIP_DOMAIN", "SIP_PORT", "SIP_CALLER_USER", "SIP_CALLER_PASS", "SIP_TARGET_USER")) {
+    foreach ($k in @("SIP_DOMAIN", "SIP_PORT", "SIP_CALLER_USER", "SIP_CALLER_PASS", "SIP_TARGET_USER", "GEMINI_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID")) {
         if (-not $cfg.ContainsKey($k) -or -not $cfg[$k]) {
             $envVal = [Environment]::GetEnvironmentVariable($k)
             if ($envVal) { $cfg[$k] = $envVal.Trim() }
@@ -522,13 +529,66 @@ function Get-SipAngleUri {
     return $FallbackUri
 }
 
+function Build-JarvisSystemPromptFromState {
+    param([string]$DealContext = "")
+    $statePath = Join-Path $ScriptDir "state.json"
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add("You are Jarvis, Aly's calm, witty, helpful PlayStation 5 Slim Disc 1TB and Egypt bank installment assistant on a live phone call.")
+    $lines.Add("Speak naturally and concisely for a phone call (2 to 3 short sentences per turn unless Aly asks for more detail).")
+    $lines.Add("Understand and reply fluently in either English or Egyptian Arabic depending on what Aly speaks.")
+    $lines.Add("Budget ceiling: 55,000 EGP.")
+    if ($DealContext) {
+        $lines.Add("Reason for this call right now: $DealContext")
+    }
+    if (Test-Path $statePath) {
+        try {
+            $st = Get-Content -Path $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($st.last_run_timestamp) {
+                $lines.Add("Latest store check timestamp (UTC): $($st.last_run_timestamp)")
+            }
+            $inStock = New-Object System.Collections.Generic.List[string]
+            $oosCount = 0
+            if ($st.seen_stock) {
+                foreach ($prop in $st.seen_stock.PSObject.Properties) {
+                    $v = $prop.Value
+                    if ($v.in_stock) {
+                        $pTxt = if ($null -ne $v.price_egp) { "$([math]::Round([double]$v.price_egp)) EGP" } else { "price unavailable" }
+                        $sName = if ($v.store_name) { $v.store_name } else { $prop.Name }
+                        $inStock.Add("- ${sName}: $pTxt | $($v.url)")
+                    } else {
+                        $oosCount++
+                    }
+                }
+            }
+            if ($inStock.Count -gt 0) {
+                $lines.Add("Currently IN STOCK PS5 Slim Disc 1TB stores:")
+                foreach ($row in $inStock) { $lines.Add($row) }
+            } else {
+                $lines.Add("No tracked stores currently show confirmed PS5 Slim Disc 1TB stock.")
+            }
+            $lines.Add("Out-of-stock / unavailable tracked stores: $oosCount.")
+            if ($st.seen_offers -and $st.seen_offers.qnb_dec_2026_18_24m) {
+                $lines.Add("Active December QNB 18/24M offers: " + (($st.seen_offers.qnb_dec_2026_18_24m) -join ", "))
+            }
+            if ($st.nbe_enabled -and $st.seen_offers -and $st.seen_offers.nbe_dec_2026_18_24m) {
+                $lines.Add("Active NBE 18/24M offers: " + (($st.seen_offers.nbe_dec_2026_18_24m) -join ", "))
+            }
+        } catch {
+            Write-Host "Notice: Could not parse state.json for Jarvis prompt: $_"
+        }
+    }
+    $lines.Add("Tools: Call send_telegram_info whenever Aly asks you to send a link or note to Telegram. Call end_call only AFTER saying goodbye when Aly finishes the call.")
+    return ($lines -join "`n")
+}
+
 function Parse-SdpAudioAnswer {
     param([string]$SdpText)
     $remoteIp = $null
     $remotePort = $null
     $pt = 0
+    $remoteKey30 = $null
     if (-not $SdpText) {
-        return @{ Ip = $null; Port = $null; PayloadType = 0 }
+        return @{ Ip = $null; Port = $null; PayloadType = 0; RemoteKey30 = $null }
     }
     if ($SdpText -match '(?im)^c=IN\s+IP4\s+([0-9\.]+)') {
         $remoteIp = $matches[1].Trim()
@@ -544,7 +604,13 @@ function Parse-SdpAudioAnswer {
             $pt = $pts[0]
         }
     }
-    return @{ Ip = $remoteIp; Port = $remotePort; PayloadType = $pt }
+    if ($SdpText -match '(?im)^a=crypto:\d+\s+AES_CM_128_HMAC_SHA1_80\s+inline:([A-Za-z0-9+/=]+)') {
+        try {
+            $decoded = [Convert]::FromBase64String($matches[1].Trim())
+            if ($decoded.Length -ge 30) { $remoteKey30 = $decoded }
+        } catch {}
+    }
+    return @{ Ip = $remoteIp; Port = $remotePort; PayloadType = $pt; RemoteKey30 = $remoteKey30 }
 }
 
 function Send-Sip200OkToBye {
@@ -578,7 +644,15 @@ function Invoke-SingleSipCallAttempt {
         [string]$Target,
         [string]$SafeDisplay,
         [int]$RingSec,
-        [byte[]]$SpokenPcm16
+        [byte[]]$SpokenPcm16,
+        [bool]$UseGemini = $false,
+        [string]$GeminiApiKey = "",
+        [string]$SystemPrompt = "",
+        [string]$OpeningPromptText = "",
+        [string]$TgBotToken = "",
+        [string]$TgChatId = "",
+        [int]$CallLimitSeconds = 240,
+        [string]$FallbackSpokenText = ""
     )
 
     $tcp = $null
@@ -821,11 +895,8 @@ function Invoke-SingleSipCallAttempt {
 
                     $peerHungUp = $false
                     $sdpInfo = Parse-SdpAudioAnswer -SdpText $msg.Body
-                    if ($sdpInfo.Ip -and $sdpInfo.Port -and $SpokenPcm16 -and $SpokenPcm16.Length -gt 0) {
-                        $g711 = [JarvisSrtpAudio]::Pcm16ToG711($SpokenPcm16, [int]$sdpInfo.PayloadType)
-                        $pktCount = [Math]::Ceiling($g711.Length / 160.0)
-                        Write-Host "SIP Audio -> streaming to $($sdpInfo.Ip):$($sdpInfo.Port) (pt=$($sdpInfo.PayloadType), packets=$pktCount)"
-                        $stopCheck = {
+                    $stopCheck = [Func[bool]]{
+                        try {
                             if ($null -eq $reader.ReadTask) {
                                 $reader.ReadTask = $reader.Stream.ReadAsync($reader.Chunk, 0, $reader.Chunk.Length)
                             }
@@ -840,19 +911,53 @@ function Invoke-SingleSipCallAttempt {
                                     return $true
                                 }
                             }
-                            return $false
+                        } catch {
+                            return $true
                         }
-                        $sentFrames = [JarvisSrtpAudio]::StreamAudio($udp, $sdpInfo.Ip, [int]$sdpInfo.Port, $g711, [int]$sdpInfo.PayloadType, $key30, $stopCheck)
-                        Write-Host "SIP Audio -> finished ($sentFrames frames transmitted)."
-                        # Quick check if remote sent BYE near end of stream
-                        $tailBye = Read-NextSipMessage -ReaderState $reader -TimeoutMs 50
-                        if ($tailBye -and $tailBye.RequestMethod -eq "BYE") {
-                            Send-Sip200OkToBye -Stream $ssl -ByeMsg $tailBye
-                            $peerHungUp = $true
+                        return $false
+                    }
+
+                    $liveDone = $false
+                    if ($UseGemini -and $GeminiApiKey -and $sdpInfo.Ip -and $sdpInfo.Port -and $sdpInfo.RemoteKey30 -and ([System.Management.Automation.PSTypeName]"JarvisLiveBridge").Type) {
+                        $liveRes = [JarvisLiveBridge]::RunLiveCall(
+                            $udp,
+                            $sdpInfo.Ip,
+                            [int]$sdpInfo.Port,
+                            [int]$sdpInfo.PayloadType,
+                            $key30,
+                            $sdpInfo.RemoteKey30,
+                            $GeminiApiKey,
+                            $SystemPrompt,
+                            $OpeningPromptText,
+                            $TgBotToken,
+                            $TgChatId,
+                            $CallLimitSeconds,
+                            $stopCheck
+                        )
+                        $liveDone = $liveRes.Connected
+                        if ($liveRes.PeerHungUp) { $peerHungUp = $true }
+                    }
+
+                    if (-not $liveDone) {
+                        $fallbackPcm = $SpokenPcm16
+                        if ((-not $fallbackPcm -or $fallbackPcm.Length -eq 0) -and $FallbackSpokenText) {
+                            $fallbackPcm = New-SpokenPcm16Bytes -Text $FallbackSpokenText
                         }
-                    } else {
-                        Write-Host "SIP Audio -> no SDP audio endpoint found; holding briefly."
-                        Start-Sleep -Seconds 3
+                        if ($sdpInfo.Ip -and $sdpInfo.Port -and $fallbackPcm -and $fallbackPcm.Length -gt 0) {
+                            $g711 = [JarvisSrtpAudio]::Pcm16ToG711($fallbackPcm, [int]$sdpInfo.PayloadType)
+                            $pktCount = [Math]::Ceiling($g711.Length / 160.0)
+                            Write-Host "SIP Audio -> streaming to $($sdpInfo.Ip):$($sdpInfo.Port) (pt=$($sdpInfo.PayloadType), packets=$pktCount)"
+                            $sentFrames = [JarvisSrtpAudio]::StreamAudio($udp, $sdpInfo.Ip, [int]$sdpInfo.Port, $g711, [int]$sdpInfo.PayloadType, $key30, $stopCheck)
+                            Write-Host "SIP Audio -> finished ($sentFrames frames transmitted)."
+                            $tailBye = Read-NextSipMessage -ReaderState $reader -TimeoutMs 50
+                            if ($tailBye -and $tailBye.RequestMethod -eq "BYE") {
+                                Send-Sip200OkToBye -Stream $ssl -ByeMsg $tailBye
+                                $peerHungUp = $true
+                            }
+                        } else {
+                            Write-Host "SIP Audio -> no SDP audio endpoint found; holding briefly."
+                            Start-Sleep -Seconds 3
+                        }
                     }
 
                     if (-not $peerHungUp) {
@@ -962,8 +1067,14 @@ $port = [int]$cfg["SIP_PORT"]
 $caller = $cfg["SIP_CALLER_USER"]
 $pass = $cfg["SIP_CALLER_PASS"]
 $target = $cfg["SIP_TARGET_USER"]
+$geminiKey = if ($cfg.ContainsKey("GEMINI_API_KEY")) { $cfg["GEMINI_API_KEY"] } else { "" }
+$tgToken = if ($cfg.ContainsKey("TELEGRAM_BOT_TOKEN")) { $cfg["TELEGRAM_BOT_TOKEN"] } else { "" }
+$tgChat = if ($cfg.ContainsKey("TELEGRAM_CHAT_ID")) { $cfg["TELEGRAM_CHAT_ID"] } else { "" }
+$useGemini = ($InteractiveGemini -and [bool]$geminiKey -and ([System.Management.Automation.PSTypeName]"JarvisLiveBridge").Type)
 $safeDisplay = Get-SanitizedDisplayName -Name $DisplayName
-$spokenPcm16 = New-SpokenPcm16Bytes -Text $SpokenText
+$spokenPcm16 = if (-not $useGemini) { New-SpokenPcm16Bytes -Text $SpokenText } else { [byte[]]@() }
+$systemPromptText = if ($useGemini) { Build-JarvisSystemPromptFromState -DealContext $SpokenText } else { "" }
+$openingPromptText = if ($OpeningPrompt) { $OpeningPrompt } else { "Greet Aly briefly as Jarvis and announce this clearly, then ask if he wants more details or a Telegram link: $SpokenText" }
 
 $attemptsTotal = [Math]::Max(1, $MaxAttempts)
 $anyRing = $false
@@ -971,7 +1082,7 @@ $lastOutcome = "error"
 
 for ($attemptNum = 1; $attemptNum -le $attemptsTotal; $attemptNum++) {
     Write-Host "SIP call attempt $attemptNum/$attemptsTotal (caller_id='$safeDisplay')..."
-    $outcome = Invoke-SingleSipCallAttempt -Domain $domain -Port $port -Caller $caller -Password $pass -Target $target -SafeDisplay $safeDisplay -RingSec $RingSeconds -SpokenPcm16 $spokenPcm16
+    $outcome = Invoke-SingleSipCallAttempt -Domain $domain -Port $port -Caller $caller -Password $pass -Target $target -SafeDisplay $safeDisplay -RingSec $RingSeconds -SpokenPcm16 $spokenPcm16 -UseGemini $useGemini -GeminiApiKey $geminiKey -SystemPrompt $systemPromptText -OpeningPromptText $openingPromptText -TgBotToken $tgToken -TgChatId $tgChat -CallLimitSeconds $MaxCallSeconds -FallbackSpokenText $SpokenText
     $lastOutcome = $outcome
     if ($outcome -eq "answered_or_declined") {
         Write-Host "SIP call reached user ($outcome); stopping redial."

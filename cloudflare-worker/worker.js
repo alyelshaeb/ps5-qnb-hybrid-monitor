@@ -118,7 +118,10 @@ async function answerCallbackQuery(env, callbackQueryId) {
   } catch {}
 }
 
-async function dispatchGitHubWorkflow(env, { force = false, notifyStatus = false, testCall = false } = {}) {
+async function dispatchGitHubWorkflow(
+  env,
+  { force = false, notifyStatus = false, testCall = false, talkCall = false } = {}
+) {
   const resp = await fetch(
     "https://api.github.com/repos/alyelshaeb/ps5-qnb-hybrid-monitor/actions/workflows/ps5_monitor.yml/dispatches",
     {
@@ -136,6 +139,7 @@ async function dispatchGitHubWorkflow(env, { force = false, notifyStatus = false
           force: String(Boolean(force)),
           notify_status: String(Boolean(notifyStatus)),
           test_call: String(Boolean(testCall)),
+          talk_call: String(Boolean(talkCall)),
         },
       }),
     }
@@ -485,6 +489,22 @@ async function handleTelegramCommand(env, cmd) {
     return;
   }
 
+  if (cmd === "talk" || cmd === "/talk") {
+    await sendTelegram(
+      env,
+      "Calling your iPhone now so you can talk live with Jarvis — answer in about 15–20 seconds!"
+    );
+    const res = await dispatchGitHubWorkflow(env, { talkCall: true });
+    if (!res.ok) {
+      console.log(JSON.stringify({ event: "manual_talk_dispatch_failed", status: res.status }));
+      await sendTelegram(
+        env,
+        `Sorry, I could not start the live talk call right now (code ${res.status}). Please try again in a minute.`
+      );
+    }
+    return;
+  }
+
   if (cmd === "testcall" || cmd === "/testcall") {
     await sendTelegram(
       env,
@@ -506,11 +526,12 @@ async function handleTelegramCommand(env, cmd) {
       env,
       [
         "<b>PS5 &amp; QNB Watcher Commands</b>",
-        "- Send <b>status</b> for the latest update (short summary if nothing changed).",
-        "- Send <b>full</b> for the full store-by-store table anytime.",
-        "- Send <b>check</b> to run a fresh live check right now.",
+        "- Send <b>/talk</b> to start a live two-way voice conversation with Jarvis.",
+        "- Send <b>/status</b> for the latest update (short summary if nothing changed).",
+        "- Send <b>/full</b> for the full store-by-store table anytime.",
+        "- Send <b>/check</b> to run a fresh live check right now.",
         "- Send <b>/testcall</b> to ring your iPhone anytime to test the alarm.",
-        "- Send <b>help</b> to see this menu.",
+        "- Send <b>/help</b> to see this menu.",
       ].join("\n")
     );
   }
@@ -551,7 +572,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.10" });
+      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.12" });
     }
 
     if (request.method === "POST" && url.pathname === "/telegram") {

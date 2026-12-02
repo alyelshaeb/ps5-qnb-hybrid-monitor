@@ -25,6 +25,11 @@ on:
         required: false
         default: false
         type: boolean
+      talk_call:
+        description: 'Trigger a live two-way voice conversation call with Jarvis'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -46,6 +51,7 @@ jobs:
           FORCE_RUN: ${{ github.event.inputs.force }}
           RUN_TESTS: ${{ github.event.inputs.run_tests }}
           TEST_CALL: ${{ github.event.inputs.test_call }}
+          TALK_CALL: ${{ github.event.inputs.talk_call }}
         run: |
           python3 - <<'PY'
           import json
@@ -55,9 +61,13 @@ jobs:
           force = os.environ.get("FORCE_RUN", "").lower() == "true"
           run_tests = os.environ.get("RUN_TESTS", "").lower() == "true"
           test_call = os.environ.get("TEST_CALL", "").lower() == "true"
+          talk_call = os.environ.get("TALK_CALL", "").lower() == "true"
           run_live = True
 
-          if test_call:
+          if talk_call:
+              run_live = False
+              print("Live two-way talk call requested; skipping browser setup and store scraping.")
+          elif test_call:
               run_live = False
               print("Live test call requested; skipping browser setup and store scraping.")
           elif not force:
@@ -84,7 +94,7 @@ jobs:
           else:
               print("Force run requested; bypassing 70-minute laptop heartbeat skip.")
 
-          need_python = run_live or run_tests or test_call
+          need_python = run_live or run_tests or test_call or talk_call
           out_path = os.environ["GITHUB_OUTPUT"]
           with open(out_path, "a", encoding="utf-8") as fh:
               fh.write(f"run_live={'true' if run_live else 'false'}\n")
@@ -133,6 +143,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SIP_DOMAIN: ${{ secrets.SIP_DOMAIN }}
           SIP_PORT: ${{ secrets.SIP_PORT }}
           SIP_CALLER_USER: ${{ secrets.SIP_CALLER_USER }}
@@ -140,11 +151,25 @@ jobs:
           SIP_TARGET_USER: ${{ secrets.SIP_TARGET_USER }}
         run: python monitor.py --test-call
 
+      - name: Run live two-way Jarvis talk call (when requested)
+        if: ${{ github.event.inputs.talk_call == 'true' }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SIP_DOMAIN: ${{ secrets.SIP_DOMAIN }}
+          SIP_PORT: ${{ secrets.SIP_PORT }}
+          SIP_CALLER_USER: ${{ secrets.SIP_CALLER_USER }}
+          SIP_CALLER_PASS: ${{ secrets.SIP_CALLER_PASS }}
+          SIP_TARGET_USER: ${{ secrets.SIP_TARGET_USER }}
+        run: python monitor.py --talk
+
       - name: Run cloud fallback monitor
         if: steps.gate.outputs.run_live == 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CALLMEBOT_USER: ${{ secrets.CALLMEBOT_USER }}
           SIP_DOMAIN: ${{ secrets.SIP_DOMAIN }}
           SIP_PORT: ${{ secrets.SIP_PORT }}

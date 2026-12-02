@@ -622,25 +622,25 @@ def main() -> None:
     try:
         seq1 = iter(["answered_or_declined"])
         calls1 = []
-        monitor._place_single_sip_call = lambda *a: (calls1.append(a), next(seq1))[1]
+        monitor._place_single_sip_call = lambda *a, **kw: (calls1.append(a), next(seq1))[1]
         assert monitor.send_sip_voice_call("Test", ring_seconds=5, max_attempts=3, retry_delay_seconds=0) is True
         assert len(calls1) == 1
 
         seq2 = iter(["ring_unanswered", "answered_or_declined"])
         calls2 = []
-        monitor._place_single_sip_call = lambda *a: (calls2.append(a), next(seq2))[1]
+        monitor._place_single_sip_call = lambda *a, **kw: (calls2.append(a), next(seq2))[1]
         assert monitor.send_sip_voice_call("Test", ring_seconds=5, max_attempts=3, retry_delay_seconds=0) is True
         assert len(calls2) == 2
 
         seq3 = iter(["ring_unanswered", "ring_unanswered", "ring_unanswered"])
         calls3 = []
-        monitor._place_single_sip_call = lambda *a: (calls3.append(a), next(seq3))[1]
+        monitor._place_single_sip_call = lambda *a, **kw: (calls3.append(a), next(seq3))[1]
         assert monitor.send_sip_voice_call("Test", ring_seconds=5, max_attempts=3, retry_delay_seconds=0) is True
         assert len(calls3) == 3
 
         seq4 = iter(["error"])
         calls4 = []
-        monitor._place_single_sip_call = lambda *a: (calls4.append(a), next(seq4))[1]
+        monitor._place_single_sip_call = lambda *a, **kw: (calls4.append(a), next(seq4))[1]
         assert monitor.send_sip_voice_call("Test", ring_seconds=5, max_attempts=3, retry_delay_seconds=0) is False
         assert len(calls4) == 1
     finally:
@@ -674,7 +674,58 @@ def main() -> None:
     srtp_pkt = monitor.build_srtp_packet(rtp_hdr, b"\xff" * 160, ek, ak, ss, 123456, 1)
     assert len(srtp_pkt) == 182 and srtp_pkt[:12] == rtp_hdr and srtp_pkt[12:172] != (b"\xff" * 160)
     print("[PASS] Case 22: RFC 3711 Appendix B.3 SRTP keys, ITU-T G.711 codec, SDP parsing & 182-byte SRTP framing")
-    print("ALL 22 V2.11 VERIFICATION CASES PASSED.")
+
+    # Case 23: Two-way G.711 decode, SRTP RX decrypt + tamper rejection, resampling, SDP crypto extraction & Jarvis prompt
+    sine_pcm = b"".join(_st.pack("<h", int(12000 * (-1 if (i // 4) % 2 else 1))) for i in range(160))
+    for pt_codec in (0, 8):
+        enc_g = monitor.pcm16_to_g711(sine_pcm, pt_codec)
+        dec_pcm = monitor.g711_to_pcm16(enc_g, pt_codec)
+        assert len(dec_pcm) == len(sine_pcm)
+        first_in = _st.unpack_from("<h", sine_pcm, 0)[0]
+        first_out = _st.unpack_from("<h", dec_pcm, 0)[0]
+        assert abs(first_out - first_in) < 600
+
+        hdr_rt = _st.pack(">BBHII", 0x80, pt_codec & 0x7F, 42, 6720, 998877)
+        pkt_rt = monitor.build_srtp_packet(hdr_rt, enc_g, ek, ak, ss, 998877, 42, roc=0)
+        dec_rt = monitor.decrypt_srtp_packet(pkt_rt, ek, ak, ss, roc=0)
+        assert dec_rt == (pt_codec, 42, 998877, enc_g)
+        tampered = pkt_rt[:-1] + bytes([pkt_rt[-1] ^ 0xFF])
+        assert monitor.decrypt_srtp_packet(tampered, ek, ak, ss, roc=0) is None
+
+    up16 = monitor.upsample_8k_to_16k(sine_pcm)
+    assert len(up16) == len(sine_pcm) * 2
+    pcm24_chunk1 = b"".join(_st.pack("<h", 3000) for _ in range(10))  # 20 bytes = 3 groups + 2 leftover
+    down1, carry1 = monitor.downsample_24k_to_8k(pcm24_chunk1)
+    assert len(down1) == 6 and len(carry1) == 2
+    down2, carry2 = monitor.downsample_24k_to_8k(b"".join(_st.pack("<h", 3000) for _ in range(2)), carry=carry1)
+    assert len(down2) == 2 and len(carry2) == 0 and _st.unpack_from("<h", down2, 0)[0] == 3000
+
+    import base64 as _b64
+
+    fake_key30 = bytes(range(30))
+    sdp_with_crypto = (
+        "v=0\r\nc=IN IP4 176.31.149.179\r\nt=0 0\r\nm=audio 17662 RTP/SAVP 0\r\n"
+        f"a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:{_b64.b64encode(fake_key30).decode('ascii')}\r\n"
+    )
+    assert monitor.parse_sdp_crypto_key(sdp_with_crypto) == fake_key30
+
+    sample_state = {
+        "last_run_timestamp": "2026-12-02T01:00:00Z",
+        "seen_stock": {
+            "dubai_phone": {
+                "store_name": "Dubai Phone",
+                "in_stock": True,
+                "price_egp": 48999,
+                "url": "https://www.dubaiphone.net/ps5",
+            },
+            "btech": {"store_name": "B.TECH", "in_stock": False},
+        },
+        "seen_offers": {"qnb_dec_2026_18_24m": ["dubai_phone:2026-12-31:24"]},
+    }
+    sys_prompt = monitor.build_jarvis_system_prompt(sample_state, deal_context="Dubai Phone 48,999 EGP")
+    assert "Dubai Phone" in sys_prompt and "48,999 EGP" in sys_prompt and "send_telegram_info" in sys_prompt
+    print("[PASS] Case 23: Two-way G.711 decode, SRTP RX decrypt + tamper rejection, resampling & Jarvis prompt")
+    print("ALL 23 V2.12 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

@@ -1122,28 +1122,87 @@ def pcm16_to_g711(pcm_bytes: bytes, payload_type: int = 0) -> bytes:
     return bytes(out)
 
 
-def build_srtp_packet(
-    rtp_header: bytes,
+def g711_to_pcm16(g711_bytes: bytes, payload_type: int = 0) -> bytes:
+    """Decode ITU-T G.711 PCMU (0) or PCMA (8) bytes into 8kHz mono signed 16-bit PCM."""
+    use_alaw = payload_type == 8
+    out = bytearray(len(g711_bytes) * 2)
+    for i, b in enumerate(g711_bytes):
+        if use_alaw:
+            a = b ^ 0x55
+            sign = a & 0x80
+            exp = (a & 0x70) >> 4
+            mantissa = a & 0x0F
+            t = (mantissa << 4) + (8 if exp == 0 else 0x108)
+            if exp > 1:
+                t <<= exp - 1
+            val = t if sign else -t
+        else:
+            u = (~b) & 0xFF
+            sign = u & 0x80
+            exp = (u >> 4) & 0x07
+            mantissa = u & 0x0F
+            t = (((mantissa << 3) + 0x84) << exp) - 0x84
+            val = -t if sign else t
+        struct.pack_into("<h", out, i * 2, val)
+    return bytes(out)
+
+
+def upsample_8k_to_16k(pcm16_8k: bytes) -> bytes:
+    """Upsample 8kHz mono 16-bit PCM to 16kHz using linear interpolation."""
+    n = len(pcm16_8k) // 2
+    if n == 0:
+        return b""
+    samples = struct.unpack(f"<{n}h", pcm16_8k[: n * 2])
+    out = bytearray(n * 4)
+    for i in range(n):
+        s0 = samples[i]
+        s1 = samples[i + 1] if (i + 1) < n else s0
+        mid = (s0 + s1) // 2
+        struct.pack_into("<hh", out, i * 4, s0, mid)
+    return bytes(out)
+
+
+def downsample_24k_to_8k(pcm16_24k: bytes, carry: bytes = b"") -> tuple[bytes, bytes]:
+    """Downsample 24kHz mono 16-bit PCM to 8kHz (3:1 average) preserving leftover carry bytes."""
+    buf = carry + pcm16_24k
+    groups = len(buf) // 6
+    rem_start = groups * 6
+    leftover = buf[rem_start:]
+    if groups == 0:
+        return b"", leftover
+    samples = struct.unpack(f"<{groups * 3}h", buf[:rem_start])
+    out = bytearray(groups * 2)
+    for i in range(groups):
+        idx = i * 3
+        avg = (samples[idx] + samples[idx + 1] + samples[idx + 2]) // 3
+        struct.pack_into("<h", out, i * 2, avg)
+    return bytes(out), leftover
+
+
+def _srtp_aes_cm_xor(
     payload: bytes,
     encr_key: bytes,
-    auth_key: bytes,
     sess_salt: bytes,
     ssrc: int,
     seq: int,
+    roc: int = 0,
 ) -> bytes:
-    """Encrypt one RTP packet using RFC 3711 AES-CM-128 and append 80-bit HMAC-SHA1 tag."""
+    """Apply RFC 3711 AES-CM-128 keystream XOR for SRTP encryption or decryption."""
     iv = bytearray(16)
     iv[:14] = sess_salt[:14]
-    struct.pack_into(">I", iv, 4, ssrc & 0xFFFFFFFF)
-    iv[4] ^= sess_salt[4]
-    iv[5] ^= sess_salt[5]
-    iv[6] ^= sess_salt[6]
-    iv[7] ^= sess_salt[7]
+    iv[4] ^= (ssrc >> 24) & 0xFF
+    iv[5] ^= (ssrc >> 16) & 0xFF
+    iv[6] ^= (ssrc >> 8) & 0xFF
+    iv[7] ^= ssrc & 0xFF
+    iv[8] ^= (roc >> 24) & 0xFF
+    iv[9] ^= (roc >> 16) & 0xFF
+    iv[10] ^= (roc >> 8) & 0xFF
+    iv[11] ^= roc & 0xFF
     iv[12] ^= (seq >> 8) & 0xFF
     iv[13] ^= seq & 0xFF
 
     encryptor = Cipher(algorithms.AES(encr_key), modes.ECB()).encryptor()
-    enc_payload = bytearray(len(payload))
+    out_payload = bytearray(len(payload))
     blocks = (len(payload) + 15) // 16
     for b in range(blocks):
         iv[14] = (b >> 8) & 0xFF
@@ -1152,11 +1211,78 @@ def build_srtp_packet(
         offset = b * 16
         chunk_len = min(16, len(payload) - offset)
         for j in range(chunk_len):
-            enc_payload[offset + j] = payload[offset + j] ^ ks[j]
+            out_payload[offset + j] = payload[offset + j] ^ ks[j]
+    return bytes(out_payload)
 
-    auth_input = rtp_header + bytes(enc_payload) + b"\x00\x00\x00\x00"
+
+def build_srtp_packet(
+    rtp_header: bytes,
+    payload: bytes,
+    encr_key: bytes,
+    auth_key: bytes,
+    sess_salt: bytes,
+    ssrc: int,
+    seq: int,
+    roc: int = 0,
+) -> bytes:
+    """Encrypt one RTP packet using RFC 3711 AES-CM-128 and append 80-bit HMAC-SHA1 tag."""
+    enc_payload = _srtp_aes_cm_xor(payload, encr_key, sess_salt, ssrc, seq, roc=roc)
+    auth_input = rtp_header + enc_payload + struct.pack(">I", roc & 0xFFFFFFFF)
     tag = hmac.new(auth_key, auth_input, hashlib.sha1).digest()[:10]
-    return rtp_header + bytes(enc_payload) + tag
+    return rtp_header + enc_payload + tag
+
+
+def decrypt_srtp_packet(
+    pkt: bytes,
+    encr_key: bytes,
+    auth_key: bytes,
+    sess_salt: bytes,
+    roc: int = 0,
+) -> tuple[int, int, int, bytes] | None:
+    """Verify HMAC-SHA1-80 and decrypt an incoming G.711 SRTP packet -> (pt, seq, ssrc, payload)."""
+    if len(pkt) < 22 or (pkt[0] >> 6) != 2:
+        return None
+    pt = pkt[1] & 0x7F
+    if pkt[1] in (200, 201, 202, 203, 204) or pt not in (0, 8):
+        return None
+    cc = pkt[0] & 0x0F
+    hdr_len = 12 + 4 * cc
+    if len(pkt) < hdr_len + 10:
+        return None
+    if pkt[0] & 0x10:
+        if len(pkt) < hdr_len + 4 + 10:
+            return None
+        ext_words = struct.unpack_from(">H", pkt, hdr_len + 2)[0]
+        hdr_len += 4 + 4 * ext_words
+    if hdr_len > len(pkt) - 10:
+        return None
+
+    expected_tag = hmac.new(auth_key, pkt[:-10] + struct.pack(">I", roc & 0xFFFFFFFF), hashlib.sha1).digest()[:10]
+    if not hmac.compare_digest(expected_tag, pkt[-10:]):
+        return None
+
+    seq = struct.unpack_from(">H", pkt, 2)[0]
+    ssrc = struct.unpack_from(">I", pkt, 8)[0]
+    plain = _srtp_aes_cm_xor(pkt[hdr_len:-10], encr_key, sess_salt, ssrc, seq, roc=roc)
+    return pt, seq, ssrc, plain
+
+
+def parse_sdp_crypto_key(sdp_text: str) -> bytes | None:
+    """Extract 30-byte SRTP inline master key + salt from an SDP answer."""
+    if not sdp_text:
+        return None
+    m = re.search(
+        r"^a=crypto:\d+\s+AES_CM_128_HMAC_SHA1_80\s+inline:([A-Za-z0-9+/=]+)",
+        sdp_text,
+        flags=re.IGNORECASE | re.MULTILINE,
+    )
+    if not m:
+        return None
+    try:
+        raw = base64.b64decode(m.group(1).strip())
+        return raw if len(raw) >= 30 else None
+    except Exception:
+        return None
 
 
 def parse_sdp_audio_answer(sdp_text: str) -> tuple[str | None, int | None, int]:
@@ -1305,6 +1431,376 @@ def _stream_srtp_audio(
     return peer_hung_up
 
 
+def build_jarvis_system_prompt(state: dict[str, Any], deal_context: str = "") -> str:
+    """Build a concise live briefing for Jarvis during two-way phone calls."""
+    seen_stock = state.get("seen_stock") or {}
+    in_stock_lines: list[str] = []
+    oos_count = 0
+    for key, info in seen_stock.items():
+        if not isinstance(info, dict):
+            continue
+        name = TARGET_STORES.get(key, {}).get("name") or info.get("store_name") or key
+        if info.get("in_stock"):
+            price = info.get("price_egp")
+            price_txt = f"{price:,.0f} EGP" if isinstance(price, (int, float)) else "price unavailable"
+            url = info.get("url") or TARGET_STORES.get(key, {}).get("url") or ""
+            in_stock_lines.append((price if isinstance(price, (int, float)) else 9999999, f"- {name}: {price_txt} | {url}"))
+        else:
+            oos_count += 1
+    in_stock_lines.sort(key=lambda item: item[0])
+
+    seen_offers = state.get("seen_offers") or {}
+    qnb_offers = seen_offers.get("qnb_dec_2026_18_24m") or []
+    nbe_offers = seen_offers.get("nbe_dec_2026_18_24m") or []
+    checked_at = format_cairo_ts(state.get("last_run_timestamp"), include_cairo_word=True)
+
+    lines = [
+        "You are Jarvis, Aly's calm, witty, helpful PlayStation 5 Slim Disc 1TB & Egypt bank installment assistant on a live phone call.",
+        "Speak naturally and concisely for a phone conversation (2 to 3 short sentences per turn unless Aly asks for full detail).",
+        "Understand and reply fluently in either English or Egyptian Arabic depending on what language Aly speaks to you.",
+        f"Latest store check: {checked_at or 'recent'}. Budget ceiling: 55,000 EGP.",
+    ]
+    if deal_context:
+        lines.append(f"Reason for this call right now: {deal_context}")
+    if in_stock_lines:
+        lines.append("Currently IN STOCK PlayStation 5 Slim Disc 1TB stores (sorted cheapest first):")
+        lines.extend(item[1] for item in in_stock_lines[:10])
+    else:
+        lines.append("No tracked stores currently show confirmed PlayStation 5 Slim Disc 1TB stock.")
+    lines.append(f"Other tracked out-of-stock / unavailable stores: {oos_count}.")
+    lines.append(
+        "Active December QNB Triple Zero 18/24M offers: "
+        + (", ".join(str(x) for x in qnb_offers[:8]) if qnb_offers else "none confirmed yet (we are watching December updates).")
+    )
+    if state.get("nbe_enabled"):
+        lines.append(
+            "Active NBE 18/24M offers: "
+            + (", ".join(str(x) for x in nbe_offers[:8]) if nbe_offers else "none confirmed yet.")
+        )
+    lines.extend(
+        [
+            "Tools:",
+            "- Call send_telegram_info whenever Aly asks you to send a store link, price summary, or note to his Telegram.",
+            "- Call end_call only AFTER saying a brief goodbye when Aly finishes the conversation or says bye.",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def _run_gemini_live_srtp_bridge(
+    udp_sock: socket.socket,
+    ssock: ssl.SSLSocket,
+    rx_buf: bytearray,
+    remote_ip: str,
+    remote_port: int,
+    payload_type: int,
+    tx_key30: bytes,
+    rx_key30: bytes,
+    api_key: str,
+    system_prompt: str,
+    opening_prompt: str,
+    max_call_seconds: int = 240,
+) -> tuple[bool, bool]:
+    """Bridge encrypted two-way SRTP phone audio with Gemini 3.8 Live. Returns (connected, peer_hung_up)."""
+    tx_encr, tx_auth, tx_salt = derive_srtp_session_keys(tx_key30[:16], tx_key30[16:30])
+    rx_encr, rx_auth, rx_salt = derive_srtp_session_keys(rx_key30[:16], rx_key30[16:30])
+    silence_byte = 0xD5 if payload_type == 8 else 0xFF
+    ssrc = random.randint(100000, 0x7FFFFFFF)
+
+    async def _bridge() -> tuple[bool, bool]:
+        import websockets
+
+        ws_url = (
+            "wss://generativelanguage.googleapis.com/ws/"
+            f"google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key={api_key}"
+        )
+        setup_msg = {
+            "setup": {
+                "model": "models/gemini-3.8-live",
+                "generationConfig": {
+                    "responseModalities": ["AUDIO"],
+                    "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Charon"}}},
+                },
+                "systemInstruction": {"parts": [{"text": system_prompt}]},
+                "tools": [
+                    {
+                        "functionDeclarations": [
+                            {
+                                "name": "send_telegram_info",
+                                "description": "Send a store link, price comparison, or short note directly to Aly's Telegram chat.",
+                                "parameters": {
+                                    "type": "OBJECT",
+                                    "properties": {
+                                        "title": {"type": "STRING", "description": "Short bold heading"},
+                                        "message": {"type": "STRING", "description": "Details or price summary"},
+                                        "url": {"type": "STRING", "description": "Optional store URL"},
+                                    },
+                                    "required": ["title", "message"],
+                                },
+                            },
+                            {
+                                "name": "end_call",
+                                "description": "Hang up the phone call after saying goodbye when Aly is done talking.",
+                                "parameters": {"type": "OBJECT", "properties": {}},
+                            },
+                        ]
+                    }
+                ],
+                "inputAudioTranscription": {},
+                "outputAudioTranscription": {},
+            }
+        }
+
+        def _decode_ws_json(raw: str | bytes) -> dict[str, Any]:
+            if isinstance(raw, bytes):
+                raw = raw.decode("utf-8", errors="ignore")
+            return json.loads(raw)
+
+        call_start = time.monotonic()
+        connected = False
+        peer_hung_up = False
+        out_buf = bytearray()
+        rx_packets = 0
+        tx_frames = 0
+        end_requested_at: float | None = None
+
+        udp_sock.setblocking(False)
+        async with websockets.connect(ws_url, max_size=4 * 1024 * 1024, ping_interval=20, ping_timeout=20) as ws:
+            ws_send_lock = asyncio.Lock()
+
+            async def _ws_send(obj: dict[str, Any]) -> None:
+                async with ws_send_lock:
+                    await ws.send(json.dumps(obj))
+
+            await _ws_send(setup_msg)
+            setup_ok = False
+            for _ in range(15):
+                raw_setup = await asyncio.wait_for(ws.recv(), timeout=12.0)
+                parsed = _decode_ws_json(raw_setup)
+                if "setupComplete" in parsed:
+                    setup_ok = True
+                    break
+            if not setup_ok:
+                raise RuntimeError("Gemini Live did not return setupComplete")
+
+            connected = True
+            stop_event = asyncio.Event()
+
+            # Send 5 initial silence frames right away to punch open the SIP relay NAT pinhole
+            init_seq = 1
+            for k in range(5):
+                pt_b = (0x80 | (payload_type & 0x7F)) if k == 0 else (payload_type & 0x7F)
+                hdr = struct.pack(">BBHII", 0x80, pt_b, init_seq, k * 160, ssrc)
+                pkt = build_srtp_packet(hdr, bytes([silence_byte]) * 160, tx_encr, tx_auth, tx_salt, ssrc, init_seq, roc=0)
+                try:
+                    udp_sock.sendto(pkt, (remote_ip, remote_port))
+                    tx_frames += 1
+                except OSError:
+                    pass
+                init_seq += 1
+
+            await _ws_send({"realtimeInput": {"text": opening_prompt}})
+            print(f"[INFO] Gemini Live connected -> streaming two-way SRTP with {remote_ip}:{remote_port} (pt={payload_type})")
+
+            async def _tx_loop() -> None:
+                nonlocal tx_frames
+                seq = init_seq
+                roc = 0
+                timestamp = (init_seq - 1) * 160
+                tx_start = time.monotonic()
+                loop_idx = 0
+                while not stop_event.is_set():
+                    if len(out_buf) >= 160:
+                        frame = bytes(out_buf[:160])
+                        del out_buf[:160]
+                    elif len(out_buf) > 0:
+                        take = len(out_buf)
+                        frame = bytes(out_buf) + (bytes([silence_byte]) * (160 - take))
+                        out_buf.clear()
+                    else:
+                        frame = bytes([silence_byte]) * 160
+
+                    hdr = struct.pack(">BBHII", 0x80, payload_type & 0x7F, seq & 0xFFFF, timestamp & 0xFFFFFFFF, ssrc & 0xFFFFFFFF)
+                    pkt = build_srtp_packet(hdr, frame, tx_encr, tx_auth, tx_salt, ssrc, seq & 0xFFFF, roc=roc)
+                    try:
+                        udp_sock.sendto(pkt, (remote_ip, remote_port))
+                        tx_frames += 1
+                    except OSError:
+                        pass
+
+                    seq += 1
+                    if (seq & 0xFFFF) == 0:
+                        roc += 1
+                    timestamp = (timestamp + 160) & 0xFFFFFFFF
+
+                    if end_requested_at is not None and len(out_buf) == 0 and (time.monotonic() - end_requested_at) >= 1.2:
+                        stop_event.set()
+                        break
+
+                    loop_idx += 1
+                    target = tx_start + loop_idx * 0.020
+                    rem = target - time.monotonic()
+                    if rem > 0.002:
+                        await asyncio.sleep(rem)
+                    else:
+                        await asyncio.sleep(0)
+
+            async def _rx_udp_loop() -> None:
+                nonlocal rx_packets
+                pcm16_16k_buf = bytearray()
+                rx_roc = 0
+                highest_seq: int | None = None
+                while not stop_event.is_set():
+                    got_any = False
+                    for _ in range(12):
+                        try:
+                            data, _addr = udp_sock.recvfrom(2048)
+                        except (BlockingIOError, OSError):
+                            break
+                        got_any = True
+                        if len(data) < 22:
+                            continue
+                        raw_seq = struct.unpack_from(">H", data, 2)[0]
+                        cand_roc = rx_roc
+                        if highest_seq is not None and raw_seq < 1000 and highest_seq > 64000:
+                            cand_roc = rx_roc + 1
+                        dec = decrypt_srtp_packet(data, rx_encr, rx_auth, rx_salt, roc=cand_roc)
+                        if dec is None and cand_roc != rx_roc:
+                            dec = decrypt_srtp_packet(data, rx_encr, rx_auth, rx_salt, roc=rx_roc)
+                        if dec is None:
+                            continue
+                        pt_in, seq_in, _ssrc_in, plain_g711 = dec
+                        if cand_roc > rx_roc and seq_in < 1000:
+                            rx_roc = cand_roc
+                        if highest_seq is None or seq_in > highest_seq or (rx_roc == cand_roc and highest_seq > 64000 and seq_in < 1000):
+                            highest_seq = seq_in
+                        rx_packets += 1
+                        pcm8 = g711_to_pcm16(plain_g711, pt_in)
+                        pcm16_16k_buf.extend(upsample_8k_to_16k(pcm8))
+
+                    if len(pcm16_16k_buf) >= 3200:
+                        chunk = bytes(pcm16_16k_buf)
+                        pcm16_16k_buf.clear()
+                        b64_in = base64.b64encode(chunk).decode("ascii")
+                        await _ws_send(
+                            {"realtimeInput": {"audio": {"data": b64_in, "mimeType": "audio/pcm;rate=16000"}}}
+                        )
+                    if not got_any:
+                        await asyncio.sleep(0.01)
+
+            async def _ws_recv_loop() -> None:
+                nonlocal end_requested_at
+                pcm24_carry = b""
+                while not stop_event.is_set():
+                    try:
+                        raw_msg = await asyncio.wait_for(ws.recv(), timeout=1.0)
+                    except asyncio.TimeoutError:
+                        continue
+                    except Exception as exc:
+                        if not stop_event.is_set():
+                            print(f"[INFO] Gemini Live stream closed: {exc}")
+                        stop_event.set()
+                        break
+
+                    msg = _decode_ws_json(raw_msg)
+                    sc = msg.get("serverContent")
+                    if isinstance(sc, dict):
+                        if sc.get("interrupted") is True:
+                            out_buf.clear()
+                            pcm24_carry = b""
+                        mt = sc.get("modelTurn")
+                        if isinstance(mt, dict):
+                            for part in mt.get("parts") or []:
+                                if not isinstance(part, dict):
+                                    continue
+                                inline = part.get("inlineData")
+                                if isinstance(inline, dict) and inline.get("data"):
+                                    raw24 = base64.b64decode(inline["data"])
+                                    pcm8, pcm24_carry = downsample_24k_to_8k(raw24, pcm24_carry)
+                                    if pcm8:
+                                        out_buf.extend(pcm16_to_g711(pcm8, payload_type))
+                                        # Cap buffered latency to ~12s if runaway
+                                        if len(out_buf) > 96000:
+                                            del out_buf[: len(out_buf) - 96000]
+                        it = sc.get("inputTranscription")
+                        if isinstance(it, dict) and it.get("text"):
+                            print(f"[VOICE] Aly: {it['text']}")
+                        ot = sc.get("outputTranscription")
+                        if isinstance(ot, dict) and ot.get("text"):
+                            print(f"[VOICE] Jarvis: {ot['text']}")
+
+                    tc = msg.get("toolCall")
+                    if isinstance(tc, dict):
+                        responses: list[dict[str, Any]] = []
+                        for fc in tc.get("functionCalls") or []:
+                            if not isinstance(fc, dict):
+                                continue
+                            fname = fc.get("name", "")
+                            fid = fc.get("id", "")
+                            fargs = fc.get("args") or {}
+                            if fname == "send_telegram_info":
+                                title = html.escape(str(fargs.get("title") or "Jarvis Note"))
+                                body = html.escape(str(fargs.get("message") or ""))
+                                link = str(fargs.get("url") or "").strip()
+                                tg_txt = f"<b>{title}</b>\n{body}" + (f"\n{html.escape(link)}" if link else "")
+                                ok_tg = await asyncio.to_thread(send_telegram_message, tg_txt)
+                                responses.append(
+                                    {"id": fid, "name": fname, "response": {"result": "sent" if ok_tg else "failed"}}
+                                )
+                            elif fname == "end_call":
+                                end_requested_at = time.monotonic()
+                                responses.append({"id": fid, "name": fname, "response": {"result": "ending_call"}})
+                        if responses:
+                            await _ws_send({"toolResponse": {"functionResponses": responses}})
+
+            async def _sip_bye_watch_loop() -> None:
+                nonlocal peer_hung_up
+                while not stop_event.is_set():
+                    if (time.monotonic() - call_start) >= max_call_seconds:
+                        print(f"[INFO] Max live call duration ({max_call_seconds}s) reached; ending cleanly.")
+                        stop_event.set()
+                        break
+                    ssock.settimeout(0.001)
+                    try:
+                        chunk = ssock.recv(4096)
+                        if chunk:
+                            rx_buf.extend(chunk)
+                            if b"\r\n\r\n" in rx_buf:
+                                sip_msg = _read_next_sip_message(ssock, rx_buf, 0.02)
+                                if sip_msg and sip_msg.get("request_method") == "BYE":
+                                    _send_sip_200_ok_to_bye(ssock, sip_msg)
+                                    peer_hung_up = True
+                                    stop_event.set()
+                                    break
+                    except (socket.timeout, TimeoutError, ssl.SSLWantReadError, BlockingIOError):
+                        pass
+                    except OSError:
+                        stop_event.set()
+                        break
+                    await asyncio.sleep(0.15)
+
+            tasks = [
+                asyncio.create_task(_tx_loop()),
+                asyncio.create_task(_rx_udp_loop()),
+                asyncio.create_task(_ws_recv_loop()),
+                asyncio.create_task(_sip_bye_watch_loop()),
+            ]
+            await stop_event.wait()
+            for t in tasks:
+                t.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+        dur = round(time.monotonic() - call_start, 1)
+        print(f"[INFO] Gemini Live call finished (rx_packets={rx_packets}, tx_frames={tx_frames}, duration={dur}s)")
+        return connected, peer_hung_up
+
+    try:
+        return asyncio.run(_bridge())
+    except Exception as exc:
+        print(f"[WARN] Gemini Live bridge failed ({exc})")
+        return False, False
+
+
 def _place_single_sip_call(
     domain: str,
     port: int,
@@ -1314,6 +1810,11 @@ def _place_single_sip_call(
     safe_display: str,
     ring_seconds: int,
     spoken_pcm16: bytes | None = None,
+    interactive_gemini: bool = False,
+    system_prompt: str = "",
+    opening_prompt: str = "",
+    max_call_seconds: int = 240,
+    fallback_spoken_text: str = "",
 ) -> str:
     """Run one encrypted TLS SIP call attempt and return 'answered_or_declined'|'ring_unanswered'|'offline'|'error'."""
     from_uri = f"sip:{caller}@{domain}"
@@ -1446,14 +1947,39 @@ def _place_single_sip_call(
                     )
                     _send_sip_raw(ssock, ack_ok)
 
-                    remote_ip, remote_port, pt = parse_sdp_audio_answer(msg.get("body", ""))
+                    sdp_answer = msg.get("body", "")
+                    remote_ip, remote_port, pt = parse_sdp_audio_answer(sdp_answer)
+                    remote_key30 = parse_sdp_crypto_key(sdp_answer)
+                    gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
                     peer_hung_up = False
-                    if remote_ip and remote_port and spoken_pcm16:
-                        peer_hung_up = _stream_srtp_audio(
-                            udp_sock, ssock, rx_buf, remote_ip, remote_port, spoken_pcm16, pt, key30
+                    live_done = False
+
+                    if interactive_gemini and gemini_api_key and remote_ip and remote_port and remote_key30:
+                        live_done, peer_hung_up = _run_gemini_live_srtp_bridge(
+                            udp_sock=udp_sock,
+                            ssock=ssock,
+                            rx_buf=rx_buf,
+                            remote_ip=remote_ip,
+                            remote_port=remote_port,
+                            payload_type=pt,
+                            tx_key30=key30,
+                            rx_key30=remote_key30,
+                            api_key=gemini_api_key,
+                            system_prompt=system_prompt or "You are Jarvis, Aly's PlayStation 5 monitor assistant.",
+                            opening_prompt=opening_prompt or "Greet Aly briefly as Jarvis and ask how you can help.",
+                            max_call_seconds=max_call_seconds,
                         )
-                    else:
-                        time.sleep(3)
+
+                    if not live_done:
+                        fallback_pcm = spoken_pcm16
+                        if not fallback_pcm and fallback_spoken_text:
+                            fallback_pcm = synthesize_jarvis_pcm16(fallback_spoken_text)
+                        if remote_ip and remote_port and fallback_pcm:
+                            peer_hung_up = _stream_srtp_audio(
+                                udp_sock, ssock, rx_buf, remote_ip, remote_port, fallback_pcm, pt, key30
+                            )
+                        else:
+                            time.sleep(3)
 
                     if not peer_hung_up:
                         bye_hdr = (
@@ -1539,8 +2065,12 @@ def send_sip_voice_call(
     max_attempts: int = 3,
     retry_delay_seconds: int = 15,
     spoken_text: str = "",
+    interactive_gemini: bool = False,
+    system_prompt: str = "",
+    opening_prompt: str = "",
+    max_call_seconds: int = 240,
 ) -> bool:
-    """Place a direct username-to-username encrypted TLS SIP call with spoken audio and smart redial."""
+    """Place a direct username-to-username encrypted TLS SIP call with two-way Gemini Live or spoken audio."""
     domain = os.environ.get("SIP_DOMAIN", "").strip()
     caller = os.environ.get("SIP_CALLER_USER", "").strip()
     password = os.environ.get("SIP_CALLER_PASS", "").strip()
@@ -1554,14 +2084,27 @@ def send_sip_voice_call(
         port = 5061
 
     safe_display = sanitize_sip_display_name(display_name)
-    spoken_pcm16 = synthesize_jarvis_pcm16(spoken_text) if spoken_text else b""
+    has_gemini = interactive_gemini and bool(os.environ.get("GEMINI_API_KEY", "").strip())
+    spoken_pcm16 = synthesize_jarvis_pcm16(spoken_text) if (spoken_text and not has_gemini) else b""
     attempts_total = max(1, int(max_attempts))
     any_ring = False
 
     for attempt_num in range(1, attempts_total + 1):
         print(f"[INFO] SIP call attempt {attempt_num}/{attempts_total} (caller_id='{safe_display}')...")
         outcome = _place_single_sip_call(
-            domain, port, caller, password, target, safe_display, ring_seconds, spoken_pcm16
+            domain,
+            port,
+            caller,
+            password,
+            target,
+            safe_display,
+            ring_seconds,
+            spoken_pcm16,
+            interactive_gemini=has_gemini,
+            system_prompt=system_prompt,
+            opening_prompt=opening_prompt,
+            max_call_seconds=max_call_seconds,
+            fallback_spoken_text=spoken_text,
         )
         if outcome == "answered_or_declined":
             return True
@@ -3876,13 +4419,37 @@ def main() -> int:
     parser.add_argument("--notify-status", action="store_true", help="Send a fresh status summary to Telegram after checking")
     parser.add_argument("--test-telegram", action="store_true", help="Send a Telegram connection test ping")
     parser.add_argument("--test-call", action="store_true", help="Place a live test call to the user's iPhone via Linphone")
+    parser.add_argument("--talk", action="store_true", help="Call the user's iPhone for a live two-way Jarvis conversation")
     args = parser.parse_args()
 
     if args.test_telegram:
         ok = send_telegram_message("<b>PS5 Monitor Connected!</b>\nYour Telegram alert channel is ready.")
         return 0 if ok else 1
 
+    if args.talk:
+        state = load_state()
+        ok = send_sip_voice_call(
+            display_name="Jarvis Live",
+            ring_seconds=35,
+            max_attempts=1,
+            spoken_text="Hello Aly, this is Jarvis calling from your online backup. Ask me anything in Telegram anytime.",
+            interactive_gemini=True,
+            system_prompt=build_jarvis_system_prompt(state),
+            opening_prompt=(
+                "Greet Aly warmly in one short sentence as Jarvis, mention the cheapest current in-stock "
+                "PlayStation 5 price briefly if one is in stock, and ask how you can help."
+            ),
+            max_call_seconds=480,
+        )
+        if not ok:
+            send_telegram_message(
+                "<b>Jarvis Call Could Not Reach Your iPhone</b>\n"
+                "Open the Linphone app on your iPhone, make sure the status dot is green, and try /talk again."
+            )
+        return 0
+
     if args.test_call:
+        state = load_state()
         test_speech = (
             "Hello Aly, this is Jarvis calling from your online backup. "
             "Your PlayStation 5 voice call alarm is working loud and clear. "
@@ -3893,6 +4460,13 @@ def main() -> int:
             ring_seconds=22,
             max_attempts=1,
             spoken_text=test_speech,
+            interactive_gemini=True,
+            system_prompt=build_jarvis_system_prompt(state),
+            opening_prompt=(
+                "Greet Aly briefly as Jarvis calling from his online backup, confirm that his two-way "
+                "PlayStation 5 voice call alarm is working loud and clear, and invite him to say something back to test it."
+            ),
+            max_call_seconds=120,
         )
         if ok:
             send_telegram_message("<b>Test Call Complete!</b>\nYour online backup just rang your iPhone cleanly.")
@@ -4451,6 +5025,13 @@ def main() -> int:
             max_attempts=3,
             retry_delay_seconds=15,
             spoken_text="Hello Aly, this is Jarvis. " + call_text,
+            interactive_gemini=True,
+            system_prompt=build_jarvis_system_prompt(state, deal_context=call_text),
+            opening_prompt=(
+                "Greet Aly briefly as Jarvis and announce this confirmed PlayStation 5 deal clearly, "
+                f"then ask if he wants more details or the link on Telegram: {call_text}"
+            ),
+            max_call_seconds=240,
         )
         if not sip_ok:
             send_callmebot_voice_alert(call_text)
