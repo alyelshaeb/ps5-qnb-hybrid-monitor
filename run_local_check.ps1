@@ -733,76 +733,92 @@ try {
         } catch {}
     }
 
-    if (-not (Test-Path $Phase1Script) -or -not (Test-Path $Phase2Script)) {
-        Write-Log "ERROR: Missing run_local_phase1.ps1 or run_local_phase2.ps1"
-        Update-LocalHealth -Succeeded $false -Reason "Phase scripts missing"
-        exit 1
-    }
-
-    Write-Log "Step 2: Capturing live home-IP snapshot of QNB, store bank pages, and all 15 stores..."
-    $SnapshotScript = Join-Path $RepoRoot "fetch_local_snapshot.ps1"
-    if (Test-Path $SnapshotScript) {
-        $snapExit = Invoke-Native -FilePath "powershell.exe" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $SnapshotScript) -LogPrefix "snapshot"
-        Write-Log "Snapshot capture finished (exit=$snapExit)."
-    }
-
-    foreach ($staleFile in @($Phase1DraftFile, $Phase2AuditFile)) {
-        if (Test-Path $staleFile) { Remove-Item -Path $staleFile -Force -ErrorAction SilentlyContinue }
-    }
-
-    Write-Log "Step 3 (Phase 1 Searcher): Running Smart Store & QNB Searcher (0 AI credits)..."
-    $p1Exit = Invoke-Native -FilePath "powershell.exe" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $Phase1Script) -LogPrefix "phase1"
-
-    if ((Test-Path $StateFile) -and $PreRunStateHash) {
-        $afterP1Hash = (Get-FileHash -Path $StateFile -Algorithm SHA256).Hash
-        if ($afterP1Hash -ne $PreRunStateHash -and $PreRunStateRaw) {
-            Write-Log "WARNING: Phase 1 modified state.json unexpectedly; restoring pre-Phase-1 state.json before Phase 2."
-            [System.IO.File]::WriteAllText($StateFile, $PreRunStateRaw, (New-Object System.Text.UTF8Encoding($false)))
+    $VenvPython = Join-Path $RepoRoot ".venv\Scripts\python.exe"
+    $UsedUnifiedPython = $false
+    if (Test-Path $VenvPython) {
+        $UsedUnifiedPython = $true
+        Write-Log "Step 2 (Unified V3.0 Engine): Running fast local monitor.py --local..."
+        $monExit = Invoke-Native -FilePath $VenvPython -Arguments @((Join-Path $RepoRoot "monitor.py"), "--local") -LogPrefix "monitor"
+        if ($monExit -ne 0) {
+            Write-Log "ERROR: monitor.py --local failed (exit=$monExit). Restoring pre-run state.json so unverified data is NOT pushed."
+            if ($PreRunStateRaw) {
+                [System.IO.File]::WriteAllText($StateFile, $PreRunStateRaw, (New-Object System.Text.UTF8Encoding($false)))
+            }
+            Update-LocalHealth -Succeeded $false -Reason "monitor.py --local exited with code $monExit"
+            exit $monExit
         }
-    }
+    } else {
+        if (-not (Test-Path $Phase1Script) -or -not (Test-Path $Phase2Script)) {
+            Write-Log "ERROR: Missing .venv Python and missing run_local_phase1.ps1 or run_local_phase2.ps1"
+            Update-LocalHealth -Succeeded $false -Reason "Phase scripts missing"
+            exit 1
+        }
 
-    if ($p1Exit -ne 0 -or -not (Test-Path $Phase1DraftFile)) {
-        Write-Log "ERROR: Phase 1 failed (exit=$p1Exit, draftExists=$(Test-Path $Phase1DraftFile)); skipping push."
-        Update-LocalHealth -Succeeded $false -Reason "Phase 1 exited with code $p1Exit"
-        exit $(if ($p1Exit -ne 0) { $p1Exit } else { 1 })
-    }
-    try {
-        $null = Get-Content -Path $Phase1DraftFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
-    } catch {
-        Write-Log "ERROR: logs/phase1_draft.json is invalid JSON: $_"
-        Update-LocalHealth -Succeeded $false -Reason "Phase 1 draft invalid JSON"
-        exit 1
-    }
+        Write-Log "Step 2: Capturing live home-IP snapshot of QNB, store bank pages, and all 15 stores..."
+        $SnapshotScript = Join-Path $RepoRoot "fetch_local_snapshot.ps1"
+        if (Test-Path $SnapshotScript) {
+            $snapExit = Invoke-Native -FilePath "powershell.exe" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $SnapshotScript) -LogPrefix "snapshot"
+            Write-Log "Snapshot capture finished (exit=$snapExit)."
+        }
 
-    Write-Log "Step 4 (Phase 2 Independent Auditor): Independently rechecking prices, stock, new ads & QNB math..."
-    $p2Exit = Invoke-Native -FilePath "powershell.exe" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $Phase2Script) -LogPrefix "phase2"
+        foreach ($staleFile in @($Phase1DraftFile, $Phase2AuditFile)) {
+            if (Test-Path $staleFile) { Remove-Item -Path $staleFile -Force -ErrorAction SilentlyContinue }
+        }
 
-    $AuditObj = $null
-    if (Test-Path $Phase2AuditFile) {
+        Write-Log "Step 3 (Phase 1 Searcher): Running Smart Store & QNB Searcher (0 AI credits)..."
+        $p1Exit = Invoke-Native -FilePath "powershell.exe" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $Phase1Script) -LogPrefix "phase1"
+
+        if ((Test-Path $StateFile) -and $PreRunStateHash) {
+            $afterP1Hash = (Get-FileHash -Path $StateFile -Algorithm SHA256).Hash
+            if ($afterP1Hash -ne $PreRunStateHash -and $PreRunStateRaw) {
+                Write-Log "WARNING: Phase 1 modified state.json unexpectedly; restoring pre-Phase-1 state.json before Phase 2."
+                [System.IO.File]::WriteAllText($StateFile, $PreRunStateRaw, (New-Object System.Text.UTF8Encoding($false)))
+            }
+        }
+
+        if ($p1Exit -ne 0 -or -not (Test-Path $Phase1DraftFile)) {
+            Write-Log "ERROR: Phase 1 failed (exit=$p1Exit, draftExists=$(Test-Path $Phase1DraftFile)); skipping push."
+            Update-LocalHealth -Succeeded $false -Reason "Phase 1 exited with code $p1Exit"
+            exit $(if ($p1Exit -ne 0) { $p1Exit } else { 1 })
+        }
         try {
-            $AuditObj = Get-Content -Path $Phase2AuditFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
-        } catch {}
-    }
-
-    if ($p2Exit -ne 0 -or -not $AuditObj -or $AuditObj.phase2_passed -ne $true) {
-        Write-Log "ERROR: Phase 2 audit failed or did not pass (exit=$p2Exit). Restoring pre-run state.json so unverified data is NOT pushed."
-        if ($PreRunStateRaw) {
-            [System.IO.File]::WriteAllText($StateFile, $PreRunStateRaw, (New-Object System.Text.UTF8Encoding($false)))
+            $null = Get-Content -Path $Phase1DraftFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        } catch {
+            Write-Log "ERROR: logs/phase1_draft.json is invalid JSON: $_"
+            Update-LocalHealth -Succeeded $false -Reason "Phase 1 draft invalid JSON"
+            exit 1
         }
-        Update-LocalHealth -Succeeded $false -Reason "Phase 2 audit failed (exit=$p2Exit)"
-        exit $(if ($p2Exit -ne 0) { $p2Exit } else { 1 })
+
+        Write-Log "Step 4 (Phase 2 Independent Auditor): Independently rechecking prices, stock, new ads & QNB math..."
+        $p2Exit = Invoke-Native -FilePath "powershell.exe" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $Phase2Script) -LogPrefix "phase2"
+
+        $AuditObj = $null
+        if (Test-Path $Phase2AuditFile) {
+            try {
+                $AuditObj = Get-Content -Path $Phase2AuditFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+            } catch {}
+        }
+
+        if ($p2Exit -ne 0 -or -not $AuditObj -or $AuditObj.phase2_passed -ne $true) {
+            Write-Log "ERROR: Phase 2 audit failed or did not pass (exit=$p2Exit). Restoring pre-run state.json so unverified data is NOT pushed."
+            if ($PreRunStateRaw) {
+                [System.IO.File]::WriteAllText($StateFile, $PreRunStateRaw, (New-Object System.Text.UTF8Encoding($false)))
+            }
+            Update-LocalHealth -Succeeded $false -Reason "Phase 2 audit failed (exit=$p2Exit)"
+            exit $(if ($p2Exit -ne 0) { $p2Exit } else { 1 })
+        }
     }
 
-    Write-Log "Step 5: Deterministic validation, heartbeat, V2 change log & daily check-in in state.json..."
+    Write-Log "Step 5: Deterministic validation on state.json..."
     if (Test-Path $StateFile) {
         try {
             $StateObj = Get-Content -Path $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
         } catch {
-            Write-Log "ERROR: state.json is invalid JSON after Phase 2; restoring pre-run state.json."
+            Write-Log "ERROR: state.json is invalid JSON after check; restoring pre-run state.json."
             if ($PreRunStateRaw) {
                 [System.IO.File]::WriteAllText($StateFile, $PreRunStateRaw, (New-Object System.Text.UTF8Encoding($false)))
             }
-            Update-LocalHealth -Succeeded $false -Reason "state.json invalid after Phase 2"
+            Update-LocalHealth -Succeeded $false -Reason "state.json invalid after check"
             exit 1
         }
 
@@ -816,7 +832,7 @@ try {
             $entryProp = if ($StateObj.seen_stock) { $StateObj.seen_stock.PSObject.Properties[$rk] } else { $null }
             $entry = if ($entryProp) { $entryProp.Value } else { $null }
             if (-not $entry) {
-                Write-Log "ERROR: state.json missing store '$rk' after Phase 2."
+                Write-Log "ERROR: state.json missing store '$rk' after check."
                 $sanityOk = $false
                 break
             }
@@ -834,26 +850,34 @@ try {
             exit 1
         }
 
-        $UtcNow = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-        $TodayCairo = (Get-Date).ToUniversalTime().AddHours(2).ToString("yyyy-MM-dd")
-        $prevTs = if ($PrevStateObj -and $PrevStateObj.last_run_timestamp) { [string]$PrevStateObj.last_run_timestamp } else { $null }
-        $changesList = New-Object System.Collections.Generic.List[string]
-        Get-StateChanges -Prev $PrevStateObj -Curr $StateObj -TodayCairo $TodayCairo |
-            Where-Object { $_ -is [string] -and $_.Trim().Length -gt 0 } |
-            ForEach-Object { $changesList.Add($_) }
-        $hasChanges = ($changesList.Count -gt 0)
+        if (-not $UsedUnifiedPython) {
+            $UtcNow = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            $TodayCairo = (Get-Date).ToUniversalTime().AddHours(2).ToString("yyyy-MM-dd")
+            $prevTs = if ($PrevStateObj -and $PrevStateObj.last_run_timestamp) { [string]$PrevStateObj.last_run_timestamp } else { $null }
+            $changesList = New-Object System.Collections.Generic.List[string]
+            Get-StateChanges -Prev $PrevStateObj -Curr $StateObj -TodayCairo $TodayCairo |
+                Where-Object { $_ -is [string] -and $_.Trim().Length -gt 0 } |
+                ForEach-Object { $changesList.Add($_) }
+            $hasChanges = ($changesList.Count -gt 0)
 
-        $StateObj | Add-Member -NotePropertyName "previous_check_timestamp" -NotePropertyValue $prevTs -Force
-        $StateObj | Add-Member -NotePropertyName "nbe_enabled" -NotePropertyValue ([bool]$EnableNbe) -Force
-        $StateObj | Add-Member -NotePropertyName "last_changes" -NotePropertyValue $changesList -Force
-        $StateObj | Add-Member -NotePropertyName "has_changes_from_previous" -NotePropertyValue $hasChanges -Force
-        $StateObj | Add-Member -NotePropertyName "last_audit" -NotePropertyValue $AuditObj -Force
-        $StateObj | Add-Member -NotePropertyName "last_laptop_heartbeat" -NotePropertyValue $UtcNow -Force
-        $StateObj | Add-Member -NotePropertyName "last_run_source" -NotePropertyValue "laptop" -Force
-        $StateObj | Add-Member -NotePropertyName "last_run_timestamp" -NotePropertyValue $UtcNow -Force
-        $null = Send-DailyCheckInIfDue -StateObj $StateObj
-        $jsonOut = ($StateObj | ConvertTo-Json -Depth 10) + "`n"
-        [System.IO.File]::WriteAllText($StateFile, $jsonOut, (New-Object System.Text.UTF8Encoding($false)))
+            $StateObj | Add-Member -NotePropertyName "previous_check_timestamp" -NotePropertyValue $prevTs -Force
+            $StateObj | Add-Member -NotePropertyName "nbe_enabled" -NotePropertyValue ([bool]$EnableNbe) -Force
+            $StateObj | Add-Member -NotePropertyName "last_changes" -NotePropertyValue $changesList -Force
+            $StateObj | Add-Member -NotePropertyName "has_changes_from_previous" -NotePropertyValue $hasChanges -Force
+            $StateObj | Add-Member -NotePropertyName "last_audit" -NotePropertyValue $AuditObj -Force
+            $StateObj | Add-Member -NotePropertyName "last_laptop_heartbeat" -NotePropertyValue $UtcNow -Force
+            $StateObj | Add-Member -NotePropertyName "last_run_source" -NotePropertyValue "laptop" -Force
+            $StateObj | Add-Member -NotePropertyName "last_run_timestamp" -NotePropertyValue $UtcNow -Force
+            $null = Send-DailyCheckInIfDue -StateObj $StateObj
+            $jsonOut = ($StateObj | ConvertTo-Json -Depth 10) + "`n"
+            [System.IO.File]::WriteAllText($StateFile, $jsonOut, (New-Object System.Text.UTF8Encoding($false)))
+        }
+    }
+
+    $CommitMsg = if ($UsedUnifiedPython) {
+        "heartbeat: laptop unified v3 check ($TriggerReason)"
+    } else {
+        "heartbeat: laptop 2-phase check ($TriggerReason)"
     }
 
     [System.IO.File]::WriteAllText($LaptopStateBackupFile, (Get-Content -Path $StateFile -Raw -Encoding UTF8), (New-Object System.Text.UTF8Encoding($false)))
@@ -861,7 +885,7 @@ try {
     $null = Invoke-Native -FilePath $GitExe -Arguments @("add", "state.json") -LogPrefix "git add"
     $diffExit = Invoke-Native -FilePath $GitExe -Arguments @("diff", "--cached", "--quiet") -LogPrefix "git diff"
     if ($diffExit -ne 0) {
-        $null = Invoke-Native -FilePath $GitExe -Arguments @("commit", "-m", "heartbeat: laptop 2-phase check ($TriggerReason)") -LogPrefix "git commit"
+        $null = Invoke-Native -FilePath $GitExe -Arguments @("commit", "-m", $CommitMsg) -LogPrefix "git commit"
         $pushExit = Invoke-Native -FilePath $GitExe -Arguments @("push", "origin", "main") -LogPrefix "git push"
         if ($pushExit -ne 0) {
             Write-Log "Online backup updated state.json simultaneously; pulling latest and merging cleanly before retry..."
@@ -912,7 +936,7 @@ try {
             $null = Invoke-Native -FilePath $GitExe -Arguments @("add", "state.json") -LogPrefix "git add retry"
             $diffRetry = Invoke-Native -FilePath $GitExe -Arguments @("diff", "--cached", "--quiet") -LogPrefix "git diff retry"
             if ($diffRetry -ne 0) {
-                $null = Invoke-Native -FilePath $GitExe -Arguments @("commit", "-m", "heartbeat: laptop 2-phase check ($TriggerReason)") -LogPrefix "git commit retry"
+                $null = Invoke-Native -FilePath $GitExe -Arguments @("commit", "-m", $CommitMsg) -LogPrefix "git commit retry"
                 $pushRetryExit = Invoke-Native -FilePath $GitExe -Arguments @("push", "origin", "main") -LogPrefix "git push retry"
                 if ($pushRetryExit -ne 0) {
                     Write-Log "ERROR: git push failed after clean merge retry."

@@ -7,6 +7,7 @@ import asyncio
 import base64
 import calendar
 import copy
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import hmac
 import html
@@ -45,6 +46,7 @@ except ImportError:
 REPO_ROOT = Path(__file__).resolve().parent
 STATE_FILE = REPO_ROOT / "state.json"
 CONFIG_FILE = REPO_ROOT / "monitor_config.json"
+PDF_OCR_CACHE_FILE = REPO_ROOT / "logs" / "pdf_ocr_cache.json"
 
 
 def is_nbe_enabled() -> bool:
@@ -393,10 +395,6 @@ NBE_PORTAL_PAGES = {
         "name": "NBE Monthly Offers",
         "url": "https://www.nbe.com.eg/NBE/E/#/EN/ProductCategory?inParams=%7B%22CategoryID%22%3A%22MonthlyOffers%22%7D",
     },
-    "nbe_seasonal": {
-        "name": "NBE Seasonal Offers",
-        "url": "https://www.nbe.com.eg/NBE/E/#/EN/ProductCategory?inParams=%7B%22CategoryID%22%3A%22BlackFridayOffers%22%7D",
-    },
 }
 
 STORE_NBE_OFFER_PAGES = {
@@ -453,6 +451,58 @@ BROWSER_HEADERS = {
 }
 
 
+_BOT_BLOCK_MARKERS = (
+    "sorry! something went wrong",
+    "dogs of amazon",
+    "to discuss automated access",
+    "enter the characters you see below",
+    "type the characters you see in this image",
+    "robot check",
+    "api-services-support@amazon.com",
+    "verify you are human",
+    "cf-turnstile",
+    "just a moment...",
+    "attention required! | cloudflare",
+    "checking your browser",
+    "enable javascript and cookies to continue",
+    "access denied",
+    "request blocked",
+    "you have been blocked",
+    "pardon our interruption",
+    "403 forbidden",
+)
+
+_REMOVED_PRODUCT_MARKERS = (
+    "product not found",
+    "item not found",
+    "page not found",
+    "this product is no longer available",
+    "we couldn't find that page",
+    "the page you requested could not be found",
+    "404 not found",
+    "error 404",
+)
+
+
+def _is_removed_product_page(
+    html_text: str, page_text: str, status_code: int | None = None
+) -> bool:
+    """Detect clean HTTP 404 or store 'Product Not Found' pages (never treat bot blocks as removed)."""
+    if status_code is not None and status_code in (403, 429, 500, 502, 503, 504):
+        return False
+    combined = f"{html_text}\n{page_text}".lower()
+    if any(marker in combined for marker in _BOT_BLOCK_MARKERS):
+        return False
+    if status_code == 404:
+        return True
+    title_match = re.search(r"<title[^>]*>(.*?)</title>", html_text or "", flags=re.IGNORECASE | re.DOTALL)
+    title_lower = (title_match.group(1) if title_match else "").lower()
+    if any(marker in title_lower for marker in _REMOVED_PRODUCT_MARKERS):
+        return True
+    page_lower = (page_text or "").lower()
+    return any(marker in page_lower for marker in _REMOVED_PRODUCT_MARKERS)
+
+
 def is_blocked_or_error_page(
     html_text: str, page_text: str, status_code: int | None = None
 ) -> tuple[bool, str]:
@@ -461,29 +511,12 @@ def is_blocked_or_error_page(
         return True, f"http_{status_code}"
 
     combined = f"{html_text}\n{page_text}".lower()
-    block_markers = (
-        "sorry! something went wrong",
-        "dogs of amazon",
-        "to discuss automated access",
-        "enter the characters you see below",
-        "type the characters you see in this image",
-        "robot check",
-        "api-services-support@amazon.com",
-        "verify you are human",
-        "cf-turnstile",
-        "just a moment...",
-        "attention required! | cloudflare",
-        "checking your browser",
-        "enable javascript and cookies to continue",
-        "access denied",
-        "request blocked",
-        "you have been blocked",
-        "pardon our interruption",
-        "403 forbidden",
-    )
-    for marker in block_markers:
+    for marker in _BOT_BLOCK_MARKERS:
         if marker in combined:
             return True, f"marker:{marker}"
+
+    if _is_removed_product_page(html_text, page_text, status_code=status_code):
+        return False, "not_found"
 
     if len(page_text.strip()) < 250:
         return True, "empty_or_short_page"
@@ -509,13 +542,22 @@ class BrowserFetcher:
             return None
         try:
             self._pw = sync_playwright().start()
-            self._browser = self._pw.chromium.launch(
-                headless=True,
-                args=[
-                    "--disable-blink-features=AutomationControlled",
-                    "--disable-http2",
-                ],
-            )
+            try:
+                self._browser = self._pw.chromium.launch(
+                    headless=True,
+                    channel="chrome",
+                    args=[
+                        "--disable-blink-features=AutomationControlled",
+                    ],
+                )
+            except Exception:
+                self._browser = self._pw.chromium.launch(
+                    headless=True,
+                    args=[
+                        "--disable-blink-features=AutomationControlled",
+                        "--disable-http2",
+                    ],
+                )
             self._context = self._browser.new_context(
                 user_agent=BROWSER_UA,
                 viewport={"width": 1366, "height": 900},
@@ -528,21 +570,36 @@ class BrowserFetcher:
             self._unavailable = True
             return None
 
-    def fetch_html(self, url: str, slow_site: bool = False) -> str | None:
-        """Render a web page in headless Chromium and return HTML content."""
+    def fetch_html(
+        self, url: str, slow_site: bool = False, wait_selector: str | None = None
+    ) -> str | None:
+        """Render a web page in headless Chromium (blocking heavy assets) and return HTML content."""
         ctx = self._ensure_context()
         if ctx is None:
             return None
         page = ctx.new_page()
-        timeout_ms = 30000
-        settle_ms = 5000 if slow_site else 3000
+        timeout_ms = 18000 if slow_site else 16000
+        settle_ms = 2200 if slow_site else 1500
         try:
+            page.route(
+                "**/*",
+                lambda route: route.abort()
+                if route.request.resource_type in ("image", "media", "font")
+                else route.continue_(),
+            )
             resp = page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
             status_code = resp.status if resp is not None else None
+            if wait_selector:
+                try:
+                    page.wait_for_selector(wait_selector, timeout=5000)
+                except Exception:
+                    pass
             page.wait_for_timeout(settle_ms)
             content = page.content()
             soup = BeautifulSoup(content, "html.parser")
             text = soup.get_text(" ", strip=True)
+            if _is_removed_product_page(content, text, status_code=status_code):
+                return content
             blocked, reason = is_blocked_or_error_page(content, text, status_code=status_code)
             if blocked:
                 print(f"[WARN] Bot/error page detected on {url} ({reason}); skipping.")
@@ -720,36 +777,212 @@ def _is_valid_pdf_bytes(raw: bytes | None) -> bool:
     return bool(raw) and len(raw) >= 10000 and raw[:5] == b"%PDF-"
 
 
+def _load_pdf_ocr_cache() -> dict[str, str]:
+    """Load cached Gemini Vision PDF OCR transcripts keyed by uppercase SHA256."""
+    if not PDF_OCR_CACHE_FILE.exists():
+        return {}
+    try:
+        data = json.loads(PDF_OCR_CACHE_FILE.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return {str(k).upper(): str(v) for k, v in data.items() if k and v}
+    except Exception:
+        pass
+    return {}
+
+
+def _save_pdf_ocr_cache(cache: dict[str, str]) -> None:
+    """Persist PDF OCR transcripts locally under logs/ to avoid redundant Gemini calls."""
+    if not cache:
+        return
+    try:
+        PDF_OCR_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        PDF_OCR_CACHE_FILE.write_text(
+            json.dumps(cache, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+    except Exception:
+        pass
+
+
+def _ocr_pdf_with_gemini(pdf_bytes: bytes, label: str = "") -> str:
+    """Use free Gemini Vision (gemini-3.5-flash-lite) to transcribe a scanned-image PDF flyer."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key or not _is_valid_pdf_bytes(pdf_bytes) or len(pdf_bytes) > 8_000_000:
+        return ""
+    endpoint = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        "gemini-3.5-flash-lite:generateContent"
+    )
+    prompt = (
+        "Transcribe ALL text and numbers from this QNB Egypt installment flyer accurately. "
+        "Include merchant/store names, installment tenures in months (e.g. 6, 12, 18, 24), "
+        "interest rate %, administrative fee %, down payment %, eligible credit cards, "
+        "offer validity/expiry dates, branches vs online details, and any SMS activation code (e.g. 1177). "
+        "Do not guess values that are not shown."
+    )
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt},
+                    {
+                        "inline_data": {
+                            "mime_type": "application/pdf",
+                            "data": base64.b64encode(pdf_bytes).decode("ascii"),
+                        }
+                    },
+                ]
+            }
+        ],
+        "generationConfig": {"temperature": 0.1, "maxOutputTokens": 2048},
+    }
+    try:
+        resp = requests.post(
+            endpoint,
+            params={"key": api_key},
+            json=payload,
+            timeout=35,
+        )
+        if resp.status_code != 200:
+            print(f"[INFO] Gemini PDF OCR HTTP {resp.status_code} for {label or 'flyer'}.")
+            return ""
+        data = resp.json()
+        parts = (
+            data.get("candidates", [{}])[0]
+            .get("content", {})
+            .get("parts", [])
+        )
+        transcript = "\n".join(str(p.get("text") or "") for p in parts if isinstance(p, dict)).strip()
+        if transcript:
+            print(f"[INFO] Gemini Vision OCR read {len(transcript)} chars from scanned PDF {label or 'flyer'}.")
+        return transcript
+    except Exception as exc:
+        print(f"[INFO] Gemini PDF OCR skipped for {label or 'flyer'}: {exc}")
+        return ""
+
+
+def _decode_pdf_bytes_with_ocr(
+    raw: bytes,
+    label: str = "",
+    ocr_cache: dict[str, str] | None = None,
+) -> tuple[str, str]:
+    """Extract text from valid PDF bytes, falling back to Gemini Vision OCR for scanned PDFs."""
+    sha = hashlib.sha256(raw).hexdigest().upper()
+    text = ""
+    try:
+        text = extract_pdf_text(raw)
+    except Exception as exc:
+        print(f"[WARN] PDF parse failed for {label or 'document'}: {exc}")
+        text = ""
+    if len(text.strip()) < 80:
+        if ocr_cache is not None and sha in ocr_cache:
+            return ocr_cache[sha], sha
+        ocr_text = _ocr_pdf_with_gemini(raw, label=label)
+        if ocr_text:
+            if ocr_cache is not None:
+                ocr_cache[sha] = ocr_text
+            return ocr_text, sha
+    return text, sha
+
+
 def fetch_pdf_bytes_and_text(
     session: requests.Session,
     browser: BrowserFetcher,
     url: str,
+    ocr_cache: dict[str, str] | None = None,
 ) -> tuple[str, str | None]:
-    """Fetch raw PDF bytes, compute SHA256 hex digest, and extract PDF text."""
-    try:
-        resp = session.get(url, timeout=20, allow_redirects=True)
-        if resp.status_code not in (403, 429, 500, 502, 503, 504):
-            resp.raise_for_status()
-            if _is_valid_pdf_bytes(resp.content):
-                sha = hashlib.sha256(resp.content).hexdigest().upper()
-                try:
-                    return extract_pdf_text(resp.content), sha
-                except Exception:
-                    return "", sha
-    except Exception as exc:
-        print(f"[INFO] Direct PDF fetch failed for {url} ({exc}); trying headless browser.")
+    """Fetch raw PDF bytes, compute SHA256 hex digest, and extract PDF text (with scanned-PDF OCR fallback)."""
+    for attempt in range(2):
+        try:
+            resp = session.get(url, timeout=20, allow_redirects=True)
+            if resp.status_code not in (403, 429, 500, 502, 503, 504):
+                resp.raise_for_status()
+                if _is_valid_pdf_bytes(resp.content):
+                    return _decode_pdf_bytes_with_ocr(
+                        resp.content, label=url.rsplit("/", 1)[-1], ocr_cache=ocr_cache
+                    )
+                if attempt == 0:
+                    time.sleep(1.5)
+                    continue
+        except Exception as exc:
+            print(f"[INFO] Direct PDF fetch failed for {url} ({exc}); trying headless browser.")
+            break
 
     fetched = browser.fetch_bytes(url)
     if fetched is not None:
         raw, _ctype = fetched
         if _is_valid_pdf_bytes(raw):
-            sha = hashlib.sha256(raw).hexdigest().upper()
-            try:
-                return extract_pdf_text(raw), sha
-            except Exception as exc:
-                print(f"[WARN] Browser PDF parse failed for {url}: {exc}")
-                return "", sha
+            return _decode_pdf_bytes_with_ocr(
+                raw, label=url.rsplit("/", 1)[-1], ocr_cache=ocr_cache
+            )
     return "", None
+
+
+def _prefetch_single_http(url: str, timeout_sec: int = 7) -> tuple[str, tuple[str, BeautifulSoup | None, str]]:
+    """Fetch a single URL over plain HTTP inside a worker thread; mark 'needs_browser' if browser needed."""
+    sess = build_session()
+    try:
+        resp = sess.get(url, timeout=timeout_sec, allow_redirects=True)
+        if resp.status_code == 404:
+            soup = BeautifulSoup(resp.text, "html.parser")
+            return url, (soup.get_text(" ", strip=True), soup, "not_found")
+        if resp.status_code in (403, 429, 500, 502, 503, 504):
+            return url, ("", None, "needs_browser")
+        resp.raise_for_status()
+        ctype = resp.headers.get("Content-Type", "").lower()
+        if "pdf" in ctype or resp.content[:4] == b"%PDF":
+            return url, (extract_pdf_text(resp.content), None, "ok")
+        soup = BeautifulSoup(resp.text, "html.parser")
+        text = soup.get_text(" ", strip=True)
+        if _is_removed_product_page(resp.text, text, status_code=resp.status_code):
+            return url, (text, soup, "not_found")
+        blocked, _ = is_blocked_or_error_page(resp.text, text, status_code=resp.status_code)
+        if not blocked and len(text) >= 800:
+            return url, (text, soup, "ok")
+        return url, ("", None, "needs_browser")
+    except Exception:
+        return url, ("", None, "needs_browser")
+    finally:
+        try:
+            sess.close()
+        except Exception:
+            pass
+
+
+def _prefetch_domain_urls(
+    domain_urls: list[str], timeout_sec: int = 7
+) -> list[tuple[str, tuple[str, BeautifulSoup | None, str]]]:
+    """Fetch all URLs for one host sequentially with a tiny gap so we avoid per-host 429 limits."""
+    out: list[tuple[str, tuple[str, BeautifulSoup | None, str]]] = []
+    for idx, u in enumerate(domain_urls):
+        if idx > 0:
+            time.sleep(0.25)
+        out.append(_prefetch_single_http(u, timeout_sec=timeout_sec))
+    return out
+
+
+def _prefetch_http_batch(
+    urls: list[str], max_workers: int = 10, timeout_sec: int = 7
+) -> dict[str, tuple[str, BeautifulSoup | None, str]]:
+    """Concurrently prefetch plain-HTTP pages grouped by host so failed URLs skip duplicate HTTP retries."""
+    unique_urls = [u for u in dict.fromkeys(urls) if u]
+    if not unique_urls:
+        return {}
+    by_domain: dict[str, list[str]] = {}
+    for u in unique_urls:
+        host = urlparse(u).netloc.lower() or u
+        by_domain.setdefault(host, []).append(u)
+
+    cached: dict[str, tuple[str, BeautifulSoup | None, str]] = {}
+    with ThreadPoolExecutor(max_workers=min(max_workers, len(by_domain))) as pool:
+        futures = [pool.submit(_prefetch_domain_urls, d_urls, timeout_sec) for d_urls in by_domain.values()]
+        for fut in as_completed(futures):
+            try:
+                for u, result in fut.result():
+                    cached[u] = result
+            except Exception:
+                pass
+    return cached
 
 
 def fetch_document_with_status(
@@ -758,32 +991,47 @@ def fetch_document_with_status(
     url: str,
     prefer_browser_if_html_empty: bool = True,
     slow_site: bool = False,
+    http_cache: dict[str, tuple[str, BeautifulSoup | None, str]] | None = None,
 ) -> tuple[str, BeautifulSoup | None, str]:
-    """Fetch HTML or PDF and return (text, soup, status) where status is 'ok', 'blocked', or 'error'."""
-    timeout_sec = 15 if slow_site else 20
+    """Fetch HTML or PDF and return (text, soup, status) where status is 'ok', 'not_found', 'blocked', or 'error'."""
+    skip_http = False
+    if http_cache and url in http_cache:
+        c_text, c_soup, c_status = http_cache[url]
+        if c_status in ("ok", "not_found"):
+            return c_text, c_soup, c_status
+        if c_status == "needs_browser":
+            skip_http = True
+
+    timeout_sec = 8 if slow_site else 10
     saw_block = False
-    try:
-        resp = session.get(url, timeout=timeout_sec, allow_redirects=True)
-        if resp.status_code in (403, 429, 500, 502, 503, 504):
-            saw_block = True
-            print(f"[INFO] HTTP {resp.status_code} for {url}; trying headless browser.")
-        else:
-            resp.raise_for_status()
-            ctype = resp.headers.get("Content-Type", "").lower()
-            if "pdf" in ctype or resp.content[:4] == b"%PDF":
-                return extract_pdf_text(resp.content), None, "ok"
-            soup = BeautifulSoup(resp.text, "html.parser")
-            text = soup.get_text(" ", strip=True)
-            blocked, reason = is_blocked_or_error_page(resp.text, text, status_code=resp.status_code)
-            if blocked:
+    if not skip_http:
+        try:
+            resp = session.get(url, timeout=timeout_sec, allow_redirects=True)
+            if resp.status_code == 404:
+                soup = BeautifulSoup(resp.text, "html.parser")
+                return soup.get_text(" ", strip=True), soup, "not_found"
+            if resp.status_code in (403, 429, 500, 502, 503, 504):
                 saw_block = True
-                print(f"[INFO] Blocked/challenge page via HTTP ({reason}) for {url}; retrying in headless browser.")
-            elif not prefer_browser_if_html_empty or len(text) >= 800:
-                return text, soup, "ok"
+                print(f"[INFO] HTTP {resp.status_code} for {url}; trying headless browser.")
             else:
-                print(f"[INFO] Short response ({len(text)} chars) for {url}; retrying in headless browser.")
-    except Exception as exc:
-        print(f"[INFO] HTTP fetch failed for {url} ({exc}); trying headless browser.")
+                resp.raise_for_status()
+                ctype = resp.headers.get("Content-Type", "").lower()
+                if "pdf" in ctype or resp.content[:4] == b"%PDF":
+                    return extract_pdf_text(resp.content), None, "ok"
+                soup = BeautifulSoup(resp.text, "html.parser")
+                text = soup.get_text(" ", strip=True)
+                if _is_removed_product_page(resp.text, text, status_code=resp.status_code):
+                    return text, soup, "not_found"
+                blocked, reason = is_blocked_or_error_page(resp.text, text, status_code=resp.status_code)
+                if blocked:
+                    saw_block = True
+                    print(f"[INFO] Blocked/challenge page via HTTP ({reason}) for {url}; retrying in headless browser.")
+                elif not prefer_browser_if_html_empty or len(text) >= 800:
+                    return text, soup, "ok"
+                else:
+                    print(f"[INFO] Short response ({len(text)} chars) for {url}; retrying in headless browser.")
+        except Exception as exc:
+            print(f"[INFO] HTTP fetch failed for {url} ({exc}); trying headless browser.")
 
     if "/document/" in url.lower() or url.lower().endswith(".pdf"):
         fetched = browser.fetch_bytes(url)
@@ -799,6 +1047,8 @@ def fetch_document_with_status(
         decoded = raw.decode("utf-8", errors="ignore")
         soup = BeautifulSoup(decoded, "html.parser")
         text = soup.get_text(" ", strip=True)
+        if _is_removed_product_page(decoded, text):
+            return text, soup, "not_found"
         blocked, _ = is_blocked_or_error_page(decoded, text)
         if blocked:
             return "", None, "blocked"
@@ -809,6 +1059,8 @@ def fetch_document_with_status(
         return "", None, "blocked"
     soup = BeautifulSoup(html_doc, "html.parser")
     text = soup.get_text(" ", strip=True)
+    if _is_removed_product_page(html_doc, text):
+        return text, soup, "not_found"
     blocked, _ = is_blocked_or_error_page(html_doc, text)
     if blocked:
         return "", None, "blocked"
@@ -821,6 +1073,7 @@ def fetch_document(
     url: str,
     prefer_browser_if_html_empty: bool = True,
     slow_site: bool = False,
+    http_cache: dict[str, tuple[str, BeautifulSoup | None, str]] | None = None,
 ) -> tuple[str, BeautifulSoup | None]:
     """Fetch HTML or PDF via requests first, falling back to Playwright Chromium if blocked or empty."""
     text, soup, _ = fetch_document_with_status(
@@ -829,6 +1082,7 @@ def fetch_document(
         url,
         prefer_browser_if_html_empty=prefer_browser_if_html_empty,
         slow_site=slow_site,
+        http_cache=http_cache,
     )
     return text, soup
 
@@ -2192,7 +2446,7 @@ def check_egypt_extra_promos(session: requests.Session, today_cairo: str) -> lis
         "&hl=en-US&gl=EG&ceid=EG:en"
     )
     try:
-        resp = session.get(rss_url, timeout=12)
+        resp = session.get(rss_url, timeout=6)
         if not resp.ok or not resp.text:
             return []
         root = ET.fromstring(resp.text)
@@ -3623,6 +3877,29 @@ def parse_qnb_offer_text(text: str, merchant_key: str, merchant_name: str, url: 
     }
 
 
+def _download_pdf_http_only(url: str) -> bytes | None:
+    """Download valid PDF bytes over plain HTTP in a worker thread (retrying once on error stubs)."""
+    sess = build_session()
+    try:
+        for attempt in range(2):
+            resp = sess.get(url, timeout=20, allow_redirects=True)
+            if resp.status_code in (403, 429, 500, 502, 503, 504):
+                return None
+            resp.raise_for_status()
+            if _is_valid_pdf_bytes(resp.content):
+                return resp.content
+            if attempt == 0:
+                time.sleep(1.2)
+    except Exception:
+        return None
+    finally:
+        try:
+            sess.close()
+        except Exception:
+            pass
+    return None
+
+
 def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: datetime) -> dict[str, Any]:
     """Check QNB Free Installment pages & PDFs for today's active and December 2026 offers."""
     nov_qualifying: list[dict[str, Any]] = []
@@ -3682,38 +3959,62 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
                     }:
                         candidates[slug] = {"name": label or slug, "pdf_url": href}
 
-    summary_text, summary_sha = fetch_pdf_bytes_and_text(session, browser, QNB_SUMMARY_PDF_URL)
-    if summary_sha:
-        pdf_hashes["enfreeinstallment"] = summary_sha
-        pdf_urls["enfreeinstallment"] = QNB_SUMMARY_PDF_URL
-    if summary_text:
-        qnb_fetched_any = True
-        print(f"[INFO] Fetched QNB summary document ({len(summary_text)} chars).")
-
-    paymob_text, paymob_sha = fetch_pdf_bytes_and_text(session, browser, QNB_PAYMOB_PDF_URL)
-    if paymob_sha:
-        pdf_hashes["enpaymo"] = paymob_sha
-        pdf_urls["enpaymo"] = QNB_PAYMOB_PDF_URL
-    if paymob_text:
-        qnb_fetched_any = True
-        print(f"[INFO] Fetched QNB Paymob document ({len(paymob_text)} chars).")
-
-    today_date = now.astimezone(CAIRO_TZ).date()
+    pdf_tasks: list[tuple[str, str, str, str]] = [
+        ("enfreeinstallment", "enfreeinstallment", "Summary", QNB_SUMMARY_PDF_URL),
+        ("enpaymo", "enpaymo", "Paymob", QNB_PAYMOB_PDF_URL),
+    ]
     for key, info in candidates.items():
         url = info["pdf_url"]
         if url in checked_urls:
             continue
         checked_urls.add(url)
-        text, sha = fetch_pdf_bytes_and_text(session, browser, url)
         slug_key = url.rstrip("/").rsplit("/", 1)[-1]
+        pdf_tasks.append((key, slug_key, info["name"], url))
+
+    raw_pdf_map: dict[str, bytes | None] = {}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        fut_map = {pool.submit(_download_pdf_http_only, u): u for _, _, _, u in pdf_tasks}
+        for fut in as_completed(fut_map):
+            u = fut_map[fut]
+            try:
+                raw_pdf_map[u] = fut.result()
+            except Exception:
+                raw_pdf_map[u] = None
+
+    ocr_cache = _load_pdf_ocr_cache()
+    ocr_before = len(ocr_cache)
+    today_date = now.astimezone(CAIRO_TZ).date()
+
+    for key, slug_key, merchant_name, url in pdf_tasks:
+        raw = raw_pdf_map.get(url)
+        if raw is None:
+            fetched = browser.fetch_bytes(url)
+            if fetched is not None and _is_valid_pdf_bytes(fetched[0]):
+                raw = fetched[0]
+        if raw is None:
+            continue
+
+        text, sha = _decode_pdf_bytes_with_ocr(raw, label=slug_key, ocr_cache=ocr_cache)
         if sha:
             pdf_hashes[slug_key] = sha
             pdf_urls[slug_key] = url
+
+        if key == "enfreeinstallment":
+            if text:
+                qnb_fetched_any = True
+                print(f"[INFO] Fetched QNB summary document ({len(text)} chars).")
+            continue
+        if key == "enpaymo":
+            if text:
+                qnb_fetched_any = True
+                print(f"[INFO] Fetched QNB Paymob document ({len(text)} chars).")
+            continue
+
         if not text:
             continue
         qnb_fetched_any = True
         fetched_merchants.add(key)
-        parsed = parse_qnb_offer_text(text, key, info["name"], url)
+        parsed = parse_qnb_offer_text(text, key, merchant_name, url)
 
         expiry_date = None
         if parsed["expiry"] != "unknown":
@@ -3730,6 +4031,9 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
                 nov_qualifying.append(parsed)
         elif parsed["all_tenures"]:
             non_qualifying.append(parsed)
+
+    if len(ocr_cache) > ocr_before:
+        _save_pdf_ocr_cache(ocr_cache)
 
     return {
         "nov_2026_qualifying": nov_qualifying,
@@ -3825,10 +4129,11 @@ def check_store_qnb_pages(session: requests.Session, browser: BrowserFetcher, no
     non_qualifying: list[dict[str, Any]] = []
     active_by_store: dict[str, dict[str, Any]] = {}
     today_date = now.astimezone(CAIRO_TZ).date()
+    http_cache = _prefetch_http_batch([cfg["url"] for cfg in STORE_QNB_OFFER_PAGES.values()], max_workers=6)
 
     for store_key, cfg in STORE_QNB_OFFER_PAGES.items():
         url = cfg["url"]
-        text, _ = fetch_document(session, browser, url)
+        text, _ = fetch_document(session, browser, url, http_cache=http_cache)
         if not text:
             continue
         qnb_snippet = extract_qnb_context(text)
@@ -3891,7 +4196,7 @@ def check_qnb_news_announcements(session: requests.Session) -> list[dict[str, st
 
     for feed_url in feeds:
         try:
-            resp = session.get(feed_url, timeout=15)
+            resp = session.get(feed_url, timeout=6)
             resp.raise_for_status()
             root = ET.fromstring(resp.content)
         except Exception as exc:
@@ -4186,6 +4491,8 @@ def parse_nbe_portal_table_html(
             non_qualifying.append(parsed)
 
     sorted_rows = sorted(set(target_rows))
+    if not sorted_rows:
+        return qualifying, non_qualifying, ""
     rows_hash = hashlib.sha256("\n".join(sorted_rows).encode("utf-8")).hexdigest().upper()
     return qualifying, non_qualifying, rows_hash
 
@@ -4203,7 +4510,7 @@ def check_nbe_offers(
 
     for page_key, cfg in NBE_PORTAL_PAGES.items():
         url = cfg["url"]
-        raw_html = browser.fetch_html(url, slow_site=True)
+        raw_html = browser.fetch_html(url, slow_site=True, wait_selector="table tr")
         if not raw_html:
             continue
         fetched_any = True
@@ -4235,10 +4542,11 @@ def check_store_nbe_pages(
     non_qualifying: list[dict[str, Any]] = []
     active_by_store: dict[str, dict[str, Any]] = {}
     fetched_any = False
+    http_cache = _prefetch_http_batch([cfg["url"] for cfg in STORE_NBE_OFFER_PAGES.values()], max_workers=6)
 
     for store_key, cfg in STORE_NBE_OFFER_PAGES.items():
         url = cfg["url"]
-        text, _ = fetch_document(session, browser, url)
+        text, _ = fetch_document(session, browser, url, http_cache=http_cache)
         if not text:
             continue
         fetched_any = True
@@ -4268,6 +4576,9 @@ def check_store_nbe_pages(
     }
 
 
+_EMPTY_SHA256 = "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+
+
 def detect_nbe_page_changes(
     prev_seen_offers: dict[str, Any],
     curr_page_hashes: dict[str, str],
@@ -4275,7 +4586,11 @@ def detect_nbe_page_changes(
     """Compare NBE table hashes against baseline; seed silently on first run and alert on changes."""
     prev_raw = prev_seen_offers.get("nbe_page_hashes") if isinstance(prev_seen_offers, dict) else {}
     prev_hashes: dict[str, str] = (
-        {str(k): str(v).upper() for k, v in prev_raw.items() if k and v}
+        {
+            str(k): str(v).upper()
+            for k, v in prev_raw.items()
+            if k and v and k in NBE_PORTAL_PAGES and str(v).upper() != _EMPTY_SHA256
+        }
         if isinstance(prev_raw, dict)
         else {}
     )
@@ -4333,7 +4648,7 @@ def check_nbe_news_announcements(session: requests.Session) -> list[dict[str, st
 
     for feed_url in feeds:
         try:
-            resp = session.get(feed_url, timeout=15)
+            resp = session.get(feed_url, timeout=6)
             resp.raise_for_status()
             root = ET.fromstring(resp.content)
         except Exception as exc:
@@ -4708,9 +5023,27 @@ def inspect_product_url(
     url: str,
     slow_site: bool = False,
     is_verified_direct: bool = False,
+    http_cache: dict[str, tuple[str, BeautifulSoup | None, str]] | None = None,
 ) -> dict[str, Any]:
     """Inspect a single product URL for valid PS5 Slim Disc 1TB model, price, and stock."""
-    page_text, soup, fetch_status = fetch_document_with_status(session, browser, url, slow_site=slow_site)
+    page_text, soup, fetch_status = fetch_document_with_status(
+        session, browser, url, slow_site=slow_site, http_cache=http_cache
+    )
+    if fetch_status == "not_found":
+        return {
+            "store_name": store_name,
+            "url": url,
+            "reachable": True,
+            "fetch_status": "ok",
+            "model": "Listing removed (Product Not Found)",
+            "valid_model": False,
+            "in_stock": False,
+            "stock_channel": "Out of stock",
+            "price_egp": None,
+            "price_sources": {"json_ld": None, "meta": None, "dom": None},
+            "is_new_ad": False,
+            "evidence_note": "product_not_found",
+        }
     if soup is None or not page_text or fetch_status != "ok":
         return {
             "store_name": store_name,
@@ -4734,11 +5067,27 @@ def inspect_product_url(
     products = extract_json_ld_products(soup)
     price_sources = extract_price_sources(soup, page_text, products)
     price_egp = extract_price_egp(soup, page_text, products)
-    if price_egp is None:
+    # Only render again in Chromium if price was missing on a plain-HTTP hit (don't double-render pages already rendered by BrowserFetcher).
+    if price_egp is None and (http_cache is None or (url in http_cache and http_cache[url][2] == "ok")):
         html_doc = browser.fetch_html(url, slow_site=slow_site)
         if html_doc:
             soup = BeautifulSoup(html_doc, "html.parser")
             page_text = soup.get_text(" ", strip=True)
+            if _is_removed_product_page(html_doc, page_text):
+                return {
+                    "store_name": store_name,
+                    "url": url,
+                    "reachable": True,
+                    "fetch_status": "ok",
+                    "model": "Listing removed (Product Not Found)",
+                    "valid_model": False,
+                    "in_stock": False,
+                    "stock_channel": "Out of stock",
+                    "price_egp": None,
+                    "price_sources": {"json_ld": None, "meta": None, "dom": None},
+                    "is_new_ad": False,
+                    "evidence_note": "product_not_found",
+                }
             title = soup.title.get_text(" ", strip=True) if soup.title else title
             h1 = soup.find("h1")
             h1_text = h1.get_text(" ", strip=True) if h1 else h1_text
@@ -4834,6 +5183,8 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
         "playstation 4",
         "playstation-4",
         "playstation4",
+        "play-station-4",
+        "play station 4",
         "digital-console",
         "digital console",
         "refurbished",
@@ -4875,6 +5226,7 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
         "lunchbox",
         "fc-27",
         "fc24",
+        "fifa",
         "fifa-",
         "call-of-duty",
         "wolverine",
@@ -4946,11 +5298,16 @@ def discover_search_candidates_with_status(
     exclude_urls: set[str],
     slow_site: bool = False,
     max_candidates: int = 8,
+    http_cache: dict[str, tuple[str, BeautifulSoup | None, str]] | None = None,
 ) -> tuple[bool, list[str], str]:
     """Fetch a store search/catalog page and return (reachable, scored candidate URLs, fetch_status)."""
-    page_text, soup, fetch_status = fetch_document_with_status(session, browser, search_url, slow_site=slow_site)
-    if soup is None or not page_text or fetch_status != "ok":
+    page_text, soup, fetch_status = fetch_document_with_status(
+        session, browser, search_url, slow_site=slow_site, http_cache=http_cache
+    )
+    if soup is None or not page_text or fetch_status not in ("ok", "not_found"):
         return False, [], fetch_status
+    if fetch_status == "not_found":
+        return True, [], "ok"
 
     seen: set[str] = {u.split("#")[0] for u in exclude_urls}
     scored: list[tuple[int, str]] = []
@@ -5012,10 +5369,27 @@ def check_stores(
     """Inspect every target store via direct product URL, saved URL, and live store search/category pages."""
     results: dict[str, dict[str, Any]] = {}
     prev_stock = prev_stock or {}
+
+    initial_urls: list[str] = []
+    for store_key, cfg in TARGET_STORES.items():
+        search_urls_cfg = list(cfg.get("search_urls") or ([cfg["search_url"]] if cfg.get("search_url") else []))
+        search_norm_cfg = {u.split("#")[0] for u in search_urls_cfg}
+        if cfg.get("direct_url"):
+            initial_urls.append(cfg["direct_url"])
+        saved_url = (prev_stock.get(store_key) or {}).get("url")
+        if saved_url and saved_url.split("#")[0] not in search_norm_cfg:
+            initial_urls.append(saved_url)
+        for s_url in search_urls_cfg:
+            initial_urls.append(s_url)
+    http_cache = _prefetch_http_batch(initial_urls, max_workers=10, timeout_sec=7)
+    http_ok_count = sum(1 for _, _, st in http_cache.values() if st in ("ok", "not_found"))
+    print(f"[INFO] Parallel HTTP prefetch succeeded for {http_ok_count}/{len(set(initial_urls))} store URLs.")
+
     for store_key, cfg in TARGET_STORES.items():
         slow_site = bool(cfg.get("slow_site"))
         direct_url = cfg.get("direct_url")
         search_urls = list(cfg.get("search_urls") or ([cfg["search_url"]] if cfg.get("search_url") else []))
+        search_norm_set = {u.split("#")[0] for u in search_urls}
         saved_url = (prev_stock.get(store_key) or {}).get("url")
 
         inspected: list[dict[str, Any]] = []
@@ -5031,28 +5405,48 @@ def check_stores(
                     direct_url,
                     slow_site=slow_site,
                     is_verified_direct=True,
+                    http_cache=http_cache,
                 )
             )
 
-        if saved_url and saved_url.split("#")[0] not in exclude:
+        direct_in_stock = any(
+            item.get("valid_model") and item.get("in_stock") and item.get("price_egp") is not None
+            for item in inspected
+        )
+        if saved_url and saved_url.split("#")[0] not in exclude and saved_url.split("#")[0] not in search_norm_set:
             exclude.add(saved_url.split("#")[0])
-            item = inspect_product_url(
-                session,
-                browser,
-                store_key,
-                cfg["name"],
-                saved_url,
-                slow_site=slow_site,
-                is_verified_direct=False,
-            )
-            inspected.append(item)
+            if (not direct_in_stock) or (http_cache.get(saved_url, ("", None, ""))[2] in ("ok", "not_found")):
+                item = inspect_product_url(
+                    session,
+                    browser,
+                    store_key,
+                    cfg["name"],
+                    saved_url,
+                    slow_site=slow_site,
+                    is_verified_direct=False,
+                    http_cache=http_cache,
+                )
+                inspected.append(item)
+
+        already_in_stock = any(
+            item.get("valid_model") and item.get("in_stock") and item.get("price_egp") is not None
+            for item in inspected
+        )
 
         search_reachable = False
         saw_search_block = False
         candidate_urls: list[str] = []
         for s_url in search_urls:
+            if already_in_stock and (http_cache.get(s_url, ("", None, ""))[2] != "ok"):
+                continue
             s_ok, extra_urls, s_status = discover_search_candidates_with_status(
-                session, browser, s_url, exclude_urls=exclude, slow_site=slow_site, max_candidates=8
+                session,
+                browser,
+                s_url,
+                exclude_urls=exclude,
+                slow_site=slow_site,
+                max_candidates=8,
+                http_cache=http_cache,
             )
             if s_ok:
                 search_reachable = True
@@ -5064,9 +5458,22 @@ def check_stores(
                     exclude.add(clean_u)
                     candidate_urls.append(u)
 
-        for candidate_url in candidate_urls[:8]:
+        cand_subset = candidate_urls[:3]
+        if cand_subset:
+            cand_http_cache = _prefetch_http_batch(cand_subset, max_workers=6, timeout_sec=7)
+            http_cache.update(cand_http_cache)
+
+        for candidate_url in cand_subset:
+            if already_in_stock and (http_cache.get(candidate_url, ("", None, ""))[2] not in ("ok", "not_found")):
+                continue
             cand_item = inspect_product_url(
-                session, browser, store_key, cfg["name"], candidate_url, slow_site=slow_site
+                session,
+                browser,
+                store_key,
+                cfg["name"],
+                candidate_url,
+                slow_site=slow_site,
+                http_cache=http_cache,
             )
             is_diff_from_direct = bool(direct_url) and (candidate_url.split("#")[0] != direct_url.split("#")[0])
             is_diff_from_saved = (not saved_url) or (candidate_url.split("#")[0] != saved_url.split("#")[0])
@@ -5457,10 +5864,17 @@ def run_health_watchdog(state: dict[str, Any], stores: dict[str, dict[str, Any]]
 
 
 def main() -> int:
-    """Run the cloud fallback check unless the laptop heartbeat is recent."""
+    """Run the unified monitor (--local on laptop with full access, or cloud fallback)."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
     load_dotenv(REPO_ROOT / ".env")
 
     parser = argparse.ArgumentParser(description="PS5 Slim & QNB Hybrid Monitor")
+    parser.add_argument("--local", action="store_true", help="Run as primary local laptop check (updates laptop heartbeat and enforces all store watchdogs)")
     parser.add_argument("--force", action="store_true", help="Ignore 70-minute laptop heartbeat skip")
     parser.add_argument("--notify-status", action="store_true", help="Send a fresh status summary to Telegram after checking")
     parser.add_argument("--test-telegram", action="store_true", help="Send a Telegram connection test ping")
@@ -5582,12 +5996,13 @@ def main() -> int:
             )
         return 0
 
+    run_started_mono = time.monotonic()
     now = utc_now()
     today_cairo = now.astimezone(CAIRO_TZ).strftime("%Y-%m-%d")
     state = load_state()
 
     last_hb = parse_utc(state.get("last_laptop_heartbeat"))
-    if not args.force and last_hb is not None and (now - last_hb) < HEARTBEAT_MAX_AGE:
+    if not args.force and not args.local and last_hb is not None and (now - last_hb) < HEARTBEAT_MAX_AGE:
         print("Laptop is active, skipping cloud check")
         return 0
 
@@ -6080,7 +6495,7 @@ def main() -> int:
         state,
         audit_report.get("blocked_stores") or [],
         today_cairo,
-        ignore_cloud_blocked=True,
+        ignore_cloud_blocked=(not args.local),
     )
     if store_failure_warnings:
         alerts_to_send.append(
@@ -6158,10 +6573,19 @@ def main() -> int:
     state["previous_check_timestamp"] = prev_state.get("last_run_timestamp")
     state["last_changes"] = changes
     state["has_changes_from_previous"] = bool(changes)
-    state["last_run_source"] = "github"
+    state["last_run_source"] = "laptop" if args.local else "github"
+    if args.local:
+        state["last_laptop_heartbeat"] = format_utc(now)
     state["last_run_timestamp"] = format_utc(now)
     maybe_send_daily_checkin(state, now, alerts_sent_today=bool(alerts_to_send or photo_alerts_to_send))
     save_state(state)
+    elapsed_sec = time.monotonic() - run_started_mono
+    in_stock_count = sum(1 for v in stores.values() if isinstance(v, dict) and v.get("in_stock"))
+    print(
+        f"[DONE] source={state['last_run_source']} elapsed={elapsed_sec:.1f}s "
+        f"in_stock={in_stock_count}/{len(stores)} qnb_pdfs={len(qnb.get('pdf_hashes') or {})} "
+        f"nbe_hashes={len(nbe_data.get('page_hashes') or {})}"
+    )
     if args.notify_status:
         send_telegram_message(format_status_message(state, force_full=False, now=now))
     return 0

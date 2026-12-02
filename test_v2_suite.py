@@ -1057,7 +1057,70 @@ def main() -> None:
     assert "last_laptop_heartbeat" in wf_src and "lhb > ohb" in wf_src
     print("[PASS] Case 29: Strict %PDF- flyer guard, Phase 2 error suppression & cloud laptop-heartbeat guard")
 
-    print("ALL 29 V2.18 VERIFICATION CASES PASSED.")
+    # 30. V3.0 Unified Engine: removed-product handling, Gemini Vision OCR fallback & cache, NBE empty hash guard, & local runner wiring
+    dubai_404_html = "<html><head><title>Product Not Found | Dubai Phone - Dubai Phone</title></head><body>Page Not Found</body></html>"
+    assert monitor._is_removed_product_page(dubai_404_html, "Page Not Found", status_code=200) is True
+    assert monitor._is_removed_product_page("<html><body>HTTP 404</body></html>", "404", status_code=404) is True
+    assert monitor._is_removed_product_page("<html><body>Verify you are human</body></html>", "Verify you are human", status_code=403) is False
+    assert monitor.is_blocked_or_error_page(dubai_404_html, "Page Not Found", status_code=200) == (False, "not_found")
+
+    class _Fake404Sess:
+        def get(self, url, **kwargs):
+            class _R:
+                pass
+            r = _R()
+            r.status_code = 200
+            r.text = dubai_404_html
+            r.content = dubai_404_html.encode("utf-8")
+            r.headers = {"Content-Type": "text/html"}
+            r.raise_for_status = lambda: None
+            return r
+
+    not_found_res = monitor.inspect_product_url(
+        _Fake404Sess(), _NoopBrowser(), "dubai_phone", "Dubai Phone", "https://www.dubaiphone.net/en/shop/removed"
+    )
+    assert not_found_res["reachable"] is True
+    assert not_found_res["fetch_status"] == "ok"
+    assert not_found_res["valid_model"] is False
+    assert not_found_res["in_stock"] is False
+
+    # Verify Gemini OCR fallback & SHA256 cache on scanned PDF (< 80 extracted chars)
+    orig_extract = monitor.extract_pdf_text
+    orig_ocr = monitor._ocr_pdf_with_gemini
+    ocr_calls: list[str] = []
+    try:
+        monitor.extract_pdf_text = lambda raw: ""
+        monitor._ocr_pdf_with_gemini = lambda raw, label="": (
+            ocr_calls.append(label) or "Dubai Phone 18 months 0% interest 0% admin fee 0% down payment Visa Platinum valid until December 31, 2026"
+        )
+        ocr_cache: dict[str, str] = {}
+        txt1, sha1 = monitor.fetch_pdf_bytes_and_text(
+            _FakePdfSess(real_pdf_bytes), _NoopBrowser(), "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/endubaiphone", ocr_cache=ocr_cache
+        )
+        assert "18 months" in txt1 and len(ocr_calls) == 1
+        assert sha1 in ocr_cache
+        txt2, sha2 = monitor.fetch_pdf_bytes_and_text(
+            _FakePdfSess(real_pdf_bytes), _NoopBrowser(), "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/endubaiphone", ocr_cache=ocr_cache
+        )
+        assert txt2 == txt1 and sha2 == sha1 and len(ocr_calls) == 1, "Second call should hit SHA256 OCR cache"
+    finally:
+        monitor.extract_pdf_text = orig_extract
+        monitor._ocr_pdf_with_gemini = orig_ocr
+
+    # Empty/non-matching NBE portal rows should return empty hash "" (never empty-string SHA256)
+    _, _, empty_nbe_hash = monitor.parse_nbe_portal_table_html(
+        "<html><body><table><tr><td>Rizkalla</td><td>3% discount</td></tr></table></body></html>",
+        "https://www.nbe.com.eg/test",
+        monitor.date(2026, 12, 2),
+    )
+    assert empty_nbe_hash == ""
+
+    assert ".venv\\Scripts\\python.exe" in local_check_src
+    assert '"monitor.py"), "--local"' in local_check_src
+    assert 'parser.add_argument("--local"' in Path("monitor.py").read_text(encoding="utf-8")
+    print("[PASS] Case 30: Removed-product handling, Gemini PDF OCR + cache, NBE empty-hash guard & unified local runner")
+
+    print("ALL 30 V3.0 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":
