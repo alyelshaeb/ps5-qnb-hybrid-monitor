@@ -183,9 +183,9 @@
       "model": "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1Y Warranty",
       "price_egp": 48999.0,
       "url": "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
-      "lowest_seen_price_egp": 48499,
+      "lowest_seen_price_egp": 48499.0,
       "last_price_drop_alerted_egp": null,
-      "in_stock": false,
+      "in_stock": true,
       "last_alerted_key": null,
       "nbe_last_alerted_key": null,
       "early_stock_alerted_key": "games2egypt:48999"
@@ -272,24 +272,30 @@
         "date": "2026-12-02",
         "price_egp": 48500
       }
+    ],
+    "games2egypt": [
+      {
+        "date": "2026-12-02",
+        "price_egp": 48999
+      }
     ]
   },
   "consecutive_store_failures": {
-    "dubai_phone": 6,
+    "dubai_phone": 7,
     "vodafone_egypt": 0,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
     "amazon_eg": 0,
-    "noon_eg": 5,
+    "noon_eg": 6,
     "cairo_sales": 0,
     "games2egypt": 0,
-    "games_world_eg": 5,
+    "games_world_eg": 6,
     "elghazawy": 0,
     "raneen": 0,
     "miami_center": 0,
-    "carrefour_eg": 5
+    "carrefour_eg": 6
   },
   "store_failure_alerted_date": {
     "amazon_eg": "2026-11-30",
@@ -299,17 +305,20 @@
     "dubai_phone": "2026-12-02",
     "carrefour_eg": "2026-12-02"
   },
-  "previous_check_timestamp": "2026-12-02T08:20:49Z",
+  "previous_check_timestamp": "2026-12-02T08:50:45Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "Games2Egypt: back IN STOCK — 48,999 EGP"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-02T08:56:13Z",
+    "audited_at_utc": "2026-12-02T09:26:37Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
-      "dubai_phone"
+      "dubai_phone",
+      "games2egypt"
     ],
     "corrections_made": [
       "Dubai Phone: Phase 2 hit block during re-verify; kept previous verified status",
@@ -325,5 +334,5 @@
   },
   "last_laptop_heartbeat": "2026-12-02T05:11:05Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-02T08:50:45Z"
+  "last_run_timestamp": "2026-12-02T09:21:09Z"
 }
