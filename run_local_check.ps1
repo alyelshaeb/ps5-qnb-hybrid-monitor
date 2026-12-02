@@ -672,18 +672,22 @@ if ($TriggerReason -eq "OnUnlock") {
     }
 }
 
-# Single-instance guard so overlapping OnUnlock/Hourly/Manual triggers cannot collide.
+# Single-instance guard so overlapping OnUnlock/Hourly/Manual triggers cannot collide,
+# while recovering automatically if a previous run was killed mid-sleep.
 if (Test-Path $LockFile) {
     try {
+        $lockItem = Get-Item -Path $LockFile -ErrorAction Stop
+        $lockAgeMinutes = ((Get-Date) - $lockItem.LastWriteTime).TotalMinutes
         $existingPidRaw = (Get-Content -Path $LockFile -Raw -Encoding UTF8).Trim()
         $existingPid = 0
         if ([int]::TryParse($existingPidRaw, [ref]$existingPid) -and $existingPid -ne $PID) {
             $existingProc = Get-Process -Id $existingPid -ErrorAction SilentlyContinue
-            if ($existingProc) {
+            if ($existingProc -and ($existingProc.ProcessName -match '^(powershell|pwsh)$') -and ($lockAgeMinutes -lt 25)) {
                 Write-Log "Another run_local_check.ps1 instance (PID $existingPid) is already running; skipping duplicate run."
                 exit 0
             }
         }
+        Write-Log "Stale local_check.lock detected (PID $existingPid, age $([math]::Round($lockAgeMinutes, 1))m); recovering automatically."
     } catch {}
 }
 [System.IO.File]::WriteAllText($LockFile, [string]$PID, (New-Object System.Text.UTF8Encoding($false)))

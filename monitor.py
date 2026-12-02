@@ -1607,6 +1607,99 @@ def _lookup_espn_sports_today(query: str, headers: dict[str, str]) -> list[str]:
     return matched_lines or all_today[:6]
 
 
+def _search_tavily(query: str) -> str:
+    """Query Tavily Search API (free tier) when TAVILY_API_KEY is configured."""
+    key = os.environ.get("TAVILY_API_KEY", "").strip()
+    if not key or not query:
+        return ""
+    try:
+        r = requests.post(
+            "https://api.tavily.com/search",
+            json={
+                "api_key": key,
+                "query": query,
+                "search_depth": "basic",
+                "include_answer": True,
+                "max_results": 4,
+            },
+            timeout=5,
+        )
+        if not r.ok:
+            return ""
+        data = r.json() or {}
+        parts: list[str] = []
+        ans = str(data.get("answer") or "").strip()
+        if ans:
+            parts.append(f"Live Search Answer: {ans[:500]}")
+        snippets: list[str] = []
+        for item in (data.get("results") or [])[:3]:
+            if not isinstance(item, dict):
+                continue
+            title = str(item.get("title") or "").strip()
+            content = re.sub(r"\s+", " ", str(item.get("content") or "")).strip()[:220]
+            if title and content:
+                snippets.append(f"{title}: {content}")
+            elif content:
+                snippets.append(content)
+        if snippets:
+            parts.append("Sources: " + " | ".join(snippets))
+        return " | ".join(parts)
+    except Exception:
+        return ""
+
+
+def _search_serper(query: str) -> str:
+    """Query Serper Google Search API (free tier) when SERPER_API_KEY is configured."""
+    key = os.environ.get("SERPER_API_KEY", "").strip()
+    if not key or not query:
+        return ""
+    try:
+        r = requests.post(
+            "https://google.serper.dev/search",
+            headers={"X-API-KEY": key, "Content-Type": "application/json"},
+            json={"q": query, "gl": "eg", "hl": "en", "num": 4},
+            timeout=5,
+        )
+        if not r.ok:
+            return ""
+        data = r.json() or {}
+        parts: list[str] = []
+        ab = data.get("answerBox") or {}
+        if isinstance(ab, dict):
+            ab_txt = str(ab.get("answer") or ab.get("snippet") or ab.get("title") or "").strip()
+            if ab_txt:
+                parts.append(f"Answer Box: {ab_txt[:400]}")
+        kg = data.get("knowledgeGraph") or {}
+        if isinstance(kg, dict):
+            kg_title = str(kg.get("title") or "").strip()
+            kg_type = str(kg.get("type") or "").strip()
+            kg_desc = str(kg.get("description") or "").strip()
+            if kg_title and kg_desc:
+                kg_hdr = f"{kg_title} ({kg_type})" if kg_type else kg_title
+                parts.append(f"{kg_hdr}: {kg_desc[:300]}")
+        sr = data.get("sportsResults") or {}
+        if isinstance(sr, dict):
+            sr_title = str(sr.get("title") or "").strip()
+            sr_game = str(sr.get("gameSpotlight") or "").strip()
+            if sr_title or sr_game:
+                parts.append(f"Sports: {sr_title} {sr_game}".strip()[:300])
+        org_bits: list[str] = []
+        for item in (data.get("organic") or [])[:3]:
+            if not isinstance(item, dict):
+                continue
+            title = str(item.get("title") or "").strip()
+            snip = re.sub(r"\s+", " ", str(item.get("snippet") or "")).strip()[:200]
+            if title and snip:
+                org_bits.append(f"{title}: {snip}")
+            elif snip:
+                org_bits.append(snip)
+        if org_bits:
+            parts.append(" | ".join(org_bits))
+        return " | ".join(parts)
+    except Exception:
+        return ""
+
+
 def lookup_web_info(query: str) -> str:
     """Look up live free web information (sports fixtures, weather, FX, DDG Search, Wikipedia, Google News) for Jarvis."""
     clean_q = re.sub(r"\s+", " ", (query or "")).strip()
@@ -1747,87 +1840,109 @@ def lookup_web_info(query: str) -> str:
             except Exception:
                 pass
 
-    try:
-        r = requests.get(
-            f"https://api.duckduckgo.com/?q={requests.utils.quote(clean_q)}&format=json&no_html=1&skip_disambig=1",
-            headers=headers,
-            timeout=5,
-        )
-        if r.ok:
-            data = r.json() or {}
-            ans = (data.get("Answer") or data.get("AbstractText") or "").strip()
-            if not ans:
-                for topic in (data.get("RelatedTopics") or [])[:2]:
-                    if isinstance(topic, dict) and topic.get("Text"):
-                        ans = (ans + " " + str(topic["Text"])).strip()
-            if ans:
-                findings.append(f"Summary: {ans[:450]}")
-    except Exception:
-        pass
-
     web_q = f"{clean_q} Egypt" if ("alexandria" in q_low and "virginia" not in q_low and "egypt" not in q_low) else clean_q
     has_direct_weather_or_gold = any(
         ("3-Day Forecast" in f or "Live Gold Prices Today" in f) for f in findings
     )
     if not has_direct_weather_or_gold:
-        try:
-            r = requests.get(
-                f"https://html.duckduckgo.com/html/?q={requests.utils.quote(web_q)}",
-                headers=headers,
-                timeout=6,
-            )
-            if r.ok and r.text:
-                ddg_snips = re.findall(r'class="result__snippet"[^>]*>(.*?)</a>', r.text, flags=re.DOTALL | re.IGNORECASE)
-                clean_snips: list[str] = []
-                for raw_s in ddg_snips[:4]:
-                    txt_s = re.sub(r"<[^>]+>", " ", html.unescape(raw_s))
-                    txt_s = re.sub(r"\s+", " ", txt_s).strip()
-                    if txt_s and len(txt_s) > 20:
-                        clean_snips.append(txt_s[:240])
-                if clean_snips:
-                    findings.append("Web Search: " + " | ".join(clean_snips))
-        except Exception:
-            pass
+        paid_free_search = _search_serper(web_q) or _search_tavily(web_q)
+        if paid_free_search:
+            findings.append("Web Search: " + paid_free_search)
+        else:
+            try:
+                r = requests.get(
+                    f"https://api.duckduckgo.com/?q={requests.utils.quote(clean_q)}&format=json&no_html=1&skip_disambig=1",
+                    headers=headers,
+                    timeout=3,
+                )
+                if r.ok and getattr(r, "status_code", 200) == 200:
+                    data = r.json() or {}
+                    ans = (data.get("Answer") or data.get("AbstractText") or "").strip()
+                    if not ans:
+                        for topic in (data.get("RelatedTopics") or [])[:2]:
+                            if isinstance(topic, dict) and topic.get("Text"):
+                                ans = (ans + " " + str(topic["Text"])).strip()
+                    if ans:
+                        findings.append(f"Summary: {ans[:450]}")
+            except Exception:
+                pass
 
-        try:
-            r = requests.get(
-                f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={requests.utils.quote(clean_q)}&utf8=&format=json&srlimit=3",
-                headers=headers,
-                timeout=5,
-            )
-            if r.ok:
-                hits = ((r.json() or {}).get("query") or {}).get("search") or []
-                wiki_parts: list[str] = []
-                for h in hits[:2]:
-                    title = str(h.get("title") or "").strip()
-                    snip = re.sub(r"<[^>]+>", "", html.unescape(str(h.get("snippet") or ""))).strip()
-                    if title and snip:
-                        wiki_parts.append(f"{title}: {snip}")
-                if wiki_parts:
-                    findings.append("Wikipedia: " + " | ".join(wiki_parts))
-        except Exception:
-            pass
+            has_ddg_snips = False
+            try:
+                r = requests.get(
+                    f"https://html.duckduckgo.com/html/?q={requests.utils.quote(web_q)}",
+                    headers=headers,
+                    timeout=3.5,
+                )
+                if r.ok and getattr(r, "status_code", 200) == 200 and r.text:
+                    ddg_snips = re.findall(r'class="result__snippet"[^>]*>(.*?)</a>', r.text, flags=re.DOTALL | re.IGNORECASE)
+                    clean_snips: list[str] = []
+                    for raw_s in ddg_snips[:4]:
+                        txt_s = re.sub(r"<[^>]+>", " ", html.unescape(raw_s))
+                        txt_s = re.sub(r"\s+", " ", txt_s).strip()
+                        if txt_s and len(txt_s) > 20:
+                            clean_snips.append(txt_s[:240])
+                    if clean_snips:
+                        findings.append("Web Search: " + " | ".join(clean_snips))
+                        has_ddg_snips = True
+            except Exception:
+                pass
 
-        try:
-            r = requests.get(
-                f"https://news.google.com/rss/search?q={requests.utils.quote(clean_q)}&hl=en-US&gl=EG&ceid=EG:en",
-                headers=headers,
-                timeout=5,
-            )
-            if r.ok and r.text:
-                root = ET.fromstring(r.text)
-                news_items: list[str] = []
-                for item in root.findall("./channel/item")[:4]:
-                    t_el = item.find("title")
-                    d_el = item.find("pubDate")
-                    t_txt = (t_el.text or "").strip() if t_el is not None else ""
-                    d_txt = (d_el.text or "").strip()[:16] if d_el is not None else ""
-                    if t_txt:
-                        news_items.append(f"{t_txt} ({d_txt})" if d_txt else t_txt)
-                if news_items:
-                    findings.append("Recent News: " + "; ".join(news_items))
-        except Exception:
-            pass
+            try:
+                r = requests.get(
+                    f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={requests.utils.quote(clean_q)}&utf8=&format=json&srlimit=3",
+                    headers=headers,
+                    timeout=4,
+                )
+                if r.ok and getattr(r, "status_code", 200) == 200:
+                    hits = ((r.json() or {}).get("query") or {}).get("search") or []
+                    wiki_parts: list[str] = []
+                    top_title = ""
+                    for h in hits[:2]:
+                        title = str(h.get("title") or "").strip()
+                        if title and not top_title:
+                            top_title = title
+                        snip = re.sub(r"<[^>]+>", "", html.unescape(str(h.get("snippet") or ""))).strip()
+                        if title and snip:
+                            wiki_parts.append(f"{title}: {snip}")
+                    if top_title and not has_ddg_snips:
+                        try:
+                            rs = requests.get(
+                                f"https://en.wikipedia.org/api/rest_v1/page/summary/{requests.utils.quote(top_title.replace(' ', '_'))}",
+                                headers=headers,
+                                timeout=3,
+                            )
+                            if rs.ok and getattr(rs, "status_code", 200) == 200:
+                                extract = str((rs.json() or {}).get("extract") or "").strip()
+                                if extract:
+                                    wiki_parts.insert(0, f"{top_title} Summary: {extract[:450]}")
+                        except Exception:
+                            pass
+                    if wiki_parts:
+                        findings.append("Wikipedia: " + " | ".join(wiki_parts))
+            except Exception:
+                pass
+
+            try:
+                r = requests.get(
+                    f"https://news.google.com/rss/search?q={requests.utils.quote(clean_q)}&hl=en-US&gl=EG&ceid=EG:en",
+                    headers=headers,
+                    timeout=3,
+                )
+                if r.ok and getattr(r, "status_code", 200) == 200 and r.text:
+                    root = ET.fromstring(r.text)
+                    news_items: list[str] = []
+                    for item in root.findall("./channel/item")[:4]:
+                        t_el = item.find("title")
+                        d_el = item.find("pubDate")
+                        t_txt = (t_el.text or "").strip() if t_el is not None else ""
+                        d_txt = (d_el.text or "").strip()[:16] if d_el is not None else ""
+                        if t_txt:
+                            news_items.append(f"{t_txt} ({d_txt})" if d_txt else t_txt)
+                    if news_items:
+                        findings.append("Recent News: " + "; ".join(news_items))
+            except Exception:
+                pass
 
     if not findings:
         return "No live web results found; answer carefully from general knowledge in crisp British English and let Sir know if you are unsure."
@@ -5251,10 +5366,16 @@ def merge_stock_entry(
     }
 
 
+CLOUD_BOT_BLOCKED_STORES = frozenset(
+    {"dubai_phone", "noon_eg", "games_world_eg", "carrefour_eg", "amazon_eg"}
+)
+
+
 def update_store_failure_watchdog(
     state: dict[str, Any],
     blocked_store_keys: list[str] | set[str],
     today_cairo: str,
+    ignore_cloud_blocked: bool = False,
 ) -> list[str]:
     """Track per-store consecutive failure streaks and warn once per day at >=3 strikes."""
     blocked_set = {str(k) for k in (blocked_store_keys or []) if str(k)}
@@ -5267,6 +5388,8 @@ def update_store_failure_watchdog(
 
     warnings: list[str] = []
     for store_key, label in STORE_DISPLAY_ORDER:
+        if ignore_cloud_blocked and store_key in CLOUD_BOT_BLOCKED_STORES:
+            continue
         if store_key in blocked_set:
             new_count = int(counts.get(store_key) or 0) + 1
             counts[store_key] = new_count
@@ -5935,7 +6058,10 @@ def main() -> int:
         )
 
     store_failure_warnings = update_store_failure_watchdog(
-        state, audit_report.get("blocked_stores") or [], today_cairo
+        state,
+        audit_report.get("blocked_stores") or [],
+        today_cairo,
+        ignore_cloud_blocked=True,
     )
     if store_failure_warnings:
         alerts_to_send.append(

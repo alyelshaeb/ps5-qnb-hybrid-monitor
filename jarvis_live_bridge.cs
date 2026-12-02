@@ -343,6 +343,44 @@ public static class JarvisLiveBridge
             req.Timeout = timeoutMs;
             req.ReadWriteTimeout = timeoutMs;
             using (var resp = (HttpWebResponse)req.GetResponse())
+            {
+                if ((int)resp.StatusCode != 200) return null;
+                using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                {
+                    return sr.ReadToEnd();
+                }
+            }
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string HttpPostJson(string url, string jsonBody, Dictionary<string, string> extraHeaders, int timeoutMs)
+    {
+        try
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            var req = (HttpWebRequest)WebRequest.Create(url);
+            req.Method = "POST";
+            req.ContentType = "application/json";
+            req.UserAgent = "JarvisAssistant/1.0";
+            req.Timeout = timeoutMs;
+            req.ReadWriteTimeout = timeoutMs;
+            if (extraHeaders != null)
+            {
+                foreach (var kv in extraHeaders)
+                {
+                    req.Headers[kv.Key] = kv.Value;
+                }
+            }
+            byte[] bytes = Encoding.UTF8.GetBytes(jsonBody ?? "{}");
+            using (var stream = req.GetRequestStream())
+            {
+                stream.Write(bytes, 0, bytes.Length);
+            }
+            using (var resp = (HttpWebResponse)req.GetResponse())
             using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
             {
                 return sr.ReadToEnd();
@@ -351,6 +389,123 @@ public static class JarvisLiveBridge
         catch
         {
             return null;
+        }
+    }
+
+    private static string SearchSerper(string query, JavaScriptSerializer jss)
+    {
+        string key = (Environment.GetEnvironmentVariable("SERPER_API_KEY") ?? "").Trim();
+        if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(query)) return "";
+        try
+        {
+            string body = jss.Serialize(new Dictionary<string, object>
+            {
+                { "q", query },
+                { "gl", "eg" },
+                { "hl", "en" },
+                { "num", 4 }
+            });
+            var hdrs = new Dictionary<string, string> { { "X-API-KEY", key } };
+            string raw = HttpPostJson("https://google.serper.dev/search", body, hdrs, 5000);
+            if (string.IsNullOrEmpty(raw)) return "";
+            var obj = jss.Deserialize<Dictionary<string, object>>(raw);
+            if (obj == null) return "";
+            var parts = new List<string>();
+            if (obj.ContainsKey("answerBox") && obj["answerBox"] is Dictionary<string, object>)
+            {
+                var ab = (Dictionary<string, object>)obj["answerBox"];
+                string abTxt = "";
+                foreach (string k in new string[] { "answer", "snippet", "title" })
+                {
+                    if (ab.ContainsKey(k) && ab[k] != null && !string.IsNullOrEmpty(ab[k].ToString().Trim()))
+                    {
+                        abTxt = ab[k].ToString().Trim();
+                        break;
+                    }
+                }
+                if (!string.IsNullOrEmpty(abTxt)) parts.Add("Answer Box: " + (abTxt.Length > 400 ? abTxt.Substring(0, 400) : abTxt));
+            }
+            if (obj.ContainsKey("knowledgeGraph") && obj["knowledgeGraph"] is Dictionary<string, object>)
+            {
+                var kg = (Dictionary<string, object>)obj["knowledgeGraph"];
+                string kgTitle = kg.ContainsKey("title") && kg["title"] != null ? kg["title"].ToString().Trim() : "";
+                string kgType = kg.ContainsKey("type") && kg["type"] != null ? kg["type"].ToString().Trim() : "";
+                string kgDesc = kg.ContainsKey("description") && kg["description"] != null ? kg["description"].ToString().Trim() : "";
+                if (!string.IsNullOrEmpty(kgTitle) && !string.IsNullOrEmpty(kgDesc))
+                {
+                    string kgHdr = !string.IsNullOrEmpty(kgType) ? (kgTitle + " (" + kgType + ")") : kgTitle;
+                    parts.Add(kgHdr + ": " + (kgDesc.Length > 300 ? kgDesc.Substring(0, 300) : kgDesc));
+                }
+            }
+            if (obj.ContainsKey("organic") && obj["organic"] is System.Collections.ArrayList)
+            {
+                var org = (System.Collections.ArrayList)obj["organic"];
+                var orgBits = new List<string>();
+                for (int i = 0; i < org.Count && orgBits.Count < 3; i++)
+                {
+                    var item = org[i] as Dictionary<string, object>;
+                    if (item == null) continue;
+                    string title = item.ContainsKey("title") && item["title"] != null ? item["title"].ToString().Trim() : "";
+                    string snip = item.ContainsKey("snippet") && item["snippet"] != null ? Regex.Replace(item["snippet"].ToString(), @"\s+", " ").Trim() : "";
+                    if (snip.Length > 200) snip = snip.Substring(0, 200);
+                    if (!string.IsNullOrEmpty(title) && !string.IsNullOrEmpty(snip)) orgBits.Add(title + ": " + snip);
+                    else if (!string.IsNullOrEmpty(snip)) orgBits.Add(snip);
+                }
+                if (orgBits.Count > 0) parts.Add(string.Join(" | ", orgBits));
+            }
+            return string.Join(" | ", parts);
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
+    private static string SearchTavily(string query, JavaScriptSerializer jss)
+    {
+        string key = (Environment.GetEnvironmentVariable("TAVILY_API_KEY") ?? "").Trim();
+        if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(query)) return "";
+        try
+        {
+            string body = jss.Serialize(new Dictionary<string, object>
+            {
+                { "api_key", key },
+                { "query", query },
+                { "search_depth", "basic" },
+                { "include_answer", true },
+                { "max_results", 4 }
+            });
+            string raw = HttpPostJson("https://api.tavily.com/search", body, null, 5000);
+            if (string.IsNullOrEmpty(raw)) return "";
+            var obj = jss.Deserialize<Dictionary<string, object>>(raw);
+            if (obj == null) return "";
+            var parts = new List<string>();
+            if (obj.ContainsKey("answer") && obj["answer"] != null)
+            {
+                string ans = obj["answer"].ToString().Trim();
+                if (!string.IsNullOrEmpty(ans)) parts.Add("Live Search Answer: " + (ans.Length > 500 ? ans.Substring(0, 500) : ans));
+            }
+            if (obj.ContainsKey("results") && obj["results"] is System.Collections.ArrayList)
+            {
+                var results = (System.Collections.ArrayList)obj["results"];
+                var snippets = new List<string>();
+                for (int i = 0; i < results.Count && snippets.Count < 3; i++)
+                {
+                    var item = results[i] as Dictionary<string, object>;
+                    if (item == null) continue;
+                    string title = item.ContainsKey("title") && item["title"] != null ? item["title"].ToString().Trim() : "";
+                    string content = item.ContainsKey("content") && item["content"] != null ? Regex.Replace(item["content"].ToString(), @"\s+", " ").Trim() : "";
+                    if (content.Length > 220) content = content.Substring(0, 220);
+                    if (!string.IsNullOrEmpty(title) && !string.IsNullOrEmpty(content)) snippets.Add(title + ": " + content);
+                    else if (!string.IsNullOrEmpty(content)) snippets.Add(content);
+                }
+                if (snippets.Count > 0) parts.Add("Sources: " + string.Join(" | ", snippets));
+            }
+            return string.Join(" | ", parts);
+        }
+        catch
+        {
+            return "";
         }
     }
 
@@ -767,104 +922,140 @@ public static class JarvisLiveBridge
             }
         }
 
-        string ddgRaw = HttpGetText("https://api.duckduckgo.com/?q=" + Uri.EscapeDataString(cleanQ) + "&format=json&no_html=1&skip_disambig=1", 6000);
-        if (!string.IsNullOrEmpty(ddgRaw))
-        {
-            try
-            {
-                var ddg = jss.Deserialize<Dictionary<string, object>>(ddgRaw);
-                if (ddg != null)
-                {
-                    string ans = ddg.ContainsKey("Answer") && ddg["Answer"] != null ? ddg["Answer"].ToString().Trim() : "";
-                    if (string.IsNullOrEmpty(ans) && ddg.ContainsKey("AbstractText") && ddg["AbstractText"] != null)
-                    {
-                        ans = ddg["AbstractText"].ToString().Trim();
-                    }
-                    if (!string.IsNullOrEmpty(ans))
-                    {
-                        findings.Add("Summary: " + (ans.Length > 450 ? ans.Substring(0, 450) : ans));
-                    }
-                }
-            }
-            catch { }
-        }
-
         string webQ = (qLow.Contains("alexandria") && !qLow.Contains("virginia") && !qLow.Contains("egypt")) ? (cleanQ + " Egypt") : cleanQ;
         if (!findings.Exists(f => f.Contains("3-Day Forecast") || f.Contains("Live Gold Prices Today")))
         {
-            string ddgHtml = HttpGetText("https://html.duckduckgo.com/html/?q=" + Uri.EscapeDataString(webQ), 6000);
-            if (!string.IsNullOrEmpty(ddgHtml))
+            string paidFreeSearch = SearchSerper(webQ, jss);
+            if (string.IsNullOrEmpty(paidFreeSearch)) paidFreeSearch = SearchTavily(webQ, jss);
+            if (!string.IsNullOrEmpty(paidFreeSearch))
             {
-                try
-                {
-                    var snips = Regex.Matches(ddgHtml, "class=\"result__snippet\"[^>]*>(.*?)</a>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
-                    var cleanSnips = new List<string>();
-                    for (int i = 0; i < snips.Count && cleanSnips.Count < 4; i++)
-                    {
-                        string txt = WebUtility.HtmlDecode(Regex.Replace(snips[i].Groups[1].Value, "<[^>]+>", " "));
-                        txt = Regex.Replace(txt, @"\s+", " ").Trim();
-                        if (txt.Length > 20)
-                        {
-                            cleanSnips.Add(txt.Length > 240 ? txt.Substring(0, 240) : txt);
-                        }
-                    }
-                    if (cleanSnips.Count > 0) findings.Add("Web Search: " + string.Join(" | ", cleanSnips));
-                }
-                catch { }
+                findings.Add("Web Search: " + paidFreeSearch);
             }
-
-            string wikiRaw = HttpGetText("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + Uri.EscapeDataString(cleanQ) + "&utf8=&format=json&srlimit=3", 6000);
-            if (!string.IsNullOrEmpty(wikiRaw))
+            else
             {
-                try
+                string ddgRaw = HttpGetText("https://api.duckduckgo.com/?q=" + Uri.EscapeDataString(cleanQ) + "&format=json&no_html=1&skip_disambig=1", 3000);
+                if (!string.IsNullOrEmpty(ddgRaw))
                 {
-                    var wObj = jss.Deserialize<Dictionary<string, object>>(wikiRaw);
-                    var qDict = (wObj != null && wObj.ContainsKey("query")) ? wObj["query"] as Dictionary<string, object> : null;
-                    var hits = (qDict != null && qDict.ContainsKey("search")) ? qDict["search"] as System.Collections.ArrayList : null;
-                    if (hits != null)
+                    try
                     {
-                        var wParts = new List<string>();
-                        int taken = 0;
-                        foreach (var hObj in hits)
+                        var ddg = jss.Deserialize<Dictionary<string, object>>(ddgRaw);
+                        if (ddg != null)
                         {
-                            if (taken >= 2) break;
-                            var h = hObj as Dictionary<string, object>;
-                            if (h == null) continue;
-                            string title = h.ContainsKey("title") && h["title"] != null ? h["title"].ToString().Trim() : "";
-                            string rawSnip = h.ContainsKey("snippet") && h["snippet"] != null ? h["snippet"].ToString() : "";
-                            string snip = WebUtility.HtmlDecode(Regex.Replace(rawSnip, "<[^>]+>", "")).Trim();
-                            if (!string.IsNullOrEmpty(title) && !string.IsNullOrEmpty(snip))
+                            string ans = ddg.ContainsKey("Answer") && ddg["Answer"] != null ? ddg["Answer"].ToString().Trim() : "";
+                            if (string.IsNullOrEmpty(ans) && ddg.ContainsKey("AbstractText") && ddg["AbstractText"] != null)
                             {
-                                wParts.Add(title + ": " + snip);
-                                taken++;
+                                ans = ddg["AbstractText"].ToString().Trim();
+                            }
+                            if (!string.IsNullOrEmpty(ans))
+                            {
+                                findings.Add("Summary: " + (ans.Length > 450 ? ans.Substring(0, 450) : ans));
                             }
                         }
-                        if (wParts.Count > 0) findings.Add("Wikipedia: " + string.Join(" | ", wParts));
                     }
+                    catch { }
                 }
-                catch { }
-            }
 
-            string newsRaw = HttpGetText("https://news.google.com/rss/search?q=" + Uri.EscapeDataString(cleanQ) + "&hl=en-US&gl=EG&ceid=EG:en", 6000);
-            if (!string.IsNullOrEmpty(newsRaw))
-            {
-                try
+                bool hasDdgSnips = false;
+                string ddgHtml = HttpGetText("https://html.duckduckgo.com/html/?q=" + Uri.EscapeDataString(webQ), 3500);
+                if (!string.IsNullOrEmpty(ddgHtml))
                 {
-                    var itemMatches = Regex.Matches(newsRaw, "<item>([\\s\\S]*?)</item>");
-                    var nItems = new List<string>();
-                    for (int i = 0; i < itemMatches.Count && nItems.Count < 4; i++)
+                    try
                     {
-                        string block = itemMatches[i].Groups[1].Value;
-                        var tm = Regex.Match(block, "<title>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?<\\/title>");
-                        var dm = Regex.Match(block, "<pubDate>([\\s\\S]*?)</pubDate>");
-                        string tTxt = tm.Success ? WebUtility.HtmlDecode(tm.Groups[1].Value).Trim() : "";
-                        string dTxt = dm.Success ? dm.Groups[1].Value.Trim() : "";
-                        if (dTxt.Length > 16) dTxt = dTxt.Substring(0, 16);
-                        if (!string.IsNullOrEmpty(tTxt)) nItems.Add(string.IsNullOrEmpty(dTxt) ? tTxt : (tTxt + " (" + dTxt + ")"));
+                        var snips = Regex.Matches(ddgHtml, "class=\"result__snippet\"[^>]*>(.*?)</a>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+                        var cleanSnips = new List<string>();
+                        for (int i = 0; i < snips.Count && cleanSnips.Count < 4; i++)
+                        {
+                            string txt = WebUtility.HtmlDecode(Regex.Replace(snips[i].Groups[1].Value, "<[^>]+>", " "));
+                            txt = Regex.Replace(txt, @"\s+", " ").Trim();
+                            if (txt.Length > 20)
+                            {
+                                cleanSnips.Add(txt.Length > 240 ? txt.Substring(0, 240) : txt);
+                            }
+                        }
+                        if (cleanSnips.Count > 0)
+                        {
+                            findings.Add("Web Search: " + string.Join(" | ", cleanSnips));
+                            hasDdgSnips = true;
+                        }
                     }
-                    if (nItems.Count > 0) findings.Add("Recent News: " + string.Join("; ", nItems));
+                    catch { }
                 }
-                catch { }
+
+                string wikiRaw = HttpGetText("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + Uri.EscapeDataString(cleanQ) + "&utf8=&format=json&srlimit=3", 4000);
+                if (!string.IsNullOrEmpty(wikiRaw))
+                {
+                    try
+                    {
+                        var wObj = jss.Deserialize<Dictionary<string, object>>(wikiRaw);
+                        var qDict = (wObj != null && wObj.ContainsKey("query")) ? wObj["query"] as Dictionary<string, object> : null;
+                        var hits = (qDict != null && qDict.ContainsKey("search")) ? qDict["search"] as System.Collections.ArrayList : null;
+                        if (hits != null)
+                        {
+                            var wParts = new List<string>();
+                            string topTitle = "";
+                            int taken = 0;
+                            foreach (var hObj in hits)
+                            {
+                                if (taken >= 2) break;
+                                var h = hObj as Dictionary<string, object>;
+                                if (h == null) continue;
+                                string title = h.ContainsKey("title") && h["title"] != null ? h["title"].ToString().Trim() : "";
+                                if (!string.IsNullOrEmpty(title) && string.IsNullOrEmpty(topTitle)) topTitle = title;
+                                string rawSnip = h.ContainsKey("snippet") && h["snippet"] != null ? h["snippet"].ToString() : "";
+                                string snip = WebUtility.HtmlDecode(Regex.Replace(rawSnip, "<[^>]+>", "")).Trim();
+                                if (!string.IsNullOrEmpty(title) && !string.IsNullOrEmpty(snip))
+                                {
+                                    wParts.Add(title + ": " + snip);
+                                    taken++;
+                                }
+                            }
+                            if (!string.IsNullOrEmpty(topTitle) && !hasDdgSnips)
+                            {
+                                string sumRaw = HttpGetText("https://en.wikipedia.org/api/rest_v1/page/summary/" + Uri.EscapeDataString(topTitle.Replace(" ", "_")), 3000);
+                                if (!string.IsNullOrEmpty(sumRaw))
+                                {
+                                    try
+                                    {
+                                        var sObj = jss.Deserialize<Dictionary<string, object>>(sumRaw);
+                                        if (sObj != null && sObj.ContainsKey("extract") && sObj["extract"] != null)
+                                        {
+                                            string ext = sObj["extract"].ToString().Trim();
+                                            if (!string.IsNullOrEmpty(ext))
+                                            {
+                                                wParts.Insert(0, topTitle + " Summary: " + (ext.Length > 450 ? ext.Substring(0, 450) : ext));
+                                            }
+                                        }
+                                    }
+                                    catch { }
+                                }
+                            }
+                            if (wParts.Count > 0) findings.Add("Wikipedia: " + string.Join(" | ", wParts));
+                        }
+                    }
+                    catch { }
+                }
+
+                string newsRaw = HttpGetText("https://news.google.com/rss/search?q=" + Uri.EscapeDataString(cleanQ) + "&hl=en-US&gl=EG&ceid=EG:en", 3000);
+                if (!string.IsNullOrEmpty(newsRaw))
+                {
+                    try
+                    {
+                        var itemMatches = Regex.Matches(newsRaw, "<item>([\\s\\S]*?)</item>");
+                        var nItems = new List<string>();
+                        for (int i = 0; i < itemMatches.Count && nItems.Count < 4; i++)
+                        {
+                            string block = itemMatches[i].Groups[1].Value;
+                            var tm = Regex.Match(block, "<title>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?<\\/title>");
+                            var dm = Regex.Match(block, "<pubDate>([\\s\\S]*?)</pubDate>");
+                            string tTxt = tm.Success ? WebUtility.HtmlDecode(tm.Groups[1].Value).Trim() : "";
+                            string dTxt = dm.Success ? dm.Groups[1].Value.Trim() : "";
+                            if (dTxt.Length > 16) dTxt = dTxt.Substring(0, 16);
+                            if (!string.IsNullOrEmpty(tTxt)) nItems.Add(string.IsNullOrEmpty(dTxt) ? tTxt : (tTxt + " (" + dTxt + ")"));
+                        }
+                        if (nItems.Count > 0) findings.Add("Recent News: " + string.Join("; ", nItems));
+                    }
+                    catch { }
+                }
             }
         }
 

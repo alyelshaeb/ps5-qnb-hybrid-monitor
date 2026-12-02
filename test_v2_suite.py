@@ -933,7 +933,87 @@ def main() -> None:
         monitor.requests.get = orig_get_27
     print("[PASS] Case 27: Anti-interrupt VAD, follow-up topic memory, bank live check & ESPN Cairo kickoff")
 
-    print("ALL 27 V2.16 VERIFICATION CASES PASSED.")
+    # 28. V2.17 Tavily/Serper free search support, cloud blocked-store filter, stale lock recovery & listener wiring
+    orig_tavily = os.environ.get("TAVILY_API_KEY")
+    orig_serper = os.environ.get("SERPER_API_KEY")
+    orig_get_28 = monitor.requests.get
+    orig_post_28 = monitor.requests.post
+    try:
+        ddg_called = []
+
+        def _mock_get_28(url, **kwargs):
+            if "html.duckduckgo.com" in url:
+                ddg_called.append(url)
+            return _MockResp27(ok=False)
+
+        def _mock_post_28(url, **kwargs):
+            if "api.tavily.com/search" in url:
+                return _MockResp27(
+                    json_data={
+                        "answer": "Jose Mourinho is the manager of Real Madrid in December 2026.",
+                        "results": [{"title": "Real Madrid Coach", "content": "Mourinho leads Real Madrid."}],
+                    }
+                )
+            if "google.serper.dev/search" in url:
+                return _MockResp27(
+                    json_data={
+                        "answerBox": {"answer": "Cairo Tower is 187 metres tall."},
+                        "knowledgeGraph": {"title": "Cairo Tower", "type": "Landmark", "description": "Iconic tower in Zamalek, Cairo."},
+                        "organic": [{"title": "Cairo Tower", "snippet": "Located on Gezira Island in Cairo."}],
+                    }
+                )
+            return _MockResp27(ok=False)
+
+        monitor.requests.get = _mock_get_28
+        monitor.requests.post = _mock_post_28
+
+        os.environ["TAVILY_API_KEY"] = "tvly-test-key"
+        os.environ.pop("SERPER_API_KEY", None)
+        tav_res = monitor.lookup_web_info("Who is the current Real Madrid manager?")
+        assert "Live Search Answer: Jose Mourinho is the manager of Real Madrid" in tav_res
+        assert "Real Madrid Coach: Mourinho leads Real Madrid." in tav_res
+        assert not ddg_called, "Tavily hit should skip fragile DDG HTML scraper"
+
+        os.environ["SERPER_API_KEY"] = "serper-test-key"
+        serp_res = monitor.lookup_web_info("How tall is Cairo Tower?")
+        assert "Answer Box: Cairo Tower is 187 metres tall." in serp_res
+        assert "Cairo Tower (Landmark)" in serp_res
+        assert not ddg_called, "Serper hit should skip fragile DDG HTML scraper"
+    finally:
+        monitor.requests.get = orig_get_28
+        monitor.requests.post = orig_post_28
+        if orig_tavily is None:
+            os.environ.pop("TAVILY_API_KEY", None)
+        else:
+            os.environ["TAVILY_API_KEY"] = orig_tavily
+        if orig_serper is None:
+            os.environ.pop("SERPER_API_KEY", None)
+        else:
+            os.environ["SERPER_API_KEY"] = orig_serper
+
+    wd_cloud_state = {"consecutive_store_failures": {}, "store_failure_alerted_date": {}}
+    for _ in range(3):
+        w_cloud = monitor.update_store_failure_watchdog(
+            wd_cloud_state,
+            ["dubai_phone", "noon_eg", "amazon_eg", "btech"],
+            "2026-12-02",
+            ignore_cloud_blocked=True,
+        )
+    assert len(w_cloud) == 1 and "B.TECH" in w_cloud[0]
+    assert "dubai_phone" not in wd_cloud_state["consecutive_store_failures"]
+    assert "noon_eg" not in wd_cloud_state["consecutive_store_failures"]
+
+    listener_src = Path("jarvis_inbound_listener.ps1").read_text(encoding="utf-8")
+    sip_src = Path("send_sip_call.ps1").read_text(encoding="utf-8")
+    local_check_src = Path("run_local_check.ps1").read_text(encoding="utf-8")
+    assert "TAVILY_API_KEY" in cs_src and "SERPER_API_KEY" in cs_src
+    assert "TAVILY_API_KEY" in listener_src and "SERPER_API_KEY" in listener_src
+    assert "TAVILY_API_KEY" in sip_src and "SERPER_API_KEY" in sip_src
+    assert "TAVILY_API_KEY" in wf_src and "SERPER_API_KEY" in wf_src
+    assert "Stale local_check.lock detected" in local_check_src
+    print("[PASS] Case 28: Free Tavily/Serper web search, cloud blocked-store filter & stale lock recovery")
+
+    print("ALL 28 V2.17 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

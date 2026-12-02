@@ -258,10 +258,15 @@ function Get-SipConfig {
             }
         }
     }
-    foreach ($k in @("SIP_DOMAIN", "SIP_PORT", "SIP_CALLER_USER", "SIP_CALLER_PASS", "SIP_TARGET_USER", "GEMINI_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID")) {
+    foreach ($k in @("SIP_DOMAIN", "SIP_PORT", "SIP_CALLER_USER", "SIP_CALLER_PASS", "SIP_TARGET_USER", "GEMINI_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TAVILY_API_KEY", "SERPER_API_KEY")) {
         if (-not $cfg.ContainsKey($k) -or -not $cfg[$k]) {
             $envVal = [Environment]::GetEnvironmentVariable($k)
             if ($envVal) { $cfg[$k] = $envVal.Trim() }
+        }
+    }
+    foreach ($searchKey in @("TAVILY_API_KEY", "SERPER_API_KEY")) {
+        if ($cfg.ContainsKey($searchKey) -and $cfg[$searchKey]) {
+            [Environment]::SetEnvironmentVariable($searchKey, $cfg[$searchKey], "Process")
         }
     }
     if (-not $cfg["SIP_DOMAIN"] -or -not $cfg["SIP_CALLER_USER"] -or -not $cfg["SIP_CALLER_PASS"] -or -not $cfg["SIP_TARGET_USER"]) {
