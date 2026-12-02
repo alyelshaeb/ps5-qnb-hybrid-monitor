@@ -14,6 +14,7 @@ $DraftFile = Join-Path $LogDir "phase1_draft.json"
 $AuditFile = Join-Path $LogDir "phase2_audit.json"
 $SingleUrlScript = Join-Path $RepoRoot "fetch_single_url.ps1"
 $CaptureScreenshotScript = Join-Path $RepoRoot "capture_screenshot.ps1"
+$SendSipCallScript = Join-Path $RepoRoot "send_sip_call.ps1"
 $StateFile = Join-Path $RepoRoot "state.json"
 $EnvFile = Join-Path $RepoRoot ".env"
 $ConfigFile = Join-Path $RepoRoot "monitor_config.json"
@@ -338,6 +339,7 @@ $verifiedAlertsSent = New-Object System.Collections.Generic.List[string]
 $alertsToSend = New-Object System.Collections.Generic.List[string]
 $photoAlertsToSend = New-Object System.Collections.Generic.List[object]
 $perfectDealCallItems = New-Object System.Collections.Generic.List[string]
+$perfectDealCallStore = ""
 
 $QnbPdfFriendlyNames = [ordered]@{
     "enfreeinstallment" = "QNB Free Installment Summary"
@@ -742,6 +744,7 @@ foreach ($storeKey in $StoreDefaults.Keys) {
             $photoAlertsToSend.Add(@{ StoreKey = $storeKey; StoreName = $cfg.Name; Url = $finalUrl; Caption = $fullCaption })
             $verifiedAlertsSent.Add("Full Match (QNB): $($cfg.Name) ($priceFmt EGP, $($matchedOffer.tenure)M)")
             $perfectDealCallItems.Add("$($cfg.Name) at $([int]$finalPrice) pounds with QNB $($matchedOffer.tenure) months zero fees, $([Math]::Round($matchedOffer.monthly)) pounds per month")
+            if (-not $perfectDealCallStore) { $perfectDealCallStore = $cfg.Name }
         }
     }
 
@@ -775,6 +778,7 @@ foreach ($storeKey in $StoreDefaults.Keys) {
             $photoAlertsToSend.Add(@{ StoreKey = $storeKey; StoreName = $cfg.Name; Url = $finalUrl; Caption = $nbeCaption })
             $verifiedAlertsSent.Add("Full Match (NBE): $($cfg.Name) ($priceFmt EGP, $($nbeMatchedOffer.tenure)M)")
             $perfectDealCallItems.Add("$($cfg.Name) at $([int]$finalPrice) pounds with NBE $($nbeMatchedOffer.tenure) months zero fees, $([Math]::Round($nbeMatchedOffer.monthly)) pounds per month")
+            if (-not $perfectDealCallStore) { $perfectDealCallStore = $cfg.Name }
         }
     }
 
@@ -887,7 +891,19 @@ if ($alertsToSend.Count -gt 0) {
 
 if ($perfectDealCallItems.Count -gt 0) {
     $callText = "Perfect PS5 deal found! " + ($perfectDealCallItems -join ". Also ") + ". Open your PS5 Telegram chat now."
-    $null = Invoke-CallMeBotAlert -MessageText $callText
+    $sipOk = $false
+    if (Test-Path $SendSipCallScript) {
+        $sipLabel = if ($perfectDealCallStore) { "PS5 DEAL - $perfectDealCallStore" } else { "PS5 PERFECT DEAL" }
+        try {
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $SendSipCallScript -DisplayName $sipLabel -RingSeconds 28
+            if ($LASTEXITCODE -eq 0) { $sipOk = $true }
+        } catch {
+            Write-Host "WARNING: Direct SIP call script failed: $_"
+        }
+    }
+    if (-not $sipOk) {
+        $null = Invoke-CallMeBotAlert -MessageText $callText
+    }
 }
 
 function New-SortedUniqueList {

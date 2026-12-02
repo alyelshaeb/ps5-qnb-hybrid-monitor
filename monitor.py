@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import calendar
 import copy
 import hashlib
@@ -11,8 +12,12 @@ import io
 import json
 import os
 import re
+import socket
+import ssl
 import sys
 import tempfile
+import time
+import uuid
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -898,6 +903,344 @@ def send_callmebot_voice_alert(message: str) -> bool:
     except requests.RequestException as exc:
         print(f"[WARN] CallMeBot voice call alert failed: {exc}")
         return False
+
+
+def sanitize_sip_display_name(name: str) -> str:
+    """Clean caller display name to safe ASCII <= 32 characters for SIP From headers."""
+    clean = re.sub(r"[^A-Za-z0-9 \-]", " ", name or "")
+    clean = re.sub(r"\s+", " ", clean).strip()
+    if not clean:
+        clean = "PS5 PERFECT DEAL"
+    return clean[:32].strip()
+
+
+def _sip_hash_hex(text: str, algorithm: str) -> str:
+    data = text.encode("utf-8")
+    if re.search(r"SHA-?256", algorithm or "", re.IGNORECASE):
+        return hashlib.sha256(data).hexdigest()
+    return hashlib.md5(data).hexdigest()
+
+
+def build_sip_digest_header(
+    username: str,
+    password: str,
+    method: str,
+    uri: str,
+    challenge: str,
+    cnonce: str | None = None,
+) -> str:
+    """Build an RFC-2617/7616 SIP Digest Authorization header (supports SHA-256 and MD5)."""
+    raw = re.sub(r"^\s*Digest\s+", "", challenge or "", flags=re.IGNORECASE)
+    params: dict[str, str] = {}
+    for m in re.finditer(r'([A-Za-z0-9_-]+)=("([^"]*)"|([^,\s]+))', raw):
+        key = m.group(1).lower()
+        val = m.group(3) if m.group(3) is not None else (m.group(4) or "")
+        params[key] = val
+
+    realm = params.get("realm", "")
+    nonce = params.get("nonce", "")
+    opaque = params.get("opaque", "")
+    alg = params.get("algorithm", "MD5")
+    qop_opts = [p.strip().lower() for p in params.get("qop", "").split(",") if p.strip()]
+    use_auth_qop = "auth" in qop_opts
+
+    ha1 = _sip_hash_hex(f"{username}:{realm}:{password}", alg)
+    if alg.lower().endswith("-sess"):
+        ha1 = _sip_hash_hex(f"{ha1}:{nonce}:{cnonce or uuid.uuid4().hex[:12]}", alg)
+    ha2 = _sip_hash_hex(f"{method}:{uri}", alg)
+
+    nc = "00000001"
+    cn = cnonce or uuid.uuid4().hex[:16]
+    if use_auth_qop:
+        digest_resp = _sip_hash_hex(f"{ha1}:{nonce}:{nc}:{cn}:auth:{ha2}", alg)
+    else:
+        digest_resp = _sip_hash_hex(f"{ha1}:{nonce}:{ha2}", alg)
+
+    parts = [
+        f'username="{username}"',
+        f'realm="{realm}"',
+        f'nonce="{nonce}"',
+        f'uri="{uri}"',
+        f'response="{digest_resp}"',
+    ]
+    if "algorithm" in params:
+        parts.append(f"algorithm={alg}")
+    if opaque:
+        parts.append(f'opaque="{opaque}"')
+    if use_auth_qop:
+        parts.extend(["qop=auth", f"nc={nc}", f'cnonce="{cn}"'])
+    return "Digest " + ", ".join(parts)
+
+
+def _parse_sip_message(header_text: str) -> dict[str, Any]:
+    lines = header_text.split("\r\n")
+    start_line = lines[0].strip() if lines else ""
+    status_code = 0
+    reason = ""
+    m = re.match(r"^SIP/2\.0\s+(\d{3})\s*(.*)$", start_line)
+    if m:
+        status_code = int(m.group(1))
+        reason = m.group(2).strip()
+    headers: dict[str, str] = {}
+    multi: dict[str, list[str]] = {}
+    aliases = {"v": "via", "f": "from", "t": "to", "i": "call-id", "m": "contact", "l": "content-length"}
+    for ln in lines[1:]:
+        if ":" not in ln:
+            continue
+        k, v = ln.split(":", 1)
+        k = aliases.get(k.strip().lower(), k.strip().lower())
+        headers[k] = v.strip()
+        multi.setdefault(k, []).append(v.strip())
+    return {"status": status_code, "reason": reason, "headers": headers, "multi": multi}
+
+
+def _read_next_sip_message(ssock: ssl.SSLSocket, rx_buf: bytearray, timeout_sec: float) -> dict[str, Any] | None:
+    deadline = time.monotonic() + timeout_sec
+    while True:
+        sep = rx_buf.find(b"\r\n\r\n")
+        if sep >= 0:
+            hdr_text = bytes(rx_buf[:sep]).decode("utf-8", errors="ignore")
+            cl_match = re.search(r"^(?:Content-Length|l)\s*:\s*(\d+)", hdr_text, flags=re.IGNORECASE | re.MULTILINE)
+            cl = int(cl_match.group(1)) if cl_match else 0
+            total = sep + 4 + cl
+            if len(rx_buf) >= total:
+                del rx_buf[:total]
+                return _parse_sip_message(hdr_text)
+        rem = deadline - time.monotonic()
+        if rem <= 0:
+            return None
+        ssock.settimeout(min(rem, 0.5))
+        try:
+            chunk = ssock.recv(8192)
+            if not chunk:
+                return None
+            rx_buf.extend(chunk)
+        except (socket.timeout, TimeoutError, ssl.SSLWantReadError):
+            continue
+
+
+def _send_sip_raw(ssock: ssl.SSLSocket, header_text: str, body_text: str = "") -> None:
+    body_bytes = body_text.encode("utf-8") if body_text else b""
+    payload = f"{header_text}Content-Length: {len(body_bytes)}\r\n\r\n".encode("utf-8") + body_bytes
+    ssock.sendall(payload)
+
+
+def _extract_sip_angle_uri(hdr_val: str, fallback: str) -> str:
+    m = re.search(r"<([^>]+)>", hdr_val or "")
+    if m:
+        return m.group(1).strip()
+    m2 = re.search(r"(sip:[^\s;>]+)", hdr_val or "")
+    return m2.group(1).strip() if m2 else fallback
+
+
+def send_sip_voice_call(display_name: str = "PS5 PERFECT DEAL", ring_seconds: int = 28) -> bool:
+    """Place a direct username-to-username encrypted TLS SIP call via Linphone."""
+    domain = os.environ.get("SIP_DOMAIN", "").strip()
+    caller = os.environ.get("SIP_CALLER_USER", "").strip()
+    password = os.environ.get("SIP_CALLER_PASS", "").strip()
+    target = os.environ.get("SIP_TARGET_USER", "").strip()
+    port_raw = os.environ.get("SIP_PORT", "5061").strip() or "5061"
+    if not domain or not caller or not password or not target:
+        return False
+    try:
+        port = int(port_raw)
+    except ValueError:
+        port = 5061
+
+    safe_display = sanitize_sip_display_name(display_name)
+    from_uri = f"sip:{caller}@{domain}"
+    target_uri = f"sip:{target}@{domain}"
+
+    try:
+        raw_sock = socket.create_connection((domain, port), timeout=10)
+        ctx = ssl.create_default_context()
+        ssock = ctx.wrap_socket(raw_sock, server_hostname=domain)
+    except OSError as exc:
+        print(f"[WARN] SIP TLS connection failed: {exc}")
+        return False
+
+    try:
+        local_ip, local_port = ssock.getsockname()[:2]
+        contact_hdr = f"<sip:{caller}@{local_ip}:{local_port};transport=tls>"
+        key30 = base64.b64encode(os.urandom(30)).decode("ascii")
+        key46 = base64.b64encode(os.urandom(46)).decode("ascii")
+        sdp_body = (
+            "v=0\r\n"
+            f"o={caller} 123456 654321 IN IP4 {local_ip}\r\n"
+            "s=PS5 Monitor Call\r\n"
+            f"c=IN IP4 {local_ip}\r\n"
+            "t=0 0\r\n"
+            "m=audio 40000 RTP/SAVP 96 0 8 101\r\n"
+            "a=rtpmap:96 opus/48000/2\r\n"
+            "a=fmtp:96 useinbandfec=1\r\n"
+            "a=rtpmap:0 PCMU/8000\r\n"
+            "a=rtpmap:8 PCMA/8000\r\n"
+            "a=rtpmap:101 telephone-event/8000\r\n"
+            f"a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:{key30}\r\n"
+            f"a=crypto:2 AES_256_CM_HMAC_SHA1_80 inline:{key46}\r\n"
+            "a=sendrecv\r\n"
+        )
+
+        rx_buf = bytearray()
+        call_id = f"{uuid.uuid4().hex}@ps5monitor"
+        from_tag = uuid.uuid4().hex[:10]
+        cseq = 1
+        branch = "z9hG4bK" + uuid.uuid4().hex[:12]
+
+        inv1 = (
+            f"INVITE {target_uri} SIP/2.0\r\n"
+            f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
+            "Max-Forwards: 70\r\n"
+            f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+            f"To: <{target_uri}>\r\n"
+            f"Call-ID: {call_id}\r\n"
+            f"CSeq: {cseq} INVITE\r\n"
+            f"Contact: {contact_hdr}\r\n"
+            "Allow: INVITE, ACK, CANCEL, BYE, OPTIONS\r\n"
+            "Supported: outbound\r\n"
+            "User-Agent: JarvisPS5Monitor/2.9\r\n"
+            "Content-Type: application/sdp\r\n"
+        )
+        _send_sip_raw(ssock, inv1, sdp_body)
+
+        ring_seen = False
+        deadline = time.monotonic() + ring_seconds
+        while time.monotonic() < deadline:
+            msg = _read_next_sip_message(ssock, rx_buf, max(0.5, deadline - time.monotonic()))
+            if not msg or msg["status"] == 0:
+                continue
+            code = msg["status"]
+            hdrs = msg["headers"]
+            to_hdr = hdrs.get("to") or f"<{target_uri}>"
+            print(f"[INFO] SIP <- {code} {msg['reason']}")
+
+            if code in (100, 110):
+                continue
+            if code in (180, 183):
+                ring_seen = True
+                continue
+            if code in (401, 407):
+                ack_hdr = (
+                    f"ACK {target_uri} SIP/2.0\r\n"
+                    f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
+                    "Max-Forwards: 70\r\n"
+                    f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+                    f"To: {to_hdr}\r\n"
+                    f"Call-ID: {call_id}\r\n"
+                    f"CSeq: {cseq} ACK\r\n"
+                    "User-Agent: JarvisPS5Monitor/2.9\r\n"
+                )
+                _send_sip_raw(ssock, ack_hdr)
+                if cseq >= 2:
+                    return False
+                ch_key = "proxy-authenticate" if code == 407 else "www-authenticate"
+                auth_name = "Proxy-Authorization" if code == 407 else "Authorization"
+                challenge = hdrs.get(ch_key, "")
+                if not challenge:
+                    return False
+                digest_val = build_sip_digest_header(caller, password, "INVITE", target_uri, challenge)
+                cseq += 1
+                branch = "z9hG4bK" + uuid.uuid4().hex[:12]
+                inv2 = (
+                    f"INVITE {target_uri} SIP/2.0\r\n"
+                    f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
+                    "Max-Forwards: 70\r\n"
+                    f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+                    f"To: <{target_uri}>\r\n"
+                    f"Call-ID: {call_id}\r\n"
+                    f"CSeq: {cseq} INVITE\r\n"
+                    f"Contact: {contact_hdr}\r\n"
+                    f"{auth_name}: {digest_val}\r\n"
+                    "Allow: INVITE, ACK, CANCEL, BYE, OPTIONS\r\n"
+                    "Supported: outbound\r\n"
+                    "User-Agent: JarvisPS5Monitor/2.9\r\n"
+                    "Content-Type: application/sdp\r\n"
+                )
+                _send_sip_raw(ssock, inv2, sdp_body)
+                deadline = time.monotonic() + ring_seconds
+                continue
+            if code == 200:
+                remote_target = _extract_sip_angle_uri(hdrs.get("contact", ""), target_uri)
+                route_lines = "".join(f"Route: {rr}\r\n" for rr in reversed(msg["multi"].get("record-route", [])))
+                ack_ok = (
+                    f"ACK {remote_target} SIP/2.0\r\n"
+                    f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch=z9hG4bK{uuid.uuid4().hex[:12]};rport\r\n"
+                    "Max-Forwards: 70\r\n"
+                    f"{route_lines}"
+                    f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+                    f"To: {to_hdr}\r\n"
+                    f"Call-ID: {call_id}\r\n"
+                    f"CSeq: {cseq} ACK\r\n"
+                    "User-Agent: JarvisPS5Monitor/2.9\r\n"
+                )
+                _send_sip_raw(ssock, ack_ok)
+                time.sleep(3)
+                bye_hdr = (
+                    f"BYE {remote_target} SIP/2.0\r\n"
+                    f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch=z9hG4bK{uuid.uuid4().hex[:12]};rport\r\n"
+                    "Max-Forwards: 70\r\n"
+                    f"{route_lines}"
+                    f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+                    f"To: {to_hdr}\r\n"
+                    f"Call-ID: {call_id}\r\n"
+                    f"CSeq: {cseq + 1} BYE\r\n"
+                    "User-Agent: JarvisPS5Monitor/2.9\r\n"
+                )
+                _send_sip_raw(ssock, bye_hdr)
+                _read_next_sip_message(ssock, rx_buf, 2.0)
+                return True
+            if code >= 300:
+                ack_err = (
+                    f"ACK {target_uri} SIP/2.0\r\n"
+                    f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
+                    "Max-Forwards: 70\r\n"
+                    f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+                    f"To: {to_hdr}\r\n"
+                    f"Call-ID: {call_id}\r\n"
+                    f"CSeq: {cseq} ACK\r\n"
+                    "User-Agent: JarvisPS5Monitor/2.9\r\n"
+                )
+                _send_sip_raw(ssock, ack_err)
+                return code in (486, 603) or ring_seen
+
+        cancel_hdr = (
+            f"CANCEL {target_uri} SIP/2.0\r\n"
+            f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
+            "Max-Forwards: 70\r\n"
+            f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+            f"To: <{target_uri}>\r\n"
+            f"Call-ID: {call_id}\r\n"
+            f"CSeq: {cseq} CANCEL\r\n"
+            "User-Agent: JarvisPS5Monitor/2.9\r\n"
+        )
+        _send_sip_raw(ssock, cancel_hdr)
+        for _ in range(3):
+            cm = _read_next_sip_message(ssock, rx_buf, 2.0)
+            if not cm:
+                break
+            if cm["status"] == 487:
+                to_487 = cm["headers"].get("to") or f"<{target_uri}>"
+                ack_487 = (
+                    f"ACK {target_uri} SIP/2.0\r\n"
+                    f"Via: SIP/2.0/TLS {local_ip}:{local_port};branch={branch};rport\r\n"
+                    "Max-Forwards: 70\r\n"
+                    f'From: "{safe_display}" <{from_uri}>;tag={from_tag}\r\n'
+                    f"To: {to_487}\r\n"
+                    f"Call-ID: {call_id}\r\n"
+                    f"CSeq: {cseq} ACK\r\n"
+                    "User-Agent: JarvisPS5Monitor/2.9\r\n"
+                )
+                _send_sip_raw(ssock, ack_487)
+                break
+        return ring_seen
+    except OSError as exc:
+        print(f"[WARN] SIP call error: {exc}")
+        return False
+    finally:
+        try:
+            ssock.close()
+        except OSError:
+            pass
 
 
 def format_cairo_ts(iso_utc: str | None, include_cairo_word: bool = False) -> str:
@@ -3262,6 +3605,7 @@ def main() -> int:
     photo_alerts_to_send: list[dict[str, str]] = []
     alert_summaries: list[str] = []
     perfect_deal_call_items: list[str] = []
+    perfect_deal_call_store = ""
     real_deal_alerted = False
 
     changed_flyers, new_partner_links, updated_pdf_hashes, updated_doc_links = detect_qnb_flyer_and_partner_changes(
@@ -3555,6 +3899,8 @@ def main() -> int:
                 perfect_deal_call_items.append(
                     f"{st['store_name']} at {int(st['price_egp'])} pounds with QNB {tenure} months zero fees, {round(monthly)} pounds per month"
                 )
+                if not perfect_deal_call_store:
+                    perfect_deal_call_store = st["store_name"]
                 real_deal_alerted = True
 
         if nbe_qualifying is not None:
@@ -3602,6 +3948,8 @@ def main() -> int:
                 perfect_deal_call_items.append(
                     f"{st['store_name']} at {int(st['price_egp'])} pounds with NBE {nbe_tenure} months zero fees, {round(nbe_monthly)} pounds per month"
                 )
+                if not perfect_deal_call_store:
+                    perfect_deal_call_store = st["store_name"]
                 real_deal_alerted = True
 
         if (
@@ -3728,12 +4076,15 @@ def main() -> int:
         print("[INFO] No new qualifying PS5 Slim Disc 1TB stock or December QNB Triple Zero offers found.")
 
     if perfect_deal_call_items:
-        call_text = (
-            "Perfect PS5 deal found! "
-            + ". Also ".join(perfect_deal_call_items)
-            + ". Open your PS5 Telegram chat now."
-        )
-        send_callmebot_voice_alert(call_text)
+        sip_label = f"PS5 DEAL - {perfect_deal_call_store}" if perfect_deal_call_store else "PS5 PERFECT DEAL"
+        sip_ok = send_sip_voice_call(display_name=sip_label, ring_seconds=28)
+        if not sip_ok:
+            call_text = (
+                "Perfect PS5 deal found! "
+                + ". Also ".join(perfect_deal_call_items)
+                + ". Open your PS5 Telegram chat now."
+            )
+            send_callmebot_voice_alert(call_text)
 
     run_health_watchdog(state, stores, now)
 

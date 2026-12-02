@@ -124,6 +124,11 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           CALLMEBOT_USER: ${{ secrets.CALLMEBOT_USER }}
+          SIP_DOMAIN: ${{ secrets.SIP_DOMAIN }}
+          SIP_PORT: ${{ secrets.SIP_PORT }}
+          SIP_CALLER_USER: ${{ secrets.SIP_CALLER_USER }}
+          SIP_CALLER_PASS: ${{ secrets.SIP_CALLER_PASS }}
+          SIP_TARGET_USER: ${{ secrets.SIP_TARGET_USER }}
         run: |
           args=()
           if [ "${{ github.event.inputs.force }}" = "true" ]; then

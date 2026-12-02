@@ -1,9 +1,10 @@
-"""Verification suite for PS5, QNB & NBE V2.8 (all 19 cases)."""
+"""Verification suite for PS5, QNB & NBE V2.9 (all 20 cases)."""
 
 from __future__ import annotations
 
 import copy
 import os
+import re
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlparse
 
@@ -576,7 +577,32 @@ def main() -> None:
         if prev_cmb is not None:
             os.environ["CALLMEBOT_USER"] = prev_cmb
     print("[PASS] Case 19: CallMeBot voice call URL formatting, 240-char limit & safe unconfigured guard")
-    print("ALL 19 V2.8 VERIFICATION CASES PASSED.")
+
+    # Case 20: Custom TLS SIP caller (display sanitization, MD5 & SHA-256 digest auth, safe unconfigured guard)
+    assert monitor.sanitize_sip_display_name("PS5! Deal @ Dubai Phone #1 (2026) Extra Long Title") == "PS5 Deal Dubai Phone 1 2026 Extr"
+    assert monitor.sanitize_sip_display_name("   !!!   ") == "PS5 PERFECT DEAL"
+
+    md5_ch = 'Digest realm="sip.linphone.org", nonce="abc123", opaque="op99", qop="auth"'
+    md5_hdr = monitor.build_sip_digest_header("jarvis_main", "secret123", "INVITE", "sip:elshaeb@sip.linphone.org", md5_ch, cnonce="deadbeef12345678")
+    assert md5_hdr.startswith("Digest ") and 'username="jarvis_main"' in md5_hdr and 'qop=auth' in md5_hdr and 'opaque="op99"' in md5_hdr
+    m_md5 = re.search(r'response="([0-9a-f]+)"', md5_hdr)
+    assert m_md5 and len(m_md5.group(1)) == 32
+
+    sha_ch = 'Digest realm="sip.linphone.org", nonce="xyz789", opaque="op256", algorithm=SHA-256, qop="auth"'
+    sha_hdr = monitor.build_sip_digest_header("jarvis_main", "secret123", "INVITE", "sip:elshaeb@sip.linphone.org", sha_ch, cnonce="deadbeef12345678")
+    assert "algorithm=SHA-256" in sha_hdr and 'qop=auth' in sha_hdr and 'opaque="op256"' in sha_hdr
+    m_sha = re.search(r'response="([0-9a-f]+)"', sha_hdr)
+    assert m_sha and len(m_sha.group(1)) == 64
+
+    saved_sip = {k: os.environ.pop(k, None) for k in ("SIP_DOMAIN", "SIP_PORT", "SIP_CALLER_USER", "SIP_CALLER_PASS", "SIP_TARGET_USER")}
+    try:
+        assert monitor.send_sip_voice_call("Test") is False
+    finally:
+        for k, v in saved_sip.items():
+            if v is not None:
+                os.environ[k] = v
+    print("[PASS] Case 20: Custom TLS SIP caller sanitization, MD5/SHA-256 Digest auth & safe unconfigured guard")
+    print("ALL 20 V2.9 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":
