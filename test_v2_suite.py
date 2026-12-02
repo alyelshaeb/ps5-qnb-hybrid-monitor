@@ -1,4 +1,4 @@
-"""Verification suite for PS5, QNB & NBE V2.9 (all 20 cases)."""
+"""Verification suite for PS5, QNB & NBE V2.10 (all 21 cases)."""
 
 from __future__ import annotations
 
@@ -602,7 +602,58 @@ def main() -> None:
             if v is not None:
                 os.environ[k] = v
     print("[PASS] Case 20: Custom TLS SIP caller sanitization, MD5/SHA-256 Digest auth & safe unconfigured guard")
-    print("ALL 20 V2.9 VERIFICATION CASES PASSED.")
+
+    # Case 21: Rich direct-hit Caller ID formatting and Smart Redial retry/stop behavior
+    assert monitor.format_sip_deal_caller_id("Dubai Phone", 51999, "QNB", 24) == "PS5 52k QNB 24M - Dubai Phone"
+    assert monitor.format_sip_deal_caller_id("2B Egypt", 48999, "NBE", 18) == "PS5 49k NBE 18M - 2B Egypt"
+    long_cid = monitor.format_sip_deal_caller_id("Games World Egypt", 43499, "QNB", 18)
+    assert len(long_cid) <= 32 and long_cid.startswith("PS5 43k QNB 18M - ")
+
+    orig_place = monitor._place_single_sip_call
+    dummy_sip = {
+        "SIP_DOMAIN": "sip.linphone.org",
+        "SIP_PORT": "5061",
+        "SIP_CALLER_USER": "jarvis_main",
+        "SIP_CALLER_PASS": "testpass",
+        "SIP_TARGET_USER": "elshaeb",
+    }
+    prev_sip = {k: os.environ.get(k) for k in dummy_sip}
+    for k, v in dummy_sip.items():
+        os.environ[k] = v
+    try:
+        seq1 = iter(["answered_or_declined"])
+        calls1 = []
+        monitor._place_single_sip_call = lambda *a: (calls1.append(a), next(seq1))[1]
+        assert monitor.send_sip_voice_call("Test", ring_seconds=5, max_attempts=3, retry_delay_seconds=0) is True
+        assert len(calls1) == 1
+
+        seq2 = iter(["ring_unanswered", "answered_or_declined"])
+        calls2 = []
+        monitor._place_single_sip_call = lambda *a: (calls2.append(a), next(seq2))[1]
+        assert monitor.send_sip_voice_call("Test", ring_seconds=5, max_attempts=3, retry_delay_seconds=0) is True
+        assert len(calls2) == 2
+
+        seq3 = iter(["ring_unanswered", "ring_unanswered", "ring_unanswered"])
+        calls3 = []
+        monitor._place_single_sip_call = lambda *a: (calls3.append(a), next(seq3))[1]
+        assert monitor.send_sip_voice_call("Test", ring_seconds=5, max_attempts=3, retry_delay_seconds=0) is True
+        assert len(calls3) == 3
+
+        seq4 = iter(["error"])
+        calls4 = []
+        monitor._place_single_sip_call = lambda *a: (calls4.append(a), next(seq4))[1]
+        assert monitor.send_sip_voice_call("Test", ring_seconds=5, max_attempts=3, retry_delay_seconds=0) is False
+        assert len(calls4) == 1
+    finally:
+        monitor._place_single_sip_call = orig_place
+        for k, v in prev_sip.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    print("[PASS] Case 21: Rich direct-hit Caller ID format & Smart Redial retry/stop guarantees")
+    print("ALL 21 V2.10 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

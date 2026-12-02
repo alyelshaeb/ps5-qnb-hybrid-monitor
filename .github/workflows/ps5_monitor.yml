@@ -20,6 +20,11 @@ on:
         required: false
         default: false
         type: boolean
+      test_call:
+        description: 'Trigger a live test ring to iPhone via Linphone'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -40,6 +45,7 @@ jobs:
         env:
           FORCE_RUN: ${{ github.event.inputs.force }}
           RUN_TESTS: ${{ github.event.inputs.run_tests }}
+          TEST_CALL: ${{ github.event.inputs.test_call }}
         run: |
           python3 - <<'PY'
           import json
@@ -48,9 +54,13 @@ jobs:
 
           force = os.environ.get("FORCE_RUN", "").lower() == "true"
           run_tests = os.environ.get("RUN_TESTS", "").lower() == "true"
+          test_call = os.environ.get("TEST_CALL", "").lower() == "true"
           run_live = True
 
-          if not force:
+          if test_call:
+              run_live = False
+              print("Live test call requested; skipping browser setup and store scraping.")
+          elif not force:
               try:
                   with open("state.json", encoding="utf-8-sig") as fh:
                       state = json.load(fh)
@@ -74,7 +84,7 @@ jobs:
           else:
               print("Force run requested; bypassing 70-minute laptop heartbeat skip.")
 
-          need_python = run_live or run_tests
+          need_python = run_live or run_tests or test_call
           out_path = os.environ["GITHUB_OUTPUT"]
           with open(out_path, "a", encoding="utf-8") as fh:
               fh.write(f"run_live={'true' if run_live else 'false'}\n")
@@ -117,6 +127,18 @@ jobs:
         run: |
           python -m py_compile monitor.py
           python test_v2_suite.py
+
+      - name: Run live test call (when requested)
+        if: ${{ github.event.inputs.test_call == 'true' }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SIP_DOMAIN: ${{ secrets.SIP_DOMAIN }}
+          SIP_PORT: ${{ secrets.SIP_PORT }}
+          SIP_CALLER_USER: ${{ secrets.SIP_CALLER_USER }}
+          SIP_CALLER_PASS: ${{ secrets.SIP_CALLER_PASS }}
+          SIP_TARGET_USER: ${{ secrets.SIP_TARGET_USER }}
+        run: python monitor.py --test-call
 
       - name: Run cloud fallback monitor
         if: steps.gate.outputs.run_live == 'true'

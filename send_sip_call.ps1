@@ -1,6 +1,8 @@
 param(
     [string]$DisplayName = "PS5 PERFECT DEAL",
-    [int]$RingSeconds = 25
+    [int]$RingSeconds = 25,
+    [int]$MaxAttempts = 3,
+    [int]$RetryDelaySeconds = 15
 )
 
 $ErrorActionPreference = "Stop"
@@ -234,6 +236,349 @@ function Get-SipAngleUri {
     return $FallbackUri
 }
 
+function Invoke-SingleSipCallAttempt {
+    param(
+        [string]$Domain,
+        [int]$Port,
+        [string]$Caller,
+        [string]$Password,
+        [string]$Target,
+        [string]$SafeDisplay,
+        [int]$RingSec
+    )
+
+    $tcp = $null
+    $ssl = $null
+    try {
+        $tcp = New-Object System.Net.Sockets.TcpClient
+        $connAr = $tcp.BeginConnect($Domain, $Port, $null, $null)
+        if (-not $connAr.AsyncWaitHandle.WaitOne(10000, $false) -or -not $tcp.Connected) {
+            throw "Timed out connecting to ${Domain}:${Port}"
+        }
+        $tcp.EndConnect($connAr)
+
+        $localEp = [System.Net.IPEndPoint]$tcp.Client.LocalEndPoint
+        $localIp = $localEp.Address.ToString()
+        $localPort = $localEp.Port
+
+        $ssl = New-Object System.Net.Security.SslStream($tcp.GetStream(), $false)
+        $ssl.AuthenticateAsClient($Domain)
+        $reader = New-SipReaderState -Stream $ssl
+
+        $fromUri = "sip:${Caller}@${Domain}"
+        $targetUri = "sip:${Target}@${Domain}"
+        $contactHeader = "<sip:${Caller}@${localIp}:${localPort};transport=tls>"
+        $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+        $key30 = New-Object byte[] 30
+        $rng.GetBytes($key30)
+        $key30B64 = [Convert]::ToBase64String($key30)
+        $key46 = New-Object byte[] 46
+        $rng.GetBytes($key46)
+        $key46B64 = [Convert]::ToBase64String($key46)
+        $rng.Dispose()
+
+        $sdpBody = (
+            "v=0`r`n" +
+            "o=${Caller} 123456 654321 IN IP4 ${localIp}`r`n" +
+            "s=PS5 Monitor Call`r`n" +
+            "c=IN IP4 ${localIp}`r`n" +
+            "t=0 0`r`n" +
+            "m=audio 40000 RTP/SAVP 96 0 8 101`r`n" +
+            "a=rtpmap:96 opus/48000/2`r`n" +
+            "a=fmtp:96 useinbandfec=1`r`n" +
+            "a=rtpmap:0 PCMU/8000`r`n" +
+            "a=rtpmap:8 PCMA/8000`r`n" +
+            "a=rtpmap:101 telephone-event/8000`r`n" +
+            "a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:${key30B64}`r`n" +
+            "a=crypto:2 AES_256_CM_HMAC_SHA1_80 inline:${key46B64}`r`n" +
+            "a=sendrecv`r`n"
+        )
+
+        $invokeRegister = {
+            $regCallId = ([Guid]::NewGuid().ToString("N")) + "@ps5reg"
+            $regTag = ([Guid]::NewGuid().ToString("N")).Substring(0, 10)
+            $regBranch1 = "z9hG4bK" + ([Guid]::NewGuid().ToString("N")).Substring(0, 12)
+            $regHdr1 = (
+                "REGISTER sip:${Domain} SIP/2.0`r`n" +
+                "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${regBranch1};rport`r`n" +
+                "Max-Forwards: 70`r`n" +
+                "From: ""$SafeDisplay"" <$fromUri>;tag=$regTag`r`n" +
+                "To: <$fromUri>`r`n" +
+                "Call-ID: $regCallId`r`n" +
+                "CSeq: 1 REGISTER`r`n" +
+                "Contact: $contactHeader`r`n" +
+                "Expires: 120`r`n" +
+                "User-Agent: JarvisPS5Monitor/2.10`r`n"
+            )
+            Send-SipRawMessage -Stream $ssl -HeaderText $regHdr1
+            $r1 = $null
+            while ($true) {
+                $m = Read-NextSipMessage -ReaderState $reader -TimeoutMs 8000
+                if ($null -eq $m) { break }
+                Write-Host "SIP REGISTER <- $($m.StatusCode) $($m.Reason)"
+                if ($m.StatusCode -ge 200) { $r1 = $m; break }
+            }
+            if ($r1 -and ($r1.StatusCode -eq 401 -or $r1.StatusCode -eq 407)) {
+                $chName = if ($r1.StatusCode -eq 407) { "proxy-authenticate" } else { "www-authenticate" }
+                $authHeaderName = if ($r1.StatusCode -eq 407) { "Proxy-Authorization" } else { "Authorization" }
+                $challenge = $r1.Headers[$chName]
+                if (-not $challenge) { return $false }
+                $digestVal = New-SipDigestHeaderValue -Username $Caller -Password $Password -Method "REGISTER" -Uri "sip:${Domain}" -ChallengeHeader $challenge
+                $regBranch2 = "z9hG4bK" + ([Guid]::NewGuid().ToString("N")).Substring(0, 12)
+                $regHdr2 = (
+                    "REGISTER sip:${Domain} SIP/2.0`r`n" +
+                    "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${regBranch2};rport`r`n" +
+                    "Max-Forwards: 70`r`n" +
+                    "From: ""$SafeDisplay"" <$fromUri>;tag=$regTag`r`n" +
+                    "To: <$fromUri>`r`n" +
+                    "Call-ID: $regCallId`r`n" +
+                    "CSeq: 2 REGISTER`r`n" +
+                    "Contact: $contactHeader`r`n" +
+                    "Expires: 120`r`n" +
+                    "${authHeaderName}: $digestVal`r`n" +
+                    "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                )
+                Send-SipRawMessage -Stream $ssl -HeaderText $regHdr2
+                while ($true) {
+                    $m2 = Read-NextSipMessage -ReaderState $reader -TimeoutMs 8000
+                    if ($null -eq $m2) { break }
+                    Write-Host "SIP REGISTER <- $($m2.StatusCode) $($m2.Reason)"
+                    if ($m2.StatusCode -ge 200) { return ($m2.StatusCode -eq 200) }
+                }
+            }
+            return ($r1 -and $r1.StatusCode -eq 200)
+        }
+
+        $didRegister = $false
+        $outcome = "error"
+
+        for ($attempt = 1; $attempt -le 2; $attempt++) {
+            $callId = ([Guid]::NewGuid().ToString("N")) + "@ps5monitor"
+            $fromTag = ([Guid]::NewGuid().ToString("N")).Substring(0, 10)
+            $cseq = 1
+            $branch = "z9hG4bK" + ([Guid]::NewGuid().ToString("N")).Substring(0, 12)
+
+            $inv1 = (
+                "INVITE $targetUri SIP/2.0`r`n" +
+                "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${branch};rport`r`n" +
+                "Max-Forwards: 70`r`n" +
+                "From: ""$SafeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
+                "To: <$targetUri>`r`n" +
+                "Call-ID: $callId`r`n" +
+                "CSeq: $cseq INVITE`r`n" +
+                "Contact: $contactHeader`r`n" +
+                "Allow: INVITE, ACK, CANCEL, BYE, OPTIONS`r`n" +
+                "Supported: outbound`r`n" +
+                "User-Agent: JarvisPS5Monitor/2.10`r`n" +
+                "Content-Type: application/sdp`r`n"
+            )
+            Send-SipRawMessage -Stream $ssl -HeaderText $inv1 -BodyText $sdpBody
+
+            $ringSeen = $false
+            $needRegisterRetry = $false
+            $ringDeadline = [DateTime]::UtcNow.AddSeconds($RingSec)
+
+            while ([DateTime]::UtcNow -lt $ringDeadline) {
+                $remMs = [int]([Math]::Max(500, ($ringDeadline - [DateTime]::UtcNow).TotalMilliseconds))
+                $msg = Read-NextSipMessage -ReaderState $reader -TimeoutMs $remMs
+                if ($null -eq $msg) { continue }
+                if ($msg.StatusCode -eq 0) { continue }
+
+                Write-Host "SIP <- $($msg.StatusCode) $($msg.Reason)"
+                $toHdr = if ($msg.Headers.ContainsKey("to")) { $msg.Headers["to"] } else { "<$targetUri>" }
+
+                if ($msg.StatusCode -eq 100 -or $msg.StatusCode -eq 110) {
+                    continue
+                }
+                if ($msg.StatusCode -eq 180 -or $msg.StatusCode -eq 183) {
+                    $ringSeen = $true
+                    continue
+                }
+
+                if ($msg.StatusCode -eq 407 -or $msg.StatusCode -eq 401) {
+                    $ackHdr = (
+                        "ACK $targetUri SIP/2.0`r`n" +
+                        "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${branch};rport`r`n" +
+                        "Max-Forwards: 70`r`n" +
+                        "From: ""$SafeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
+                        "To: $toHdr`r`n" +
+                        "Call-ID: $callId`r`n" +
+                        "CSeq: $cseq ACK`r`n" +
+                        "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                    )
+                    Send-SipRawMessage -Stream $ssl -HeaderText $ackHdr
+
+                    if ($cseq -ge 2) {
+                        Write-Host "SIP authentication failed on second challenge ($($msg.StatusCode))."
+                        $outcome = "error"
+                        break
+                    }
+
+                    $chKey = if ($msg.StatusCode -eq 407) { "proxy-authenticate" } else { "www-authenticate" }
+                    $authName = if ($msg.StatusCode -eq 407) { "Proxy-Authorization" } else { "Authorization" }
+                    $challenge = $msg.Headers[$chKey]
+                    if (-not $challenge) {
+                        $outcome = "error"
+                        break
+                    }
+                    $digestVal = New-SipDigestHeaderValue -Username $Caller -Password $Password -Method "INVITE" -Uri $targetUri -ChallengeHeader $challenge
+
+                    $cseq++
+                    $branch = "z9hG4bK" + ([Guid]::NewGuid().ToString("N")).Substring(0, 12)
+                    $inv2 = (
+                        "INVITE $targetUri SIP/2.0`r`n" +
+                        "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${branch};rport`r`n" +
+                        "Max-Forwards: 70`r`n" +
+                        "From: ""$SafeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
+                        "To: <$targetUri>`r`n" +
+                        "Call-ID: $callId`r`n" +
+                        "CSeq: $cseq INVITE`r`n" +
+                        "Contact: $contactHeader`r`n" +
+                        "${authName}: $digestVal`r`n" +
+                        "Allow: INVITE, ACK, CANCEL, BYE, OPTIONS`r`n" +
+                        "Supported: outbound`r`n" +
+                        "User-Agent: JarvisPS5Monitor/2.10`r`n" +
+                        "Content-Type: application/sdp`r`n"
+                    )
+                    Send-SipRawMessage -Stream $ssl -HeaderText $inv2 -BodyText $sdpBody
+                    $ringDeadline = [DateTime]::UtcNow.AddSeconds($RingSec)
+                    continue
+                }
+
+                if ($msg.StatusCode -eq 403 -and (-not $didRegister) -and $attempt -eq 1) {
+                    $ackHdr = (
+                        "ACK $targetUri SIP/2.0`r`n" +
+                        "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${branch};rport`r`n" +
+                        "Max-Forwards: 70`r`n" +
+                        "From: ""$SafeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
+                        "To: $toHdr`r`n" +
+                        "Call-ID: $callId`r`n" +
+                        "CSeq: $cseq ACK`r`n" +
+                        "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                    )
+                    Send-SipRawMessage -Stream $ssl -HeaderText $ackHdr
+                    Write-Host "SIP 403 received; registering $Caller first before retrying INVITE..."
+                    $didRegister = & $invokeRegister
+                    $needRegisterRetry = $didRegister
+                    break
+                }
+
+                if ($msg.StatusCode -eq 200) {
+                    $remoteTarget = Get-SipAngleUri -HeaderVal $msg.Headers["contact"] -FallbackUri $targetUri
+                    $routeLines = ""
+                    if ($msg.Multi.ContainsKey("record-route")) {
+                        $rrList = @($msg.Multi["record-route"])
+                        [Array]::Reverse($rrList)
+                        foreach ($rr in $rrList) { $routeLines += "Route: $rr`r`n" }
+                    }
+                    $ackBranch = "z9hG4bK" + ([Guid]::NewGuid().ToString("N")).Substring(0, 12)
+                    $ackOk = (
+                        "ACK $remoteTarget SIP/2.0`r`n" +
+                        "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${ackBranch};rport`r`n" +
+                        "Max-Forwards: 70`r`n" +
+                        $routeLines +
+                        "From: ""$SafeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
+                        "To: $toHdr`r`n" +
+                        "Call-ID: $callId`r`n" +
+                        "CSeq: $cseq ACK`r`n" +
+                        "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                    )
+                    Send-SipRawMessage -Stream $ssl -HeaderText $ackOk
+                    Start-Sleep -Seconds 3
+
+                    $byeSeq = $cseq + 1
+                    $byeBranch = "z9hG4bK" + ([Guid]::NewGuid().ToString("N")).Substring(0, 12)
+                    $byeHdr = (
+                        "BYE $remoteTarget SIP/2.0`r`n" +
+                        "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${byeBranch};rport`r`n" +
+                        "Max-Forwards: 70`r`n" +
+                        $routeLines +
+                        "From: ""$SafeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
+                        "To: $toHdr`r`n" +
+                        "Call-ID: $callId`r`n" +
+                        "CSeq: $byeSeq BYE`r`n" +
+                        "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                    )
+                    Send-SipRawMessage -Stream $ssl -HeaderText $byeHdr
+                    $null = Read-NextSipMessage -ReaderState $reader -TimeoutMs 2500
+                    $outcome = "answered_or_declined"
+                    break
+                }
+
+                if ($msg.StatusCode -ge 300) {
+                    if ($msg.Headers.ContainsKey("warning")) { Write-Host "SIP Warning: $($msg.Headers['warning'])" }
+                    if ($msg.Headers.ContainsKey("reason")) { Write-Host "SIP Reason: $($msg.Headers['reason'])" }
+                    $ackErr = (
+                        "ACK $targetUri SIP/2.0`r`n" +
+                        "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${branch};rport`r`n" +
+                        "Max-Forwards: 70`r`n" +
+                        "From: ""$SafeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
+                        "To: $toHdr`r`n" +
+                        "Call-ID: $callId`r`n" +
+                        "CSeq: $cseq ACK`r`n" +
+                        "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                    )
+                    Send-SipRawMessage -Stream $ssl -HeaderText $ackErr
+                    if ($msg.StatusCode -eq 486 -or $msg.StatusCode -eq 603) {
+                        $outcome = "answered_or_declined"
+                    } elseif ($msg.StatusCode -eq 480 -or $msg.StatusCode -eq 404) {
+                        $outcome = if ($ringSeen) { "ring_unanswered" } else { "offline" }
+                    } else {
+                        $outcome = if ($ringSeen) { "ring_unanswered" } else { "error" }
+                    }
+                    break
+                }
+            }
+
+            if ($needRegisterRetry) { continue }
+
+            if ([DateTime]::UtcNow -ge $ringDeadline) {
+                $cancelHdr = (
+                    "CANCEL $targetUri SIP/2.0`r`n" +
+                    "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${branch};rport`r`n" +
+                    "Max-Forwards: 70`r`n" +
+                    "From: ""$SafeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
+                    "To: <$targetUri>`r`n" +
+                    "Call-ID: $callId`r`n" +
+                    "CSeq: $cseq CANCEL`r`n" +
+                    "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                )
+                Send-SipRawMessage -Stream $ssl -HeaderText $cancelHdr
+                for ($k = 0; $k -lt 3; $k++) {
+                    $cm = Read-NextSipMessage -ReaderState $reader -TimeoutMs 2500
+                    if ($null -eq $cm) { break }
+                    Write-Host "SIP <- $($cm.StatusCode) $($cm.Reason)"
+                    if ($cm.StatusCode -eq 487) {
+                        $to487 = if ($cm.Headers.ContainsKey("to")) { $cm.Headers["to"] } else { "<$targetUri>" }
+                        $ack487 = (
+                            "ACK $targetUri SIP/2.0`r`n" +
+                            "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${branch};rport`r`n" +
+                            "Max-Forwards: 70`r`n" +
+                            "From: ""$SafeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
+                            "To: $to487`r`n" +
+                            "Call-ID: $callId`r`n" +
+                            "CSeq: $cseq ACK`r`n" +
+                            "User-Agent: JarvisPS5Monitor/2.10`r`n"
+                        )
+                        Send-SipRawMessage -Stream $ssl -HeaderText $ack487
+                        break
+                    }
+                }
+                $outcome = if ($ringSeen) { "ring_unanswered" } else { "offline" }
+            }
+            break
+        }
+
+        return $outcome
+    } catch {
+        Write-Host "SIP call error: $_"
+        return "error"
+    } finally {
+        if ($ssl) { try { $ssl.Dispose() } catch {} }
+        if ($tcp) { try { $tcp.Close() } catch {} }
+    }
+}
+
 $cfg = Get-SipConfig
 if (-not $cfg) {
     Write-Host "SIP config missing in .env; skipping direct username call."
@@ -247,335 +592,29 @@ $pass = $cfg["SIP_CALLER_PASS"]
 $target = $cfg["SIP_TARGET_USER"]
 $safeDisplay = Get-SanitizedDisplayName -Name $DisplayName
 
-$tcp = $null
-$ssl = $null
-try {
-    $tcp = New-Object System.Net.Sockets.TcpClient
-    $connAr = $tcp.BeginConnect($domain, $port, $null, $null)
-    if (-not $connAr.AsyncWaitHandle.WaitOne(10000, $false) -or -not $tcp.Connected) {
-        throw "Timed out connecting to ${domain}:${port}"
+$attemptsTotal = [Math]::Max(1, $MaxAttempts)
+$anyRing = $false
+$lastOutcome = "error"
+
+for ($attemptNum = 1; $attemptNum -le $attemptsTotal; $attemptNum++) {
+    Write-Host "SIP call attempt $attemptNum/$attemptsTotal (caller_id='$safeDisplay')..."
+    $outcome = Invoke-SingleSipCallAttempt -Domain $domain -Port $port -Caller $caller -Password $pass -Target $target -SafeDisplay $safeDisplay -RingSec $RingSeconds
+    $lastOutcome = $outcome
+    if ($outcome -eq "answered_or_declined") {
+        Write-Host "SIP call reached user ($outcome); stopping redial."
+        exit 0
     }
-    $tcp.EndConnect($connAr)
-
-    $localEp = [System.Net.IPEndPoint]$tcp.Client.LocalEndPoint
-    $localIp = $localEp.Address.ToString()
-    $localPort = $localEp.Port
-
-    $ssl = New-Object System.Net.Security.SslStream($tcp.GetStream(), $false)
-    $ssl.AuthenticateAsClient($domain)
-    $reader = New-SipReaderState -Stream $ssl
-
-    $fromUri = "sip:${caller}@${domain}"
-    $targetUri = "sip:${target}@${domain}"
-    $contactHeader = "<sip:${caller}@${localIp}:${localPort};transport=tls>"
-    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-    $key30 = New-Object byte[] 30
-    $rng.GetBytes($key30)
-    $key30B64 = [Convert]::ToBase64String($key30)
-    $key46 = New-Object byte[] 46
-    $rng.GetBytes($key46)
-    $key46B64 = [Convert]::ToBase64String($key46)
-    $rng.Dispose()
-
-    $sdpBody = (
-        "v=0`r`n" +
-        "o=${caller} 123456 654321 IN IP4 ${localIp}`r`n" +
-        "s=PS5 Monitor Call`r`n" +
-        "c=IN IP4 ${localIp}`r`n" +
-        "t=0 0`r`n" +
-        "m=audio 40000 RTP/SAVP 96 0 8 101`r`n" +
-        "a=rtpmap:96 opus/48000/2`r`n" +
-        "a=fmtp:96 useinbandfec=1`r`n" +
-        "a=rtpmap:0 PCMU/8000`r`n" +
-        "a=rtpmap:8 PCMA/8000`r`n" +
-        "a=rtpmap:101 telephone-event/8000`r`n" +
-        "a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:${key30B64}`r`n" +
-        "a=crypto:2 AES_256_CM_HMAC_SHA1_80 inline:${key46B64}`r`n" +
-        "a=sendrecv`r`n"
-    )
-
-    $invokeRegister = {
-        $regCallId = ([Guid]::NewGuid().ToString("N")) + "@ps5reg"
-        $regTag = ([Guid]::NewGuid().ToString("N")).Substring(0, 10)
-        $regBranch1 = "z9hG4bK" + ([Guid]::NewGuid().ToString("N")).Substring(0, 12)
-        $regHdr1 = (
-            "REGISTER sip:${domain} SIP/2.0`r`n" +
-            "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${regBranch1};rport`r`n" +
-            "Max-Forwards: 70`r`n" +
-            "From: ""$safeDisplay"" <$fromUri>;tag=$regTag`r`n" +
-            "To: <$fromUri>`r`n" +
-            "Call-ID: $regCallId`r`n" +
-            "CSeq: 1 REGISTER`r`n" +
-            "Contact: $contactHeader`r`n" +
-            "Expires: 120`r`n" +
-            "User-Agent: JarvisPS5Monitor/2.9`r`n"
-        )
-        Send-SipRawMessage -Stream $ssl -HeaderText $regHdr1
-        $r1 = $null
-        while ($true) {
-            $m = Read-NextSipMessage -ReaderState $reader -TimeoutMs 8000
-            if ($null -eq $m) { break }
-            Write-Host "SIP REGISTER <- $($m.StatusCode) $($m.Reason)"
-            if ($m.StatusCode -ge 200) { $r1 = $m; break }
-        }
-        if ($r1 -and ($r1.StatusCode -eq 401 -or $r1.StatusCode -eq 407)) {
-            $chName = if ($r1.StatusCode -eq 407) { "proxy-authenticate" } else { "www-authenticate" }
-            $authHeaderName = if ($r1.StatusCode -eq 407) { "Proxy-Authorization" } else { "Authorization" }
-            $challenge = $r1.Headers[$chName]
-            if (-not $challenge) { return $false }
-            $digestVal = New-SipDigestHeaderValue -Username $caller -Password $pass -Method "REGISTER" -Uri "sip:${domain}" -ChallengeHeader $challenge
-            $regBranch2 = "z9hG4bK" + ([Guid]::NewGuid().ToString("N")).Substring(0, 12)
-            $regHdr2 = (
-                "REGISTER sip:${domain} SIP/2.0`r`n" +
-                "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${regBranch2};rport`r`n" +
-                "Max-Forwards: 70`r`n" +
-                "From: ""$safeDisplay"" <$fromUri>;tag=$regTag`r`n" +
-                "To: <$fromUri>`r`n" +
-                "Call-ID: $regCallId`r`n" +
-                "CSeq: 2 REGISTER`r`n" +
-                "Contact: $contactHeader`r`n" +
-                "Expires: 120`r`n" +
-                "${authHeaderName}: $digestVal`r`n" +
-                "User-Agent: JarvisPS5Monitor/2.9`r`n"
-            )
-            Send-SipRawMessage -Stream $ssl -HeaderText $regHdr2
-            while ($true) {
-                $m2 = Read-NextSipMessage -ReaderState $reader -TimeoutMs 8000
-                if ($null -eq $m2) { break }
-                Write-Host "SIP REGISTER <- $($m2.StatusCode) $($m2.Reason)"
-                if ($m2.StatusCode -ge 200) { return ($m2.StatusCode -eq 200) }
-            }
-        }
-        return ($r1 -and $r1.StatusCode -eq 200)
-    }
-
-    $didRegister = $false
-    $exitCode = 1
-
-    for ($attempt = 1; $attempt -le 2; $attempt++) {
-        $callId = ([Guid]::NewGuid().ToString("N")) + "@ps5monitor"
-        $fromTag = ([Guid]::NewGuid().ToString("N")).Substring(0, 10)
-        $cseq = 1
-        $branch = "z9hG4bK" + ([Guid]::NewGuid().ToString("N")).Substring(0, 12)
-
-        $inv1 = (
-            "INVITE $targetUri SIP/2.0`r`n" +
-            "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${branch};rport`r`n" +
-            "Max-Forwards: 70`r`n" +
-            "From: ""$safeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
-            "To: <$targetUri>`r`n" +
-            "Call-ID: $callId`r`n" +
-            "CSeq: $cseq INVITE`r`n" +
-            "Contact: $contactHeader`r`n" +
-            "Allow: INVITE, ACK, CANCEL, BYE, OPTIONS`r`n" +
-            "Supported: outbound`r`n" +
-            "User-Agent: JarvisPS5Monitor/2.9`r`n" +
-            "Content-Type: application/sdp`r`n"
-        )
-        Send-SipRawMessage -Stream $ssl -HeaderText $inv1 -BodyText $sdpBody
-
-        $ringSeen = $false
-        $needRegisterRetry = $false
-        $ringDeadline = [DateTime]::UtcNow.AddSeconds($RingSeconds)
-
-        while ([DateTime]::UtcNow -lt $ringDeadline) {
-            $remMs = [int]([Math]::Max(500, ($ringDeadline - [DateTime]::UtcNow).TotalMilliseconds))
-            $msg = Read-NextSipMessage -ReaderState $reader -TimeoutMs $remMs
-            if ($null -eq $msg) { continue }
-            if ($msg.StatusCode -eq 0) { continue }
-
-            Write-Host "SIP <- $($msg.StatusCode) $($msg.Reason)"
-            $toHdr = if ($msg.Headers.ContainsKey("to")) { $msg.Headers["to"] } else { "<$targetUri>" }
-
-            if ($msg.StatusCode -eq 100) {
-                continue
-            }
-            if ($msg.StatusCode -eq 180 -or $msg.StatusCode -eq 183) {
-                $ringSeen = $true
-                continue
-            }
-
-            if ($msg.StatusCode -eq 407 -or $msg.StatusCode -eq 401) {
-                # Acknowledge challenge first
-                $ackHdr = (
-                    "ACK $targetUri SIP/2.0`r`n" +
-                    "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${branch};rport`r`n" +
-                    "Max-Forwards: 70`r`n" +
-                    "From: ""$safeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
-                    "To: $toHdr`r`n" +
-                    "Call-ID: $callId`r`n" +
-                    "CSeq: $cseq ACK`r`n" +
-                    "User-Agent: JarvisPS5Monitor/2.9`r`n"
-                )
-                Send-SipRawMessage -Stream $ssl -HeaderText $ackHdr
-
-                if ($cseq -ge 2) {
-                    Write-Host "SIP authentication failed on second challenge ($($msg.StatusCode))."
-                    $exitCode = 1
-                    break
-                }
-
-                $chKey = if ($msg.StatusCode -eq 407) { "proxy-authenticate" } else { "www-authenticate" }
-                $authName = if ($msg.StatusCode -eq 407) { "Proxy-Authorization" } else { "Authorization" }
-                $challenge = $msg.Headers[$chKey]
-                if (-not $challenge) {
-                    $exitCode = 1
-                    break
-                }
-                $digestVal = New-SipDigestHeaderValue -Username $caller -Password $pass -Method "INVITE" -Uri $targetUri -ChallengeHeader $challenge
-
-                $cseq++
-                $branch = "z9hG4bK" + ([Guid]::NewGuid().ToString("N")).Substring(0, 12)
-                $inv2 = (
-                    "INVITE $targetUri SIP/2.0`r`n" +
-                    "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${branch};rport`r`n" +
-                    "Max-Forwards: 70`r`n" +
-                    "From: ""$safeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
-                    "To: <$targetUri>`r`n" +
-                    "Call-ID: $callId`r`n" +
-                    "CSeq: $cseq INVITE`r`n" +
-                    "Contact: $contactHeader`r`n" +
-                    "${authName}: $digestVal`r`n" +
-                    "Allow: INVITE, ACK, CANCEL, BYE, OPTIONS`r`n" +
-                    "Supported: outbound`r`n" +
-                    "User-Agent: JarvisPS5Monitor/2.9`r`n" +
-                    "Content-Type: application/sdp`r`n"
-                )
-                Send-SipRawMessage -Stream $ssl -HeaderText $inv2 -BodyText $sdpBody
-                $ringDeadline = [DateTime]::UtcNow.AddSeconds($RingSeconds)
-                continue
-            }
-
-            if ($msg.StatusCode -eq 403 -and (-not $didRegister) -and $attempt -eq 1) {
-                $ackHdr = (
-                    "ACK $targetUri SIP/2.0`r`n" +
-                    "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${branch};rport`r`n" +
-                    "Max-Forwards: 70`r`n" +
-                    "From: ""$safeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
-                    "To: $toHdr`r`n" +
-                    "Call-ID: $callId`r`n" +
-                    "CSeq: $cseq ACK`r`n" +
-                    "User-Agent: JarvisPS5Monitor/2.9`r`n"
-                )
-                Send-SipRawMessage -Stream $ssl -HeaderText $ackHdr
-                Write-Host "SIP 403 received; registering $caller first before retrying INVITE..."
-                $didRegister = & $invokeRegister
-                $needRegisterRetry = $didRegister
-                break
-            }
-
-            if ($msg.StatusCode -eq 200) {
-                $remoteTarget = Get-SipAngleUri -HeaderVal $msg.Headers["contact"] -FallbackUri $targetUri
-                $routeLines = ""
-                if ($msg.Multi.ContainsKey("record-route")) {
-                    $rrList = @($msg.Multi["record-route"])
-                    [Array]::Reverse($rrList)
-                    foreach ($rr in $rrList) { $routeLines += "Route: $rr`r`n" }
-                }
-                $ackBranch = "z9hG4bK" + ([Guid]::NewGuid().ToString("N")).Substring(0, 12)
-                $ackOk = (
-                    "ACK $remoteTarget SIP/2.0`r`n" +
-                    "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${ackBranch};rport`r`n" +
-                    "Max-Forwards: 70`r`n" +
-                    $routeLines +
-                    "From: ""$safeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
-                    "To: $toHdr`r`n" +
-                    "Call-ID: $callId`r`n" +
-                    "CSeq: $cseq ACK`r`n" +
-                    "User-Agent: JarvisPS5Monitor/2.9`r`n"
-                )
-                Send-SipRawMessage -Stream $ssl -HeaderText $ackOk
-                Start-Sleep -Seconds 3
-
-                $byeSeq = $cseq + 1
-                $byeBranch = "z9hG4bK" + ([Guid]::NewGuid().ToString("N")).Substring(0, 12)
-                $byeHdr = (
-                    "BYE $remoteTarget SIP/2.0`r`n" +
-                    "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${byeBranch};rport`r`n" +
-                    "Max-Forwards: 70`r`n" +
-                    $routeLines +
-                    "From: ""$safeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
-                    "To: $toHdr`r`n" +
-                    "Call-ID: $callId`r`n" +
-                    "CSeq: $byeSeq BYE`r`n" +
-                    "User-Agent: JarvisPS5Monitor/2.9`r`n"
-                )
-                Send-SipRawMessage -Stream $ssl -HeaderText $byeHdr
-                $null = Read-NextSipMessage -ReaderState $reader -TimeoutMs 2500
-                $exitCode = 0
-                break
-            }
-
-            if ($msg.StatusCode -ge 300) {
-                if ($msg.Headers.ContainsKey("warning")) { Write-Host "SIP Warning: $($msg.Headers['warning'])" }
-                if ($msg.Headers.ContainsKey("reason")) { Write-Host "SIP Reason: $($msg.Headers['reason'])" }
-                $ackErr = (
-                    "ACK $targetUri SIP/2.0`r`n" +
-                    "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${branch};rport`r`n" +
-                    "Max-Forwards: 70`r`n" +
-                    "From: ""$safeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
-                    "To: $toHdr`r`n" +
-                    "Call-ID: $callId`r`n" +
-                    "CSeq: $cseq ACK`r`n" +
-                    "User-Agent: JarvisPS5Monitor/2.9`r`n"
-                )
-                Send-SipRawMessage -Stream $ssl -HeaderText $ackErr
-                if ($msg.StatusCode -eq 486 -or $msg.StatusCode -eq 603) {
-                    $exitCode = 0
-                } elseif ($msg.StatusCode -eq 480 -or $msg.StatusCode -eq 404) {
-                    $exitCode = if ($ringSeen) { 0 } else { 2 }
-                } else {
-                    $exitCode = if ($ringSeen) { 0 } else { 1 }
-                }
-                break
-            }
-        }
-
-        if ($needRegisterRetry) { continue }
-
-        if ([DateTime]::UtcNow -ge $ringDeadline) {
-            # Ring timeout reached: politely CANCEL the unanswered INVITE
-            $cancelHdr = (
-                "CANCEL $targetUri SIP/2.0`r`n" +
-                "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${branch};rport`r`n" +
-                "Max-Forwards: 70`r`n" +
-                "From: ""$safeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
-                "To: <$targetUri>`r`n" +
-                "Call-ID: $callId`r`n" +
-                "CSeq: $cseq CANCEL`r`n" +
-                "User-Agent: JarvisPS5Monitor/2.9`r`n"
-            )
-            Send-SipRawMessage -Stream $ssl -HeaderText $cancelHdr
-            for ($k = 0; $k -lt 3; $k++) {
-                $cm = Read-NextSipMessage -ReaderState $reader -TimeoutMs 2500
-                if ($null -eq $cm) { break }
-                Write-Host "SIP <- $($cm.StatusCode) $($cm.Reason)"
-                if ($cm.StatusCode -eq 487) {
-                    $to487 = if ($cm.Headers.ContainsKey("to")) { $cm.Headers["to"] } else { "<$targetUri>" }
-                    $ack487 = (
-                        "ACK $targetUri SIP/2.0`r`n" +
-                        "Via: SIP/2.0/TLS ${localIp}:${localPort};branch=${branch};rport`r`n" +
-                        "Max-Forwards: 70`r`n" +
-                        "From: ""$safeDisplay"" <$fromUri>;tag=$fromTag`r`n" +
-                        "To: $to487`r`n" +
-                        "Call-ID: $callId`r`n" +
-                        "CSeq: $cseq ACK`r`n" +
-                        "User-Agent: JarvisPS5Monitor/2.9`r`n"
-                    )
-                    Send-SipRawMessage -Stream $ssl -HeaderText $ack487
-                    break
-                }
-            }
-            $exitCode = if ($ringSeen) { 0 } else { 2 }
-        }
+    if ($outcome -eq "ring_unanswered") {
+        $anyRing = $true
+    } elseif ($outcome -eq "error") {
         break
     }
-
-    exit $exitCode
-} catch {
-    Write-Host "SIP call error: $_"
-    exit 1
-} finally {
-    if ($ssl) { try { $ssl.Dispose() } catch {} }
-    if ($tcp) { try { $tcp.Close() } catch {} }
+    if ($attemptNum -lt $attemptsTotal -and $RetryDelaySeconds -gt 0) {
+        Write-Host "Attempt $attemptNum/$attemptsTotal ($outcome); redialing in ${RetryDelaySeconds}s..."
+        Start-Sleep -Seconds $RetryDelaySeconds
+    }
 }
+
+if ($anyRing) { exit 0 }
+if ($lastOutcome -eq "offline") { exit 2 }
+exit 1

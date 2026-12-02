@@ -914,6 +914,12 @@ def sanitize_sip_display_name(name: str) -> str:
     return clean[:32].strip()
 
 
+def format_sip_deal_caller_id(store_name: str, price_egp: float, bank_label: str, tenure: int) -> str:
+    """Format rich direct-hit Caller ID like 'PS5 52k QNB 24M - Dubai Phone' (<= 32 chars)."""
+    k = round(float(price_egp) / 1000.0)
+    return sanitize_sip_display_name(f"PS5 {k}k {bank_label} {tenure}M - {store_name}")
+
+
 def _sip_hash_hex(text: str, algorithm: str) -> str:
     data = text.encode("utf-8")
     if re.search(r"SHA-?256", algorithm or "", re.IGNORECASE):
@@ -1033,21 +1039,16 @@ def _extract_sip_angle_uri(hdr_val: str, fallback: str) -> str:
     return m2.group(1).strip() if m2 else fallback
 
 
-def send_sip_voice_call(display_name: str = "PS5 PERFECT DEAL", ring_seconds: int = 28) -> bool:
-    """Place a direct username-to-username encrypted TLS SIP call via Linphone."""
-    domain = os.environ.get("SIP_DOMAIN", "").strip()
-    caller = os.environ.get("SIP_CALLER_USER", "").strip()
-    password = os.environ.get("SIP_CALLER_PASS", "").strip()
-    target = os.environ.get("SIP_TARGET_USER", "").strip()
-    port_raw = os.environ.get("SIP_PORT", "5061").strip() or "5061"
-    if not domain or not caller or not password or not target:
-        return False
-    try:
-        port = int(port_raw)
-    except ValueError:
-        port = 5061
-
-    safe_display = sanitize_sip_display_name(display_name)
+def _place_single_sip_call(
+    domain: str,
+    port: int,
+    caller: str,
+    password: str,
+    target: str,
+    safe_display: str,
+    ring_seconds: int,
+) -> str:
+    """Run one encrypted TLS SIP call attempt and return 'answered_or_declined'|'ring_unanswered'|'offline'|'error'."""
     from_uri = f"sip:{caller}@{domain}"
     target_uri = f"sip:{target}@{domain}"
 
@@ -1057,7 +1058,7 @@ def send_sip_voice_call(display_name: str = "PS5 PERFECT DEAL", ring_seconds: in
         ssock = ctx.wrap_socket(raw_sock, server_hostname=domain)
     except OSError as exc:
         print(f"[WARN] SIP TLS connection failed: {exc}")
-        return False
+        return "error"
 
     try:
         local_ip, local_port = ssock.getsockname()[:2]
@@ -1098,7 +1099,7 @@ def send_sip_voice_call(display_name: str = "PS5 PERFECT DEAL", ring_seconds: in
             f"Contact: {contact_hdr}\r\n"
             "Allow: INVITE, ACK, CANCEL, BYE, OPTIONS\r\n"
             "Supported: outbound\r\n"
-            "User-Agent: JarvisPS5Monitor/2.9\r\n"
+            "User-Agent: JarvisPS5Monitor/2.10\r\n"
             "Content-Type: application/sdp\r\n"
         )
         _send_sip_raw(ssock, inv1, sdp_body)
@@ -1128,16 +1129,16 @@ def send_sip_voice_call(display_name: str = "PS5 PERFECT DEAL", ring_seconds: in
                     f"To: {to_hdr}\r\n"
                     f"Call-ID: {call_id}\r\n"
                     f"CSeq: {cseq} ACK\r\n"
-                    "User-Agent: JarvisPS5Monitor/2.9\r\n"
+                    "User-Agent: JarvisPS5Monitor/2.10\r\n"
                 )
                 _send_sip_raw(ssock, ack_hdr)
                 if cseq >= 2:
-                    return False
+                    return "error"
                 ch_key = "proxy-authenticate" if code == 407 else "www-authenticate"
                 auth_name = "Proxy-Authorization" if code == 407 else "Authorization"
                 challenge = hdrs.get(ch_key, "")
                 if not challenge:
-                    return False
+                    return "error"
                 digest_val = build_sip_digest_header(caller, password, "INVITE", target_uri, challenge)
                 cseq += 1
                 branch = "z9hG4bK" + uuid.uuid4().hex[:12]
@@ -1153,7 +1154,7 @@ def send_sip_voice_call(display_name: str = "PS5 PERFECT DEAL", ring_seconds: in
                     f"{auth_name}: {digest_val}\r\n"
                     "Allow: INVITE, ACK, CANCEL, BYE, OPTIONS\r\n"
                     "Supported: outbound\r\n"
-                    "User-Agent: JarvisPS5Monitor/2.9\r\n"
+                    "User-Agent: JarvisPS5Monitor/2.10\r\n"
                     "Content-Type: application/sdp\r\n"
                 )
                 _send_sip_raw(ssock, inv2, sdp_body)
@@ -1171,7 +1172,7 @@ def send_sip_voice_call(display_name: str = "PS5 PERFECT DEAL", ring_seconds: in
                     f"To: {to_hdr}\r\n"
                     f"Call-ID: {call_id}\r\n"
                     f"CSeq: {cseq} ACK\r\n"
-                    "User-Agent: JarvisPS5Monitor/2.9\r\n"
+                    "User-Agent: JarvisPS5Monitor/2.10\r\n"
                 )
                 _send_sip_raw(ssock, ack_ok)
                 time.sleep(3)
@@ -1184,11 +1185,11 @@ def send_sip_voice_call(display_name: str = "PS5 PERFECT DEAL", ring_seconds: in
                     f"To: {to_hdr}\r\n"
                     f"Call-ID: {call_id}\r\n"
                     f"CSeq: {cseq + 1} BYE\r\n"
-                    "User-Agent: JarvisPS5Monitor/2.9\r\n"
+                    "User-Agent: JarvisPS5Monitor/2.10\r\n"
                 )
                 _send_sip_raw(ssock, bye_hdr)
                 _read_next_sip_message(ssock, rx_buf, 2.0)
-                return True
+                return "answered_or_declined"
             if code >= 300:
                 ack_err = (
                     f"ACK {target_uri} SIP/2.0\r\n"
@@ -1198,10 +1199,14 @@ def send_sip_voice_call(display_name: str = "PS5 PERFECT DEAL", ring_seconds: in
                     f"To: {to_hdr}\r\n"
                     f"Call-ID: {call_id}\r\n"
                     f"CSeq: {cseq} ACK\r\n"
-                    "User-Agent: JarvisPS5Monitor/2.9\r\n"
+                    "User-Agent: JarvisPS5Monitor/2.10\r\n"
                 )
                 _send_sip_raw(ssock, ack_err)
-                return code in (486, 603) or ring_seen
+                if code in (486, 603):
+                    return "answered_or_declined"
+                if code in (480, 404):
+                    return "ring_unanswered" if ring_seen else "offline"
+                return "ring_unanswered" if ring_seen else "error"
 
         cancel_hdr = (
             f"CANCEL {target_uri} SIP/2.0\r\n"
@@ -1211,7 +1216,7 @@ def send_sip_voice_call(display_name: str = "PS5 PERFECT DEAL", ring_seconds: in
             f"To: <{target_uri}>\r\n"
             f"Call-ID: {call_id}\r\n"
             f"CSeq: {cseq} CANCEL\r\n"
-            "User-Agent: JarvisPS5Monitor/2.9\r\n"
+            "User-Agent: JarvisPS5Monitor/2.10\r\n"
         )
         _send_sip_raw(ssock, cancel_hdr)
         for _ in range(3):
@@ -1228,19 +1233,58 @@ def send_sip_voice_call(display_name: str = "PS5 PERFECT DEAL", ring_seconds: in
                     f"To: {to_487}\r\n"
                     f"Call-ID: {call_id}\r\n"
                     f"CSeq: {cseq} ACK\r\n"
-                    "User-Agent: JarvisPS5Monitor/2.9\r\n"
+                    "User-Agent: JarvisPS5Monitor/2.10\r\n"
                 )
                 _send_sip_raw(ssock, ack_487)
                 break
-        return ring_seen
+        return "ring_unanswered" if ring_seen else "offline"
     except OSError as exc:
         print(f"[WARN] SIP call error: {exc}")
-        return False
+        return "error"
     finally:
         try:
             ssock.close()
         except OSError:
             pass
+
+
+def send_sip_voice_call(
+    display_name: str = "PS5 PERFECT DEAL",
+    ring_seconds: int = 28,
+    max_attempts: int = 3,
+    retry_delay_seconds: int = 15,
+) -> bool:
+    """Place a direct username-to-username encrypted TLS SIP call with smart redial."""
+    domain = os.environ.get("SIP_DOMAIN", "").strip()
+    caller = os.environ.get("SIP_CALLER_USER", "").strip()
+    password = os.environ.get("SIP_CALLER_PASS", "").strip()
+    target = os.environ.get("SIP_TARGET_USER", "").strip()
+    port_raw = os.environ.get("SIP_PORT", "5061").strip() or "5061"
+    if not domain or not caller or not password or not target:
+        return False
+    try:
+        port = int(port_raw)
+    except ValueError:
+        port = 5061
+
+    safe_display = sanitize_sip_display_name(display_name)
+    attempts_total = max(1, int(max_attempts))
+    any_ring = False
+
+    for attempt_num in range(1, attempts_total + 1):
+        print(f"[INFO] SIP call attempt {attempt_num}/{attempts_total} (caller_id='{safe_display}')...")
+        outcome = _place_single_sip_call(domain, port, caller, password, target, safe_display, ring_seconds)
+        if outcome == "answered_or_declined":
+            return True
+        if outcome == "ring_unanswered":
+            any_ring = True
+        elif outcome == "error":
+            break
+        if attempt_num < attempts_total and retry_delay_seconds > 0:
+            print(f"[INFO] Call {outcome}; redialing in {retry_delay_seconds}s...")
+            time.sleep(retry_delay_seconds)
+
+    return any_ring
 
 
 def format_cairo_ts(iso_utc: str | None, include_cairo_word: bool = False) -> str:
@@ -3542,11 +3586,23 @@ def main() -> int:
     parser.add_argument("--force", action="store_true", help="Ignore 70-minute laptop heartbeat skip")
     parser.add_argument("--notify-status", action="store_true", help="Send a fresh status summary to Telegram after checking")
     parser.add_argument("--test-telegram", action="store_true", help="Send a Telegram connection test ping")
+    parser.add_argument("--test-call", action="store_true", help="Place a live test call to the user's iPhone via Linphone")
     args = parser.parse_args()
 
     if args.test_telegram:
         ok = send_telegram_message("<b>PS5 Monitor Connected!</b>\nYour Telegram alert channel is ready.")
         return 0 if ok else 1
+
+    if args.test_call:
+        ok = send_sip_voice_call(display_name="PS5 Cloud Test", ring_seconds=22, max_attempts=1)
+        if ok:
+            send_telegram_message("<b>Test Call Complete!</b>\nYour online backup just rang your iPhone cleanly.")
+        else:
+            send_telegram_message(
+                "<b>Test Call Could Not Reach Your iPhone</b>\n"
+                "Open the Linphone app on your iPhone, make sure the status dot is green, and try /testcall again."
+            )
+        return 0
 
     now = utc_now()
     today_cairo = now.astimezone(CAIRO_TZ).strftime("%Y-%m-%d")
@@ -3606,6 +3662,7 @@ def main() -> int:
     alert_summaries: list[str] = []
     perfect_deal_call_items: list[str] = []
     perfect_deal_call_store = ""
+    perfect_deal_caller_id = ""
     real_deal_alerted = False
 
     changed_flyers, new_partner_links, updated_pdf_hashes, updated_doc_links = detect_qnb_flyer_and_partner_changes(
@@ -3901,6 +3958,8 @@ def main() -> int:
                 )
                 if not perfect_deal_call_store:
                     perfect_deal_call_store = st["store_name"]
+                if not perfect_deal_caller_id:
+                    perfect_deal_caller_id = format_sip_deal_caller_id(st["store_name"], st["price_egp"], "QNB", tenure)
                 real_deal_alerted = True
 
         if nbe_qualifying is not None:
@@ -3950,6 +4009,8 @@ def main() -> int:
                 )
                 if not perfect_deal_call_store:
                     perfect_deal_call_store = st["store_name"]
+                if not perfect_deal_caller_id:
+                    perfect_deal_caller_id = format_sip_deal_caller_id(st["store_name"], st["price_egp"], "NBE", nbe_tenure)
                 real_deal_alerted = True
 
         if (
@@ -4076,8 +4137,16 @@ def main() -> int:
         print("[INFO] No new qualifying PS5 Slim Disc 1TB stock or December QNB Triple Zero offers found.")
 
     if perfect_deal_call_items:
-        sip_label = f"PS5 DEAL - {perfect_deal_call_store}" if perfect_deal_call_store else "PS5 PERFECT DEAL"
-        sip_ok = send_sip_voice_call(display_name=sip_label, ring_seconds=28)
+        sip_label = (
+            perfect_deal_caller_id
+            or (f"PS5 DEAL - {perfect_deal_call_store}" if perfect_deal_call_store else "PS5 PERFECT DEAL")
+        )
+        sip_ok = send_sip_voice_call(
+            display_name=sip_label,
+            ring_seconds=28,
+            max_attempts=3,
+            retry_delay_seconds=15,
+        )
         if not sip_ok:
             call_text = (
                 "Perfect PS5 deal found! "

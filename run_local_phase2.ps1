@@ -78,6 +78,22 @@ function Get-CallMeBotUser {
     return $user
 }
 
+function Format-SipDealCallerId {
+    param(
+        [string]$StoreName,
+        [double]$PriceEgp,
+        [string]$BankLabel,
+        [int]$Tenure
+    )
+    $k = [int][Math]::Round($PriceEgp / 1000.0)
+    $raw = "PS5 ${k}k ${BankLabel} ${Tenure}M - ${StoreName}"
+    $clean = [regex]::Replace($raw, "[^A-Za-z0-9 \-]", " ")
+    $clean = ([regex]::Replace($clean, "\s+", " ")).Trim()
+    if (-not $clean) { $clean = "PS5 PERFECT DEAL" }
+    if ($clean.Length -gt 32) { $clean = $clean.Substring(0, 32).Trim() }
+    return $clean
+}
+
 function Invoke-CallMeBotAlert {
     param([string]$MessageText)
     $user = Get-CallMeBotUser
@@ -340,6 +356,7 @@ $alertsToSend = New-Object System.Collections.Generic.List[string]
 $photoAlertsToSend = New-Object System.Collections.Generic.List[object]
 $perfectDealCallItems = New-Object System.Collections.Generic.List[string]
 $perfectDealCallStore = ""
+$perfectDealCallerId = ""
 
 $QnbPdfFriendlyNames = [ordered]@{
     "enfreeinstallment" = "QNB Free Installment Summary"
@@ -745,6 +762,9 @@ foreach ($storeKey in $StoreDefaults.Keys) {
             $verifiedAlertsSent.Add("Full Match (QNB): $($cfg.Name) ($priceFmt EGP, $($matchedOffer.tenure)M)")
             $perfectDealCallItems.Add("$($cfg.Name) at $([int]$finalPrice) pounds with QNB $($matchedOffer.tenure) months zero fees, $([Math]::Round($matchedOffer.monthly)) pounds per month")
             if (-not $perfectDealCallStore) { $perfectDealCallStore = $cfg.Name }
+            if (-not $perfectDealCallerId) {
+                $perfectDealCallerId = Format-SipDealCallerId -StoreName $cfg.Name -PriceEgp $finalPrice -BankLabel "QNB" -Tenure $matchedOffer.tenure
+            }
         }
     }
 
@@ -779,6 +799,9 @@ foreach ($storeKey in $StoreDefaults.Keys) {
             $verifiedAlertsSent.Add("Full Match (NBE): $($cfg.Name) ($priceFmt EGP, $($nbeMatchedOffer.tenure)M)")
             $perfectDealCallItems.Add("$($cfg.Name) at $([int]$finalPrice) pounds with NBE $($nbeMatchedOffer.tenure) months zero fees, $([Math]::Round($nbeMatchedOffer.monthly)) pounds per month")
             if (-not $perfectDealCallStore) { $perfectDealCallStore = $cfg.Name }
+            if (-not $perfectDealCallerId) {
+                $perfectDealCallerId = Format-SipDealCallerId -StoreName $cfg.Name -PriceEgp $finalPrice -BankLabel "NBE" -Tenure $nbeMatchedOffer.tenure
+            }
         }
     }
 
@@ -893,9 +916,9 @@ if ($perfectDealCallItems.Count -gt 0) {
     $callText = "Perfect PS5 deal found! " + ($perfectDealCallItems -join ". Also ") + ". Open your PS5 Telegram chat now."
     $sipOk = $false
     if (Test-Path $SendSipCallScript) {
-        $sipLabel = if ($perfectDealCallStore) { "PS5 DEAL - $perfectDealCallStore" } else { "PS5 PERFECT DEAL" }
+        $sipLabel = if ($perfectDealCallerId) { $perfectDealCallerId } elseif ($perfectDealCallStore) { "PS5 DEAL - $perfectDealCallStore" } else { "PS5 PERFECT DEAL" }
         try {
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $SendSipCallScript -DisplayName $sipLabel -RingSeconds 28
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $SendSipCallScript -DisplayName $sipLabel -RingSeconds 28 -MaxAttempts 3 -RetryDelaySeconds 15
             if ($LASTEXITCODE -eq 0) { $sipOk = $true }
         } catch {
             Write-Host "WARNING: Direct SIP call script failed: $_"
