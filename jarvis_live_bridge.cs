@@ -158,7 +158,7 @@ public static class JarvisLiveBridge
         {
             short s = (short)(pcm8[i * 2] | (pcm8[i * 2 + 1] << 8));
             double x = (double)s;
-            int y = (int)Math.Round(x - 0.35 * prev);
+            int y = (int)Math.Round(x + 0.35 * (x - prev));
             prev = x;
             if (y > 32767) y = 32767;
             else if (y < -32768) y = -32768;

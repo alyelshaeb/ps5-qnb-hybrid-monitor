@@ -785,14 +785,14 @@ def main() -> None:
     dc_out, prev_dc = monitor.enhance_telephony_clarity_pcm16(dc_pcm, 0)
     assert prev_dc == 1000
     dc_samples = [int.from_bytes(dc_out[i : i + 2], "little", signed=True) for i in range(0, len(dc_out), 2)]
-    assert dc_samples[1] == 650
+    assert dc_samples[1] == 1000
 
     hf_pcm = b"".join(
         int(1000 if (idx % 2 == 0) else -1000).to_bytes(2, "little", signed=True) for idx in range(16)
     )
     hf_out, _ = monitor.enhance_telephony_clarity_pcm16(hf_pcm, 0)
     hf_samples = [int.from_bytes(hf_out[i : i + 2], "little", signed=True) for i in range(0, len(hf_out), 2)]
-    assert max(abs(x) for x in hf_samples[1:]) >= 1300
+    assert max(abs(x) for x in hf_samples[1:]) >= 1650
 
     today_str = monitor.utc_now().astimezone(monitor.CAIRO_TZ).strftime("%Y-%m-%d")
     d_old = (datetime.strptime(today_str, "%Y-%m-%d") - timedelta(days=5)).strftime("%Y-%m-%d")
