@@ -1471,75 +1471,79 @@ def _lookup_espn_sports_today(query: str, headers: dict[str, str]) -> list[str]:
     if not any(tok in q_low for tok in sports_triggers):
         return []
 
-    leagues = ["esp.1", "eng.1", "uefa.champions", "egy.1", "ita.1", "ger.1", "fra.1"]
+    leagues = ["esp.1", "eng.1", "uefa.champions", "ita.1", "ger.1"]
     if any(k in q_low for k in ("madrid", "barcelona", "sociedad", "atletico", "la liga", "liga")):
         leagues = ["esp.1", "uefa.champions"]
     elif any(k in q_low for k in ("liverpool", "arsenal", "chelsea", "city", "united", "tottenham", "premier")):
         leagues = ["eng.1", "uefa.champions"]
-    elif any(k in q_low for k in ("ahly", "zamalek", "pyramids", "egypt")):
-        leagues = ["egy.1", "caf.champions", "eng.1"]
     else:
-        leagues = ["esp.1", "eng.1", "uefa.champions", "egy.1"]
+        leagues = ["esp.1", "eng.1", "uefa.champions"]
 
-    today_espn = utc_now().astimezone(CAIRO_TZ).strftime("%Y%m%d")
+    now_cairo = utc_now().astimezone(CAIRO_TZ)
     q_words = [
         w for w in re.findall(r"[a-z0-9]+", q_low)
-        if len(w) >= 3 and w not in {"the", "and", "today", "tomorrow", "match", "game", "time", "what", "when", "where", "kickoff", "playing", "stadium", "play", "with", "against", "between", "real"}
+        if len(w) >= 3 and w not in {"the", "and", "today", "tomorrow", "match", "game", "time", "what", "when", "where", "kickoff", "playing", "stadium", "play", "with", "against", "between", "real", "upcoming", "soon", "next"}
     ]
     if "madrid" in q_low:
         q_words.append("real madrid")
 
     all_lines: list[str] = []
     matched_lines: list[str] = []
-    for lg in leagues:
-        try:
-            r = requests.get(
-                f"https://site.api.espn.com/apis/site/v2/sports/soccer/{lg}/scoreboard?dates={today_espn}",
-                headers=headers,
-                timeout=4,
-            )
-            if not r.ok:
-                continue
-            data = r.json() or {}
-            league_name = ((data.get("leagues") or [{}])[0] or {}).get("abbreviation") or lg
-            for ev in (data.get("events") or []):
-                if not isinstance(ev, dict):
-                    continue
-                ev_name = str(ev.get("name") or "").strip()
-                raw_date = str(ev.get("date") or "").strip()
-                cairo_time_str = ""
-                if raw_date:
-                    try:
-                        dt_utc = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
-                        dt_cairo = dt_utc.astimezone(CAIRO_TZ)
-                        cairo_time_str = dt_cairo.strftime("%I:%M %p Cairo time (%H:%M UTC+2 on %b %d)")
-                    except Exception:
-                        cairo_time_str = raw_date
-                comp = ((ev.get("competitions") or [{}])[0] or {})
-                venue_obj = comp.get("venue") or {}
-                venue_name = str(venue_obj.get("fullName") or "").strip()
-                city_name = str((venue_obj.get("address") or {}).get("city") or "").strip()
-                loc_str = f"{venue_name}, {city_name}".strip(", ") if (venue_name or city_name) else ""
-                status_desc = str(((comp.get("status") or {}).get("type") or {}).get("shortDetail") or "").strip()
-                competitors = comp.get("competitors") or []
-                score_bits = [
-                    f"{((c.get('team') or {}).get('shortDisplayName') or '')} {c.get('score', '')}".strip()
-                    for c in competitors if isinstance(c, dict)
-                ]
-                score_str = " vs ".join(b for b in score_bits if b)
-                line = (
-                    f"{league_name}: {ev_name}"
-                    + (f" | Kickoff: {cairo_time_str}" if cairo_time_str else "")
-                    + (f" | Venue: {loc_str}" if loc_str else "")
-                    + (f" | Status: {status_desc}" if status_desc else "")
-                    + (f" | Score: {score_str}" if score_str and any(ch.isdigit() for ch in score_str) else "")
+    for day_offset in range(0, 4):
+        if q_words and matched_lines:
+            break
+        d_espn = (now_cairo + timedelta(days=day_offset)).strftime("%Y%m%d")
+        for lg in leagues:
+            try:
+                r = requests.get(
+                    f"https://site.api.espn.com/apis/site/v2/sports/soccer/{lg}/scoreboard?dates={d_espn}",
+                    headers=headers,
+                    timeout=3.5,
                 )
-                all_lines.append(line)
-                ev_low = ev_name.lower()
-                if q_words and any(w in ev_low for w in q_words):
-                    matched_lines.append(line)
-        except Exception:
-            continue
+                if not r.ok:
+                    continue
+                data = r.json() or {}
+                league_name = ((data.get("leagues") or [{}])[0] or {}).get("abbreviation") or lg
+                for ev in (data.get("events") or []):
+                    if not isinstance(ev, dict):
+                        continue
+                    ev_name = str(ev.get("name") or "").strip()
+                    raw_date = str(ev.get("date") or "").strip()
+                    cairo_time_str = ""
+                    if raw_date:
+                        try:
+                            dt_utc = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
+                            dt_cairo = dt_utc.astimezone(CAIRO_TZ)
+                            cairo_time_str = dt_cairo.strftime("%I:%M %p Cairo time (%H:%M UTC+2 on %b %d)")
+                        except Exception:
+                            cairo_time_str = raw_date
+                    comp = ((ev.get("competitions") or [{}])[0] or {})
+                    venue_obj = comp.get("venue") or {}
+                    venue_name = str(venue_obj.get("fullName") or "").strip()
+                    city_name = str((venue_obj.get("address") or {}).get("city") or "").strip()
+                    loc_str = f"{venue_name}, {city_name}".strip(", ") if (venue_name or city_name) else ""
+                    status_desc = str(((comp.get("status") or {}).get("type") or {}).get("shortDetail") or "").strip()
+                    competitors = comp.get("competitors") or []
+                    score_bits = [
+                        f"{((c.get('team') or {}).get('shortDisplayName') or '')} {c.get('score', '')}".strip()
+                        for c in competitors if isinstance(c, dict)
+                    ]
+                    score_str = " vs ".join(b for b in score_bits if b)
+                    line = (
+                        f"{league_name}: {ev_name}"
+                        + (f" | Kickoff: {cairo_time_str}" if cairo_time_str else "")
+                        + (f" | Venue: {loc_str}" if loc_str else "")
+                        + (f" | Status: {status_desc}" if status_desc else "")
+                        + (f" | Score: {score_str}" if score_str and any(ch.isdigit() for ch in score_str) else "")
+                    )
+                    all_lines.append(line)
+                    ev_low = ev_name.lower()
+                    if q_words and any(w in ev_low for w in q_words):
+                        matched_lines.append(line)
+            except Exception:
+                continue
+        if day_offset == 0 and all_lines and not q_words:
+            break
     return matched_lines or all_lines[:5]
 
 
@@ -1558,12 +1562,51 @@ def lookup_web_info(query: str) -> str:
 
     if any(w in q_low for w in ("weather", "temperature", "forecast", "rain", "hot", "cold", "climate")):
         city_match = re.search(r"\bin\s+([A-Za-z][A-Za-z\s\-]{1,30})", clean_q)
-        city = city_match.group(1).strip() if city_match else "Cairo"
+        city = city_match.group(1).strip() if city_match else ("Alexandria" if "alexandria" in q_low else "Cairo")
         city = re.split(r"\b(today|tomorrow|now|tonight|and|or|what|vs)\b", city, flags=re.IGNORECASE)[0].strip() or "Cairo"
         try:
-            r = requests.get(f"https://wttr.in/{requests.utils.quote(city)}?format=3&m", headers=headers, timeout=6)
+            r = requests.get(f"https://wttr.in/{requests.utils.quote(city)}?format=3&m", headers=headers, timeout=5)
             if r.ok and r.text.strip():
                 findings.append(f"Weather: {r.text.strip()}")
+        except Exception:
+            pass
+        try:
+            city_coords = {"cairo": (30.0444, 31.2357), "alexandria": (31.2001, 29.9187), "giza": (30.0131, 31.2089)}
+            lat_lon = city_coords.get(city.lower())
+            if lat_lon is None:
+                rg = requests.get(
+                    f"https://geocoding-api.open-meteo.com/v1/search?name={requests.utils.quote(city)}&count=1",
+                    headers=headers,
+                    timeout=4,
+                )
+                if rg.ok:
+                    res_g = (rg.json() or {}).get("results") or []
+                    if res_g:
+                        lat_lon = (float(res_g[0]["latitude"]), float(res_g[0]["longitude"]))
+            if lat_lon is not None:
+                om = requests.get(
+                    f"https://api.open-meteo.com/v1/forecast?latitude={lat_lon[0]}&longitude={lat_lon[1]}&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=3&timezone=Africa%2FCairo",
+                    headers=headers,
+                    timeout=5,
+                )
+                if om.ok:
+                    om_j = om.json() or {}
+                    cur_t = (om_j.get("current") or {}).get("temperature_2m")
+                    daily = om_j.get("daily") or {}
+                    dates_d = daily.get("time") or []
+                    highs = daily.get("temperature_2m_max") or []
+                    lows = daily.get("temperature_2m_min") or []
+                    pops = daily.get("precipitation_probability_max") or []
+                    day_bits: list[str] = []
+                    for idx_d, d_str in enumerate(dates_d[:3]):
+                        lbl = ["Today", "Tomorrow", "Day after tomorrow"][idx_d]
+                        hi = highs[idx_d] if idx_d < len(highs) else "?"
+                        lo = lows[idx_d] if idx_d < len(lows) else "?"
+                        rain_p = pops[idx_d] if idx_d < len(pops) else 0
+                        day_bits.append(f"{lbl} ({d_str}): High {hi}C / Low {lo}C (rain {rain_p}%)")
+                    cur_part = f"Now {cur_t}C | " if cur_t is not None else ""
+                    if day_bits:
+                        findings.append(f"{city} 3-Day Forecast (Celsius): {cur_part}" + "; ".join(day_bits))
         except Exception:
             pass
 
@@ -2297,7 +2340,7 @@ def _run_gemini_live_srtp_bridge(
                         await asyncio.sleep(0.01)
 
             bg_tool_tasks: set[asyncio.Task[Any]] = set()
-            lookup_cache: list[tuple[float, set[str], str]] = []
+            lookup_cache: list[tuple[float, str, str]] = []
 
             async def _handle_tool_call(fc: dict[str, Any]) -> None:
                 nonlocal end_requested_at
@@ -2307,18 +2350,16 @@ def _run_gemini_live_srtp_bridge(
                 try:
                     if fname == "lookup_info":
                         q = str(fargs.get("query") or "").strip()
-                        q_tokens = {w for w in re.findall(r"[a-z0-9]+", q.lower()) if len(w) >= 3}
+                        q_norm = re.sub(r"\s+", " ", q.lower()).strip()
                         now_mono = time.monotonic()
                         res_txt = None
-                        for ts_c, tok_c, val_c in reversed(lookup_cache):
-                            if (now_mono - ts_c) <= 25.0 and tok_c and q_tokens:
-                                inter = len(tok_c & q_tokens)
-                                if inter / max(1, min(len(tok_c), len(q_tokens))) >= 0.65:
-                                    res_txt = val_c
-                                    break
+                        for ts_c, norm_c, val_c in reversed(lookup_cache):
+                            if (now_mono - ts_c) <= 20.0 and q_norm and q_norm == norm_c:
+                                res_txt = val_c
+                                break
                         if res_txt is None:
                             res_txt = await asyncio.to_thread(lookup_web_info, q)
-                            lookup_cache.append((now_mono, q_tokens, res_txt))
+                            lookup_cache.append((now_mono, q_norm, res_txt))
                             print(f"[TOOL] lookup_info(query={q!r}) -> {len(res_txt)} chars")
                         else:
                             print(f"[TOOL] lookup_info(query={q!r}) -> cache hit ({len(res_txt)} chars)")

@@ -362,91 +362,95 @@ public static class JarvisLiveBridge
         {
             return results;
         }
-        var leagues = new List<string> { "esp.1", "eng.1", "uefa.champions", "egy.1" };
+        var leagues = new List<string> { "esp.1", "eng.1", "uefa.champions" };
         if (qLow.Contains("madrid") || qLow.Contains("barcelona") || qLow.Contains("sociedad") || qLow.Contains("atletico") || qLow.Contains("liga"))
             leagues = new List<string> { "esp.1", "uefa.champions" };
         else if (qLow.Contains("liverpool") || qLow.Contains("arsenal") || qLow.Contains("chelsea") || qLow.Contains("premier"))
             leagues = new List<string> { "eng.1", "uefa.champions" };
-        else if (qLow.Contains("ahly") || qLow.Contains("zamalek") || qLow.Contains("egypt"))
-            leagues = new List<string> { "egy.1", "caf.champions", "eng.1" };
 
-        string todayEspn = DateTimeOffset.UtcNow.AddHours(2).ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+        var nowCairo = DateTimeOffset.UtcNow.AddHours(2);
         var qWords = new List<string>();
         foreach (Match wm in Regex.Matches(qLow, "[a-z0-9]+"))
         {
             string w = wm.Value;
-            if (w.Length >= 3 && w != "the" && w != "and" && w != "today" && w != "tomorrow" && w != "match" && w != "game" && w != "time" && w != "what" && w != "when" && w != "where" && w != "kickoff" && w != "playing" && w != "stadium" && w != "play" && w != "real")
+            if (w.Length >= 3 && w != "the" && w != "and" && w != "today" && w != "tomorrow" && w != "match" && w != "game" && w != "time" && w != "what" && w != "when" && w != "where" && w != "kickoff" && w != "playing" && w != "stadium" && w != "play" && w != "real" && w != "upcoming" && w != "soon" && w != "next")
                 qWords.Add(w);
         }
         if (qLow.Contains("madrid")) qWords.Add("real madrid");
 
         var allLines = new List<string>();
         var matchedLines = new List<string>();
-        foreach (string lg in leagues)
+        for (int dayOffset = 0; dayOffset < 4; dayOffset++)
         {
-            try
+            if (qWords.Count > 0 && matchedLines.Count > 0) break;
+            string dEspn = nowCairo.AddDays(dayOffset).ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+            foreach (string lg in leagues)
             {
-                string raw = HttpGetText("https://site.api.espn.com/apis/site/v2/sports/soccer/" + lg + "/scoreboard?dates=" + todayEspn, 4500);
-                if (string.IsNullOrEmpty(raw)) continue;
-                var obj = jss.Deserialize<Dictionary<string, object>>(raw);
-                if (obj == null || !obj.ContainsKey("events")) continue;
-                string lgAbbr = lg;
-                var lgsArr = obj.ContainsKey("leagues") ? obj["leagues"] as System.Collections.ArrayList : null;
-                if (lgsArr != null && lgsArr.Count > 0)
+                try
                 {
-                    var lgD = lgsArr[0] as Dictionary<string, object>;
-                    if (lgD != null && lgD.ContainsKey("abbreviation") && lgD["abbreviation"] != null) lgAbbr = lgD["abbreviation"].ToString();
-                }
-                var evArr = obj["events"] as System.Collections.ArrayList;
-                if (evArr == null) continue;
-                foreach (var eObj in evArr)
-                {
-                    var ev = eObj as Dictionary<string, object>;
-                    if (ev == null) continue;
-                    string evName = (ev.ContainsKey("name") && ev["name"] != null) ? ev["name"].ToString().Trim() : "";
-                    string rawDate = (ev.ContainsKey("date") && ev["date"] != null) ? ev["date"].ToString().Trim() : "";
-                    string cairoTimeStr = rawDate;
-                    if (!string.IsNullOrEmpty(rawDate))
+                    string raw = HttpGetText("https://site.api.espn.com/apis/site/v2/sports/soccer/" + lg + "/scoreboard?dates=" + dEspn, 3500);
+                    if (string.IsNullOrEmpty(raw)) continue;
+                    var obj = jss.Deserialize<Dictionary<string, object>>(raw);
+                    if (obj == null || !obj.ContainsKey("events")) continue;
+                    string lgAbbr = lg;
+                    var lgsArr = obj.ContainsKey("leagues") ? obj["leagues"] as System.Collections.ArrayList : null;
+                    if (lgsArr != null && lgsArr.Count > 0)
                     {
-                        DateTimeOffset dto;
-                        if (DateTimeOffset.TryParse(rawDate, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out dto))
-                        {
-                            var dtCairo = dto.ToOffset(TimeSpan.FromHours(2));
-                            cairoTimeStr = dtCairo.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture) + " Cairo time (" + dtCairo.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC+2 on " + dtCairo.ToString("MMM dd", System.Globalization.CultureInfo.InvariantCulture) + ")";
-                        }
+                        var lgD = lgsArr[0] as Dictionary<string, object>;
+                        if (lgD != null && lgD.ContainsKey("abbreviation") && lgD["abbreviation"] != null) lgAbbr = lgD["abbreviation"].ToString();
                     }
-                    string locStr = "";
-                    string statusDesc = "";
-                    var comps = ev.ContainsKey("competitions") ? ev["competitions"] as System.Collections.ArrayList : null;
-                    if (comps != null && comps.Count > 0)
+                    var evArr = obj["events"] as System.Collections.ArrayList;
+                    if (evArr == null) continue;
+                    foreach (var eObj in evArr)
                     {
-                        var comp = comps[0] as Dictionary<string, object>;
-                        if (comp != null)
+                        var ev = eObj as Dictionary<string, object>;
+                        if (ev == null) continue;
+                        string evName = (ev.ContainsKey("name") && ev["name"] != null) ? ev["name"].ToString().Trim() : "";
+                        string rawDate = (ev.ContainsKey("date") && ev["date"] != null) ? ev["date"].ToString().Trim() : "";
+                        string cairoTimeStr = rawDate;
+                        if (!string.IsNullOrEmpty(rawDate))
                         {
-                            var venue = comp.ContainsKey("venue") ? comp["venue"] as Dictionary<string, object> : null;
-                            if (venue != null)
+                            DateTimeOffset dto;
+                            if (DateTimeOffset.TryParse(rawDate, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out dto))
                             {
-                                string vName = (venue.ContainsKey("fullName") && venue["fullName"] != null) ? venue["fullName"].ToString().Trim() : "";
-                                var addr = venue.ContainsKey("address") ? venue["address"] as Dictionary<string, object> : null;
-                                string cName = (addr != null && addr.ContainsKey("city") && addr["city"] != null) ? addr["city"].ToString().Trim() : "";
-                                locStr = (!string.IsNullOrEmpty(vName) && !string.IsNullOrEmpty(cName)) ? (vName + ", " + cName) : (!string.IsNullOrEmpty(vName) ? vName : cName);
+                                var dtCairo = dto.ToOffset(TimeSpan.FromHours(2));
+                                cairoTimeStr = dtCairo.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture) + " Cairo time (" + dtCairo.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC+2 on " + dtCairo.ToString("MMM dd", System.Globalization.CultureInfo.InvariantCulture) + ")";
                             }
-                            var st = comp.ContainsKey("status") ? comp["status"] as Dictionary<string, object> : null;
-                            var stType = (st != null && st.ContainsKey("type")) ? st["type"] as Dictionary<string, object> : null;
-                            if (stType != null && stType.ContainsKey("shortDetail") && stType["shortDetail"] != null)
-                                statusDesc = stType["shortDetail"].ToString().Trim();
+                        }
+                        string locStr = "";
+                        string statusDesc = "";
+                        var comps = ev.ContainsKey("competitions") ? ev["competitions"] as System.Collections.ArrayList : null;
+                        if (comps != null && comps.Count > 0)
+                        {
+                            var comp = comps[0] as Dictionary<string, object>;
+                            if (comp != null)
+                            {
+                                var venue = comp.ContainsKey("venue") ? comp["venue"] as Dictionary<string, object> : null;
+                                if (venue != null)
+                                {
+                                    string vName = (venue.ContainsKey("fullName") && venue["fullName"] != null) ? venue["fullName"].ToString().Trim() : "";
+                                    var addr = venue.ContainsKey("address") ? venue["address"] as Dictionary<string, object> : null;
+                                    string cName = (addr != null && addr.ContainsKey("city") && addr["city"] != null) ? addr["city"].ToString().Trim() : "";
+                                    locStr = (!string.IsNullOrEmpty(vName) && !string.IsNullOrEmpty(cName)) ? (vName + ", " + cName) : (!string.IsNullOrEmpty(vName) ? vName : cName);
+                                }
+                                var st = comp.ContainsKey("status") ? comp["status"] as Dictionary<string, object> : null;
+                                var stType = (st != null && st.ContainsKey("type")) ? st["type"] as Dictionary<string, object> : null;
+                                if (stType != null && stType.ContainsKey("shortDetail") && stType["shortDetail"] != null)
+                                    statusDesc = stType["shortDetail"].ToString().Trim();
+                            }
+                        }
+                        string line = lgAbbr + ": " + evName + (!string.IsNullOrEmpty(cairoTimeStr) ? (" | Kickoff: " + cairoTimeStr) : "") + (!string.IsNullOrEmpty(locStr) ? (" | Venue: " + locStr) : "") + (!string.IsNullOrEmpty(statusDesc) ? (" | Status: " + statusDesc) : "");
+                        allLines.Add(line);
+                        string evLow = evName.ToLowerInvariant();
+                        foreach (string w in qWords)
+                        {
+                            if (evLow.Contains(w)) { matchedLines.Add(line); break; }
                         }
                     }
-                    string line = lgAbbr + ": " + evName + (!string.IsNullOrEmpty(cairoTimeStr) ? (" | Kickoff: " + cairoTimeStr) : "") + (!string.IsNullOrEmpty(locStr) ? (" | Venue: " + locStr) : "") + (!string.IsNullOrEmpty(statusDesc) ? (" | Status: " + statusDesc) : "");
-                    allLines.Add(line);
-                    string evLow = evName.ToLowerInvariant();
-                    foreach (string w in qWords)
-                    {
-                        if (evLow.Contains(w)) { matchedLines.Add(line); break; }
-                    }
                 }
+                catch { }
             }
-            catch { }
+            if (dayOffset == 0 && allLines.Count > 0 && qWords.Count == 0) break;
         }
         return (matchedLines.Count > 0) ? matchedLines : allLines;
     }
@@ -469,15 +473,82 @@ public static class JarvisLiveBridge
 
         if (Regex.IsMatch(qLow, @"\b(weather|temperature|forecast|rain|hot|cold|climate)\b"))
         {
-            string city = "Cairo";
+            string city = qLow.Contains("alexandria") ? "Alexandria" : "Cairo";
             var cm = Regex.Match(cleanQ, @"\bin\s+([A-Za-z][A-Za-z\s\-]{1,30})");
             if (cm.Success)
             {
                 city = Regex.Split(cm.Groups[1].Value.Trim(), @"\b(today|tomorrow|now|tonight|and|or|what|vs)\b", RegexOptions.IgnoreCase)[0].Trim();
                 if (string.IsNullOrEmpty(city)) city = "Cairo";
             }
-            string wt = HttpGetText("https://wttr.in/" + Uri.EscapeDataString(city) + "?format=3&m", 6000);
+            string wt = HttpGetText("https://wttr.in/" + Uri.EscapeDataString(city) + "?format=3&m", 5000);
             if (!string.IsNullOrEmpty(wt)) findings.Add("Weather: " + wt.Trim());
+
+            try
+            {
+                double lat = 30.0444, lon = 31.2357;
+                bool hasCoords = true;
+                string cLow = city.ToLowerInvariant();
+                if (cLow == "alexandria") { lat = 31.2001; lon = 29.9187; }
+                else if (cLow == "giza") { lat = 30.0131; lon = 31.2089; }
+                else if (cLow != "cairo")
+                {
+                    hasCoords = false;
+                    string geoRaw = HttpGetText("https://geocoding-api.open-meteo.com/v1/search?name=" + Uri.EscapeDataString(city) + "&count=1", 4000);
+                    if (!string.IsNullOrEmpty(geoRaw))
+                    {
+                        var geoObj = jss.Deserialize<Dictionary<string, object>>(geoRaw);
+                        var resArr = (geoObj != null && geoObj.ContainsKey("results")) ? geoObj["results"] as System.Collections.ArrayList : null;
+                        if (resArr != null && resArr.Count > 0)
+                        {
+                            var g0 = resArr[0] as Dictionary<string, object>;
+                            if (g0 != null && g0.ContainsKey("latitude") && g0.ContainsKey("longitude"))
+                            {
+                                lat = Convert.ToDouble(g0["latitude"]);
+                                lon = Convert.ToDouble(g0["longitude"]);
+                                hasCoords = true;
+                            }
+                        }
+                    }
+                }
+                if (hasCoords)
+                {
+                    string omUrl = string.Format(System.Globalization.CultureInfo.InvariantCulture, "https://api.open-meteo.com/v1/forecast?latitude={0}&longitude={1}&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=3&timezone=Africa%2FCairo", lat, lon);
+                    string omRaw = HttpGetText(omUrl, 5000);
+                    if (!string.IsNullOrEmpty(omRaw))
+                    {
+                        var omObj = jss.Deserialize<Dictionary<string, object>>(omRaw);
+                        if (omObj != null)
+                        {
+                            string curPart = "";
+                            var curD = omObj.ContainsKey("current") ? omObj["current"] as Dictionary<string, object> : null;
+                            if (curD != null && curD.ContainsKey("temperature_2m") && curD["temperature_2m"] != null)
+                                curPart = "Now " + curD["temperature_2m"].ToString() + "C | ";
+                            var dailyD = omObj.ContainsKey("daily") ? omObj["daily"] as Dictionary<string, object> : null;
+                            if (dailyD != null)
+                            {
+                                var times = dailyD.ContainsKey("time") ? dailyD["time"] as System.Collections.ArrayList : null;
+                                var highs = dailyD.ContainsKey("temperature_2m_max") ? dailyD["temperature_2m_max"] as System.Collections.ArrayList : null;
+                                var lows = dailyD.ContainsKey("temperature_2m_min") ? dailyD["temperature_2m_min"] as System.Collections.ArrayList : null;
+                                var pops = dailyD.ContainsKey("precipitation_probability_max") ? dailyD["precipitation_probability_max"] as System.Collections.ArrayList : null;
+                                string[] lbls = new string[] { "Today", "Tomorrow", "Day after tomorrow" };
+                                var dBits = new List<string>();
+                                if (times != null)
+                                {
+                                    for (int i = 0; i < times.Count && i < 3; i++)
+                                    {
+                                        string hi = (highs != null && i < highs.Count && highs[i] != null) ? highs[i].ToString() : "?";
+                                        string lo = (lows != null && i < lows.Count && lows[i] != null) ? lows[i].ToString() : "?";
+                                        string pop = (pops != null && i < pops.Count && pops[i] != null) ? pops[i].ToString() : "0";
+                                        dBits.Add(lbls[i] + " (" + times[i] + "): High " + hi + "C / Low " + lo + "C (rain " + pop + "%)");
+                                    }
+                                }
+                                if (dBits.Count > 0) findings.Add(city + " 3-Day Forecast (Celsius): " + curPart + string.Join("; ", dBits));
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
         }
 
         if (Regex.IsMatch(qLow, @"\b(exchange rate|currency|usd|dollar|euro|eur|gbp|pound|sar|egp|rate|convert)\b"))
