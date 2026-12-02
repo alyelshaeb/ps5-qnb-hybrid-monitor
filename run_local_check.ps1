@@ -113,21 +113,11 @@ function Send-TelegramDirect {
     $creds = Get-TelegramCreds
     if (-not $creds) { return $false }
 
-    $row = New-Object System.Collections.ArrayList
-    $null = $row.Add(@{ text = "Status"; callback_data = "cmd_status" })
-    $null = $row.Add(@{ text = "Full Report"; callback_data = "cmd_full" })
-    $null = $row.Add(@{ text = "Check Now"; callback_data = "cmd_check" })
-    $keyboard = New-Object System.Collections.ArrayList
-    $null = $keyboard.Add($row)
-
     $body = @{
         chat_id                  = $creds.ChatId
         text                     = $MessageHtml
         parse_mode               = "HTML"
         disable_web_page_preview = $true
-        reply_markup             = @{
-            inline_keyboard = $keyboard
-        }
     } | ConvertTo-Json -Depth 6 -Compress
     try {
         $utf8Bytes = [System.Text.Encoding]::UTF8.GetBytes($body)

@@ -121,20 +121,11 @@ function Send-VerifiedTelegram {
     $creds = Get-TelegramCreds
     if (-not $creds) { return $false }
 
-    # Build strict 2D inline_keyboard using ArrayList so PS 5.1 never flattens a 1-row array to 1D!
-    $row = New-Object System.Collections.ArrayList
-    $null = $row.Add(@{ text = "Status"; callback_data = "cmd_status" })
-    $null = $row.Add(@{ text = "Full Report"; callback_data = "cmd_full" })
-    $null = $row.Add(@{ text = "Check Now"; callback_data = "cmd_check" })
-    $keyboard = New-Object System.Collections.ArrayList
-    $null = $keyboard.Add($row)
-
     $body = @{
         chat_id                  = $creds.ChatId
         text                     = $MessageHtml
         parse_mode               = "HTML"
         disable_web_page_preview = $true
-        reply_markup             = @{ inline_keyboard = $keyboard }
     } | ConvertTo-Json -Depth 6 -Compress
 
     try {
@@ -186,21 +177,11 @@ function Send-VerifiedTelegramPhoto {
         $captionToSend = "<b>Live Page Screenshot Proof${labelPart}</b>`nCaptured right now from your laptop."
     }
 
-    $row = New-Object System.Collections.ArrayList
-    $null = $row.Add(@{ text = "Status"; callback_data = "cmd_status" })
-    $null = $row.Add(@{ text = "Full Report"; callback_data = "cmd_full" })
-    $null = $row.Add(@{ text = "Check Now"; callback_data = "cmd_check" })
-    $keyboard = New-Object System.Collections.ArrayList
-    $null = $keyboard.Add($row)
-    $kbJson = (@{ inline_keyboard = $keyboard } | ConvertTo-Json -Depth 6 -Compress)
-
     $capTmp = [System.IO.Path]::GetTempFileName()
-    $kbTmp = [System.IO.Path]::GetTempFileName()
     try {
         $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
         [System.IO.File]::WriteAllText($capTmp, $captionToSend, $utf8NoBom)
-        [System.IO.File]::WriteAllText($kbTmp, $kbJson, $utf8NoBom)
-        $rawResp = & $CurlExe -sS --max-time 25 -F "chat_id=$($creds.ChatId)" -F "parse_mode=HTML" -F "caption=<$capTmp" -F "reply_markup=<$kbTmp" -F "photo=@$PhotoPath" "https://api.telegram.org/bot$($creds.Token)/sendPhoto" 2>$null
+        $rawResp = & $CurlExe -sS --max-time 25 -F "chat_id=$($creds.ChatId)" -F "parse_mode=HTML" -F "caption=<$capTmp" -F "photo=@$PhotoPath" "https://api.telegram.org/bot$($creds.Token)/sendPhoto" 2>$null
         $parsedResp = $rawResp | ConvertFrom-Json -ErrorAction Stop
         if ($parsedResp.ok -eq $true) {
             return $true
@@ -209,7 +190,6 @@ function Send-VerifiedTelegramPhoto {
         Write-Host "WARNING: Verified Telegram photo send failed: $_"
     } finally {
         if (Test-Path $capTmp) { Remove-Item -Path $capTmp -Force -ErrorAction SilentlyContinue }
-        if (Test-Path $kbTmp) { Remove-Item -Path $kbTmp -Force -ErrorAction SilentlyContinue }
     }
     if ($CaptionHtml.Length -le 1000) {
         return (Send-VerifiedTelegram -MessageHtml $CaptionHtml)

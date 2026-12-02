@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import inspect
 import os
 import re
 from datetime import datetime, timezone
@@ -171,13 +172,11 @@ def main() -> None:
     assert "<b>Hourly Check:</b>" in daily_msg and "Dubai Phone — 2,167 EGP/mo (24M)</a> ✅" in daily_msg
     assert "Games2Egypt" in msg1 and "Games World Egypt" in msg1 and "Elghazawy" in msg1
     assert "Raneen" in msg1 and "Miami Center" in msg1 and "Carrefour Egypt" in msg1
-    btns = monitor.TELEGRAM_INLINE_BUTTONS["inline_keyboard"][0]
-    assert [(b["text"], b["callback_data"]) for b in btns] == [
-        ("Status", "cmd_status"),
-        ("Full Report", "cmd_full"),
-        ("Check Now", "cmd_check"),
-    ]
-    print("[PASS] Case 7: 12 stores, clickable links, inline buttons & V2 9:00 AM daily check-in")
+    cmds = [c["command"] for c in monitor.TELEGRAM_BOT_COMMANDS]
+    assert cmds == ["status", "full", "check", "testcall", "help"]
+    assert inspect.signature(monitor.send_telegram_message).parameters["with_buttons"].default is False
+    assert inspect.signature(monitor.send_telegram_photo).parameters["with_buttons"].default is False
+    print("[PASS] Case 7: 15 stores, clickable links, Menu commands & clean messages without bottom buttons")
 
     # Case 8: Games2Egypt (PS4 compatibility wording + related OOS vs JSON-LD InStock), Elghazawy, Games World Egypt
     g2e_html = """

@@ -422,6 +422,14 @@ TELEGRAM_INLINE_BUTTONS = {
     ]
 }
 
+TELEGRAM_BOT_COMMANDS = [
+    {"command": "status", "description": "Latest update (short if no changes)"},
+    {"command": "full", "description": "Full store-by-store report & bank offers"},
+    {"command": "check", "description": "Run a fresh live check right now"},
+    {"command": "testcall", "description": "Ring your iPhone to test the alarm"},
+    {"command": "help", "description": "Show all available commands"},
+]
+
 BROWSER_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -805,7 +813,7 @@ def fetch_document(
     return text, soup
 
 
-def send_telegram_message(text: str, with_buttons: bool = True) -> bool:
+def send_telegram_message(text: str, with_buttons: bool = False) -> bool:
     """Send an HTML-formatted message via the Telegram Bot API."""
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
@@ -834,7 +842,7 @@ def send_telegram_message(text: str, with_buttons: bool = True) -> bool:
 def send_telegram_photo(
     photo_path: Path,
     caption: str,
-    with_buttons: bool = True,
+    with_buttons: bool = False,
     store_name: str = "",
 ) -> bool:
     """Send a live screenshot photo + caption via Telegram sendPhoto, falling back to text."""

@@ -89,7 +89,7 @@ async function timingSafeSecretMatch(provided, expected) {
   return crypto.subtle.verify("HMAC", key, expectedMac, encoder.encode(provided));
 }
 
-async function sendTelegram(env, text, withButtons = true) {
+async function sendTelegram(env, text, withButtons = false) {
   const payload = {
     chat_id: env.TELEGRAM_CHAT_ID,
     text,
@@ -540,7 +540,7 @@ function evaluateStaleWatchdog(state, nowMs = Date.now()) {
   const message = [
     "<b>PS5 Watcher Silent-Failure Alert</b>",
     `No new store check has saved a report in <b>${escapeHtml(elapsedLabel)}</b> (since ${escapeHtml(lastLabel)} from ${escapeHtml(sourceLabel)}).`,
-    "Both your laptop check and the hourly online backup seem delayed. Tap <b>Check Now</b> below to force a fresh online check right away.",
+    "Both your laptop check and the hourly online backup seem delayed. Tap <b>/check</b> in the Menu to force a fresh online check right away.",
   ].join("\n");
 
   return { isStale: true, ageMinutes, shouldAlert: true, message };
@@ -551,7 +551,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.9" });
+      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.10" });
     }
 
     if (request.method === "POST" && url.pathname === "/telegram") {
@@ -643,7 +643,7 @@ export default {
         })
       );
       if (watchdog.shouldAlert && watchdog.message) {
-        await sendTelegram(env, watchdog.message, true);
+        await sendTelegram(env, watchdog.message);
       }
     } catch (err) {
       console.log(JSON.stringify({ event: "watchdog_error", error: String(err) }));
