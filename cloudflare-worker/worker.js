@@ -120,7 +120,7 @@ async function answerCallbackQuery(env, callbackQueryId) {
 
 async function dispatchGitHubWorkflow(
   env,
-  { force = false, notifyStatus = false, testCall = false, talkCall = false } = {}
+  { force = false, notifyStatus = false, testCall = false, talkCall = false, morningBriefing = false } = {}
 ) {
   const resp = await fetch(
     "https://api.github.com/repos/alyelshaeb/ps5-qnb-hybrid-monitor/actions/workflows/ps5_monitor.yml/dispatches",
@@ -140,6 +140,7 @@ async function dispatchGitHubWorkflow(
           notify_status: String(Boolean(notifyStatus)),
           test_call: String(Boolean(testCall)),
           talk_call: String(Boolean(talkCall)),
+          morning_briefing: String(Boolean(morningBriefing)),
         },
       }),
     }
@@ -322,13 +323,35 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
       price !== null && price !== undefined
         ? ` — ${Math.round(Number(price)).toLocaleString("en-US")} EGP`
         : "";
+    let badgeStr = "";
+    if (inStock && price !== null && price !== undefined && Number(price) >= 30000) {
+      const todayBadge = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
+      const cutoffBadge = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(
+        new Date(Date.now() - 30 * 86400000)
+      );
+      const rawHist = Array.isArray(state?.price_history?.[key]) ? state.price_history[key] : [];
+      const prior = rawHist
+        .filter((e) => e && typeof e.date === "string" && e.date >= cutoffBadge && e.date < todayBadge && Number.isFinite(Number(e.price_egp)))
+        .sort((a, b) => a.date.localeCompare(b.date));
+      if (prior.length > 0) {
+        const currP = Math.round(Number(price));
+        const min30 = Math.min(...prior.map((e) => Number(e.price_egp)));
+        const lastP = Number(prior[prior.length - 1].price_egp);
+        if (currP < min30) {
+          const dv = Math.max(lastP - currP, min30 - currP);
+          badgeStr = dv >= 100 ? ` — Lowest this month (dropped ${dv.toLocaleString("en-US")} EGP!)` : " — Lowest this month!";
+        } else if (lastP - currP >= 500) {
+          badgeStr = ` — Dropped ${(lastP - currP).toLocaleString("en-US")} EGP`;
+        }
+      }
+    }
     const storeUrl = entry?.url || STORE_DEFAULT_URLS[key] || "";
     const storeHead =
       inStock && storeUrl
         ? `<a href="${escapeHtml(storeUrl)}">${escapeHtml(label)}</a>`
         : escapeHtml(label);
 
-    lines.push(`- <b>${storeHead}:</b> ${stockStr}${escapeHtml(priceStr)}`);
+    lines.push(`- <b>${storeHead}:</b> ${stockStr}${escapeHtml(priceStr)}${escapeHtml(badgeStr)}`);
 
     const qOffer = qualifying.get(key);
     const nqOffer = nonQualifying.get(key);
@@ -416,6 +439,19 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
     }
   } else {
     lines.push("Not yet❌");
+  }
+
+  const extraPromos = Array.isArray(state?.seen_offers?.extra_egypt_promos)
+    ? state.seen_offers.extra_egypt_promos
+    : [];
+  if (extraPromos.length > 0) {
+    lines.push("");
+    lines.push("<b>Extra Egypt Promos (ValU / Sympl / Contact / Cashback):</b>");
+    for (const ep of extraPromos.slice(0, 5)) {
+      if (ep && typeof ep === "object") {
+        lines.push(`- <b>${escapeHtml(ep.provider || "Promo")}:</b> ${escapeHtml(ep.title || "")}`);
+      }
+    }
   }
 
   if (state?.last_audit?.phase2_passed === true) {
@@ -572,7 +608,51 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.14" });
+      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.15" });
+    }
+
+    if ((request.method === "GET" || request.method === "POST") && url.pathname === "/morning-briefing") {
+      const providedToken = url.searchParams.get("token") || request.headers.get("X-Jarvis-Token") || "";
+      const validMorning = await timingSafeSecretMatch(providedToken, env.CALL_TRIGGER_TOKEN || "");
+      if (!validMorning) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const parts = Object.fromEntries(
+        new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Africa/Cairo",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          hour12: false,
+        })
+          .formatToParts(new Date())
+          .map((p) => [p.type, p.value])
+      );
+      const todayCairo = `${parts.year}-${parts.month}-${parts.day}`;
+      const cairoHour = Number(parts.hour);
+      if (!(cairoHour >= 5 && cairoHour <= 13)) {
+        return Response.json({ ok: true, skipped: true, reason: "outside_morning_window", cairoHour });
+      }
+      let liveState = null;
+      try {
+        liveState = await fetchLiveState(env);
+      } catch {
+        liveState = null;
+      }
+      if (liveState?.last_morning_briefing_date === todayCairo) {
+        return Response.json({ ok: true, skipped: true, reason: "already_sent_today", date: todayCairo });
+      }
+      const res = await dispatchGitHubWorkflow(env, { morningBriefing: true });
+      return Response.json(
+        {
+          ok: res.ok,
+          message: res.ok
+            ? "Good morning, Sir. J.A.R.V.I.S. is calling with your morning briefing."
+            : "Could not start morning briefing call.",
+        },
+        { status: res.ok ? 200 : 502 }
+      );
     }
 
     if ((request.method === "GET" || request.method === "POST") && url.pathname === "/call-jarvis") {

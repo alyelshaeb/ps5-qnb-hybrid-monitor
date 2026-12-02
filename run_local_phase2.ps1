@@ -893,21 +893,32 @@ if ($alertsToSend.Count -gt 0) {
 }
 
 if ($perfectDealCallItems.Count -gt 0) {
-    $callText = "Perfect PS5 deal found! " + ($perfectDealCallItems -join ". Also ") + ". Open your PS5 Telegram chat now."
-    $sipOk = $false
-    if (Test-Path $SendSipCallScript) {
-        $sipLabel = if ($perfectDealCallerId) { $perfectDealCallerId } elseif ($perfectDealCallStore) { "PS5 DEAL - $perfectDealCallStore" } else { "PS5 PERFECT DEAL" }
-        $spokenCall = "Good day, Sir. This is Jarvis. " + $callText
-        $openingCall = "Greet Sir briefly as J.A.R.V.I.S. (always call him Sir, never Aly) and announce this confirmed PlayStation 5 deal clearly, then ask if he would like more details or the link on Telegram: $callText"
+    $isMutedNow = $false
+    if ($State.PSObject.Properties["call_alerts_muted_until_utc"] -and $State.call_alerts_muted_until_utc) {
         try {
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $SendSipCallScript -DisplayName $sipLabel -SpokenText $spokenCall -OpeningPrompt $openingCall -RingSeconds 28 -MaxAttempts 3 -RetryDelaySeconds 15 -MaxCallSeconds 240
-            if ($LASTEXITCODE -eq 0) { $sipOk = $true }
-        } catch {
-            Write-Host "WARNING: Direct SIP call script failed: $_"
-        }
+            $muteDt = [DateTimeOffset]::Parse([string]$State.call_alerts_muted_until_utc).ToUniversalTime()
+            if ([DateTimeOffset]::UtcNow -lt $muteDt) { $isMutedNow = $true }
+        } catch {}
     }
-    if (-not $sipOk) {
-        $null = Invoke-CallMeBotAlert -MessageText $callText
+    if ($isMutedNow) {
+        Write-Host "Notice: Deal phone calls are currently muted until $($State.call_alerts_muted_until_utc); skipping voice call."
+    } else {
+        $callText = "Perfect PS5 deal found! " + ($perfectDealCallItems -join ". Also ") + ". Open your PS5 Telegram chat now."
+        $sipOk = $false
+        if (Test-Path $SendSipCallScript) {
+            $sipLabel = if ($perfectDealCallerId) { $perfectDealCallerId } elseif ($perfectDealCallStore) { "PS5 DEAL - $perfectDealCallStore" } else { "PS5 PERFECT DEAL" }
+            $spokenCall = "Good day, Sir. This is Jarvis. " + $callText
+            $openingCall = "Greet Sir briefly as J.A.R.V.I.S. (always call him Sir, never Aly) and announce this confirmed PlayStation 5 deal clearly, then ask if he would like more details or the link on Telegram: $callText"
+            try {
+                & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $SendSipCallScript -DisplayName $sipLabel -SpokenText $spokenCall -OpeningPrompt $openingCall -RingSeconds 28 -MaxAttempts 3 -RetryDelaySeconds 15 -MaxCallSeconds 240
+                if ($LASTEXITCODE -eq 0) { $sipOk = $true }
+            } catch {
+                Write-Host "WARNING: Direct SIP call script failed: $_"
+            }
+        }
+        if (-not $sipOk) {
+            $null = Invoke-CallMeBotAlert -MessageText $callText
+        }
     }
 }
 
@@ -954,6 +965,67 @@ if ($EnableNbe) {
     $State.seen_offers | Add-Member -NotePropertyName "nbe_news_alerts" -NotePropertyValue (New-SortedUniqueList $updatedNbeNews) -Force
     $State.seen_offers | Add-Member -NotePropertyName "nbe_page_hashes" -NotePropertyValue $prevNbePageHashes -Force
 }
+
+# Update 60-day per-store lowest price history
+$cutoff60 = ([DateTimeOffset]::UtcNow.AddHours(2).AddDays(-60)).ToString("yyyy-MM-dd")
+$phMap = [ordered]@{}
+if ($State.PSObject.Properties["price_history"] -and $State.price_history) {
+    foreach ($phProp in $State.price_history.PSObject.Properties) {
+        $phMap[$phProp.Name] = @($phProp.Value | Where-Object { $_ -and $_.date -ge $cutoff60 })
+    }
+}
+if ($State.seen_stock) {
+    foreach ($stProp in $State.seen_stock.PSObject.Properties) {
+        $sk = $stProp.Name
+        $sv = $stProp.Value
+        if ($sv -and $sv.in_stock -eq $true -and $null -ne $sv.price_egp -and [double]$sv.price_egp -ge 30000) {
+            $roundedP = [int][Math]::Round([double]$sv.price_egp)
+            $entries = if ($phMap.Contains($sk)) { @($phMap[$sk]) } else { @() }
+            $byDate = @{}
+            foreach ($e in $entries) {
+                if ($e.date -ge $cutoff60 -and $null -ne $e.price_egp) {
+                    $dKey = [string]$e.date
+                    $pInt = [int]$e.price_egp
+                    if ((-not $byDate.ContainsKey($dKey)) -or $pInt -lt $byDate[$dKey]) { $byDate[$dKey] = $pInt }
+                }
+            }
+            if ((-not $byDate.ContainsKey($TodayCairo)) -or $roundedP -lt $byDate[$TodayCairo]) { $byDate[$TodayCairo] = $roundedP }
+            $phMap[$sk] = @($byDate.Keys | Sort-Object | ForEach-Object { [ordered]@{ date = $_; price_egp = $byDate[$_] } })
+        }
+    }
+}
+$State | Add-Member -NotePropertyName "price_history" -NotePropertyValue $phMap -Force
+
+# Extra Egypt installment/cashback promo radar (ValU / Sympl / Contact / QNB / NBE)
+try {
+    $rssUri = "https://news.google.com/rss/search?q=(ValU+OR+Sympl+OR+Contact+OR+QNB+OR+NBE)+(0%25+OR+%22zero+interest%22+OR+cashback+OR+installments)+(Egypt+OR+B.TECH+OR+Noon+OR+Amazon+OR+PlayStation+OR+electronics)&hl=en-US&gl=EG&ceid=EG:en"
+    $rssRaw = & $CurlExe -sL --max-time 12 $rssUri
+    if ($rssRaw) {
+        [xml]$rssXml = $rssRaw
+        $extraPromos = New-Object System.Collections.Generic.List[object]
+        $seenEp = New-Object System.Collections.Generic.HashSet[string]
+        foreach ($item in @($rssXml.rss.channel.item | Select-Object -First 20)) {
+            $epTitle = ([string]$item.title).Trim()
+            if (-not $epTitle) { continue }
+            $epLow = $epTitle.ToLowerInvariant()
+            if ($seenEp.Contains($epLow)) { continue }
+            $hasProv = ($epLow -match 'valu|sympl|contact|qnb|nbe|ahly|souhoola')
+            $hasBen = ($epLow -match '0%|zero|cashback|installment|promo|offer')
+            $hasRet = ($epLow -match 'egypt|b\.tech|btech|noon|amazon|dubai phone|2b|raya|dream|playstation|ps5|electronic|shopping')
+            if (-not ($hasProv -and $hasBen -and $hasRet)) { continue }
+            $prov = if ($epLow -match 'valu') { "ValU" } elseif ($epLow -match 'sympl') { "Sympl" } elseif ($epLow -match 'contact') { "Contact" } elseif ($epLow -match 'qnb') { "QNB Promo" } elseif ($epLow -match 'nbe|ahly') { "NBE Promo" } else { "Egypt Promo" }
+            $null = $seenEp.Add($epLow)
+            $tTrim = if ($epTitle.Length -gt 160) { $epTitle.Substring(0, 160) } else { $epTitle }
+            $dTrim = if ($item.pubDate -and ([string]$item.pubDate).Length -gt 16) { ([string]$item.pubDate).Substring(0, 16) } else { [string]$item.pubDate }
+            $extraPromos.Add([ordered]@{ provider = $prov; title = $tTrim; url = [string]$item.link; date = $dTrim })
+            if ($extraPromos.Count -ge 5) { break }
+        }
+        if ($extraPromos.Count -gt 0) {
+            $State.seen_offers | Add-Member -NotePropertyName "extra_egypt_promos" -NotePropertyValue @($extraPromos) -Force
+        }
+    }
+} catch {}
+
 $State | Add-Member -NotePropertyName "consecutive_store_failures" -NotePropertyValue $failCounts -Force
 $State | Add-Member -NotePropertyName "store_failure_alerted_date" -NotePropertyValue $failAlertDates -Force
 $State.pending_github_alert = $false

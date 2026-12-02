@@ -314,9 +314,27 @@ function Format-V2FullStatusHtml {
         $price = if ($entry -and $null -ne $entry.price_egp) { [double]$entry.price_egp } else { $null }
         $stockStr = if ($entry) { if ($inStock) { "IN STOCK" } else { "Out of stock" } } else { "Not checked yet" }
         $priceStr = if ($null -ne $price) { " — " + $price.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture) + " EGP" } else { "" }
+        $badgeStr = ""
+        if ($inStock -and $null -ne $price -and $price -ge 30000 -and $StateObj.price_history -and $StateObj.price_history.PSObject.Properties[$k]) {
+            $todayCairoBadge = ([DateTimeOffset]::UtcNow.AddHours(2)).ToString("yyyy-MM-dd")
+            $cutoff30Badge = ([DateTimeOffset]::UtcNow.AddHours(2).AddDays(-30)).ToString("yyyy-MM-dd")
+            $priorB = @($StateObj.price_history.$k | Where-Object { $_.date -ge $cutoff30Badge -and $_.date -lt $todayCairoBadge -and $null -ne $_.price_egp } | Sort-Object date)
+            if ($priorB.Count -gt 0) {
+                $currB = [int][Math]::Round($price)
+                $min30B = ($priorB | ForEach-Object { [int]$_.price_egp } | Measure-Object -Minimum).Minimum
+                $lastPB = [int]$priorB[-1].price_egp
+                if ($currB -lt $min30B) {
+                    $dvB = [Math]::Max($lastPB - $currB, $min30B - $currB)
+                    $badgeStr = if ($dvB -ge 100) { " — Lowest this month (dropped $($dvB.ToString('N0', [System.Globalization.CultureInfo]::InvariantCulture)) EGP!)" } else { " — Lowest this month!" }
+                } elseif (($lastPB - $currB) -ge 500) {
+                    $diffB = $lastPB - $currB
+                    $badgeStr = " — Dropped $($diffB.ToString('N0', [System.Globalization.CultureInfo]::InvariantCulture)) EGP"
+                }
+            }
+        }
         $storeUrl = if ($entry -and $entry.url) { [string]$entry.url } else { $defaultUrls[$k] }
         $storeHead = if ($inStock -and $storeUrl) { "<a href=`"$(Escape-HtmlText $storeUrl)`">$(Escape-HtmlText $label)</a>" } else { Escape-HtmlText $label }
-        $lines.Add("- <b>${storeHead}:</b> ${stockStr}$(Escape-HtmlText $priceStr)")
+        $lines.Add("- <b>${storeHead}:</b> ${stockStr}$(Escape-HtmlText $priceStr)$(Escape-HtmlText $badgeStr)")
 
         $qPart = "QNB: No offer"
         if ($qualMap.Contains($k)) {
@@ -397,6 +415,16 @@ function Format-V2FullStatusHtml {
         foreach ($m in $matches) { $lines.Add($m) }
     } else {
         $lines.Add("Not yet❌")
+    }
+
+    if ($StateObj.seen_offers -and $StateObj.seen_offers.PSObject.Properties["extra_egypt_promos"] -and @($StateObj.seen_offers.extra_egypt_promos).Count -gt 0) {
+        $lines.Add("")
+        $lines.Add("<b>Extra Egypt Promos (ValU / Sympl / Contact / Cashback):</b>")
+        foreach ($ep in @($StateObj.seen_offers.extra_egypt_promos | Select-Object -First 5)) {
+            $pName = if ($ep.provider) { Escape-HtmlText ([string]$ep.provider) } else { "Promo" }
+            $pTitle = Escape-HtmlText ([string]$ep.title)
+            $lines.Add("- <b>${pName}:</b> ${pTitle}")
+        }
     }
 
     if ($StateObj.last_audit -and $StateObj.last_audit.phase2_passed -eq $true) {

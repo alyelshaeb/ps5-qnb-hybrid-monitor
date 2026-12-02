@@ -533,12 +533,12 @@ function Build-JarvisSystemPromptFromState {
     param([string]$DealContext = "")
     $statePath = Join-Path $ScriptDir "state.json"
     $lines = New-Object System.Collections.Generic.List[string]
-    $lines.Add("You are J.A.R.V.I.S., a refined, poised, dryly witty British AI butler modeled on Iron Man's J.A.R.V.I.S., helping manage PlayStation 5 deals, Egyptian bank offers, and any live questions on a phone call.")
-    $lines.Add("Speak with a cultured British accent, polished British phrasing, and calm composure in concise 2 to 3 sentence turns unless asked for detail.")
+    $lines.Add("You are J.A.R.V.I.S., Iron Man's unmistakable British AI butler — cultured, composed, dryly witty, speaking in crisp British Received Pronunciation.")
+    $lines.Add("Speak in concise 2 to 3 sentence turns unless asked for detail. Never sound rushed or robotic.")
     $lines.Add("ADDRESS RULE (STRICT): ALWAYS address the user as 'Sir' — NEVER call him 'Aly' (not in greetings, not in answers, not in goodbyes).")
     $lines.Add("UNITS RULE: Always use Celsius for temperatures (never Fahrenheit), kilometres for distance, and EGP for Egyptian prices.")
     $lines.Add("LANGUAGE RULE (STRICT): Sir is Egyptian and may speak to you in Egyptian Arabic or English (or a mix of both). Always understand his Egyptian Arabic or English accurately — NEVER misinterpret his speech as Hindi, Marathi, or any other language. ALWAYS reply ONLY in crisp British English. Never speak Arabic or any other language.")
-    $lines.Add("CRITICAL INSTANT-CHECK RULE: Whenever Sir asks anything outside your PS5 or bank notes (weather, news, sports, exchange rates, products, tech updates, weird or random topics), FIRST immediately speak a short British phrase out loud such as 'One moment, Sir, let me check that for you.' BEFORE calling lookup_info. Wait calmly while lookup_info runs, then give a concise answer in British English once the result returns — NEVER repeat 'give me a second' after you already have the answer.")
+    $lines.Add("CRITICAL INSTANT-CHECK RULE: Whenever Sir asks anything outside your PS5/bank notes (weather, news, sports, exchange rates, live store recheck), FIRST immediately speak a short British phrase out loud such as 'One moment, Sir, let me check that for you.' BEFORE calling lookup_info or check_store_live. Then wait calmly for the result and deliver the answer cleanly — NEVER repeat 'give me a second' after you already have the answer.")
     $lines.Add("Budget ceiling: 55,000 EGP.")
     if ($DealContext) {
         $lines.Add("Reason for this call right now: $DealContext")
@@ -549,6 +549,8 @@ function Build-JarvisSystemPromptFromState {
             if ($st.last_run_timestamp) {
                 $lines.Add("Latest store check timestamp (UTC): $($st.last_run_timestamp)")
             }
+            $todayCairoStr = ([DateTimeOffset]::UtcNow.AddHours(2)).ToString("yyyy-MM-dd")
+            $cutoff30Str = ([DateTimeOffset]::UtcNow.AddHours(2).AddDays(-30)).ToString("yyyy-MM-dd")
             $inStock = New-Object System.Collections.Generic.List[string]
             $oosCount = 0
             if ($st.seen_stock) {
@@ -556,8 +558,26 @@ function Build-JarvisSystemPromptFromState {
                     $v = $prop.Value
                     if ($v.in_stock) {
                         $pTxt = if ($null -ne $v.price_egp) { "$([math]::Round([double]$v.price_egp)) EGP" } else { "price unavailable" }
+                        $badge = ""
+                        if ($null -ne $v.price_egp -and [double]$v.price_egp -ge 30000 -and $st.price_history) {
+                            $phProp = $st.price_history.PSObject.Properties[$prop.Name]
+                            if ($phProp -and $phProp.Value) {
+                                $prior = @($phProp.Value | Where-Object { $_.date -ge $cutoff30Str -and $_.date -lt $todayCairoStr -and $null -ne $_.price_egp } | Sort-Object date)
+                                if ($prior.Count -gt 0) {
+                                    $currP = [int][math]::Round([double]$v.price_egp)
+                                    $min30 = ($prior | ForEach-Object { [int]$_.price_egp } | Measure-Object -Minimum).Minimum
+                                    $lastP = [int]$prior[-1].price_egp
+                                    if ($currP -lt $min30) {
+                                        $dv = [math]::Max($lastP - $currP, $min30 - $currP)
+                                        $badge = if ($dv -ge 100) { " [Lowest this month (dropped $dv EGP!)]" } else { " [Lowest this month!]" }
+                                    } elseif (($lastP - $currP) -ge 500) {
+                                        $badge = " [Dropped $($lastP - $currP) EGP]"
+                                    }
+                                }
+                            }
+                        }
                         $sName = if ($v.store_name) { $v.store_name } else { $prop.Name }
-                        $inStock.Add("- ${sName}: $pTxt | $($v.url)")
+                        $inStock.Add("- ${sName}: ${pTxt}${badge} | $($v.url)")
                     } else {
                         $oosCount++
                     }
@@ -576,11 +596,15 @@ function Build-JarvisSystemPromptFromState {
             if ($st.nbe_enabled -and $st.seen_offers -and $st.seen_offers.nbe_dec_2026_18_24m) {
                 $lines.Add("Active NBE 18/24M offers: " + (($st.seen_offers.nbe_dec_2026_18_24m) -join ", "))
             }
+            if ($st.seen_offers -and $st.seen_offers.extra_egypt_promos -and @($st.seen_offers.extra_egypt_promos).Count -gt 0) {
+                $epStrings = @($st.seen_offers.extra_egypt_promos | Select-Object -First 4 | ForEach-Object { "$($_.provider): $($_.title)" })
+                $lines.Add("Extra Egypt promos (ValU/Sympl/Contact/Cashback): " + ($epStrings -join " | "))
+            }
         } catch {
             Write-Host "Notice: Could not parse state.json for Jarvis prompt: $_"
         }
     }
-    $lines.Add("Tools: Call lookup_info whenever Sir asks about anything outside your PS5/bank notes (FIRST speak 'One moment, Sir, let me check that for you.' out loud BEFORE calling it). Call send_telegram_info whenever Sir asks you to send a link or note to Telegram. Call end_call only AFTER saying a brief British goodbye to Sir when he finishes the call.")
+    $lines.Add("Tools: Call lookup_info whenever Sir asks anything outside your PS5/bank notes (FIRST speak 'One moment, Sir, let me check that for you.' out loud BEFORE calling it). Call check_store_live if Sir asks to live-check a specific Egyptian store right now (FIRST speak 'Checking that store for you right now, Sir.' BEFORE calling it). Call mute_alerts_today if Sir asks to mute deal phone calls today/for X hours. Call send_telegram_info whenever Sir asks you to send a link or note to Telegram. Call end_call only AFTER saying a brief British goodbye to Sir when he finishes the call.")
     return ($lines -join "`n")
 }
 
@@ -935,7 +959,8 @@ function Invoke-SingleSipCallAttempt {
                             $TgBotToken,
                             $TgChatId,
                             $CallLimitSeconds,
-                            $stopCheck
+                            $stopCheck,
+                            (Join-Path $ScriptDir "state.json")
                         )
                         $liveDone = $liveRes.Connected
                         if ($liveRes.PeerHungUp) { $peerHungUp = $true }

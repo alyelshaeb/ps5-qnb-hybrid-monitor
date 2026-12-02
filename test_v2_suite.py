@@ -6,7 +6,8 @@ import copy
 import inspect
 import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from bs4 import BeautifulSoup
@@ -731,7 +732,7 @@ def main() -> None:
     assert 'NEVER call him "Aly"' in sys_prompt
     assert "ALWAYS reply ONLY in crisp British English" in sys_prompt
     assert "Celsius" in sys_prompt
-    assert "BEFORE calling the lookup_info tool" in sys_prompt
+    assert "BEFORE calling lookup_info" in sys_prompt
     assert "Egyptian Arabic" in sys_prompt
     assert "lookup_info" in sys_prompt
 
@@ -773,7 +774,91 @@ def main() -> None:
         monitor.requests.get = orig_req_get
 
     print("[PASS] Case 24: British J.A.R.V.I.S. (Sir), Celsius, pre-search filler order & live web lookup")
-    print("ALL 24 V2.14 VERIFICATION CASES PASSED.")
+
+    # 25. V2.15 Charon Male British Voice, Telephony Clarity Filter, Price Badges, Mute & Extra Promos
+    py_src = Path("monitor.py").read_text(encoding="utf-8")
+    cs_src = Path("jarvis_live_bridge.cs").read_text(encoding="utf-8")
+    assert '"voiceName": "Charon"' in py_src and "en-gb-concierge-1" not in py_src
+    assert '{ "voiceName", "Charon" }' in cs_src and "en-gb-concierge-1" not in cs_src
+
+    dc_pcm = b"".join(int(1000).to_bytes(2, "little", signed=True) for _ in range(16))
+    dc_out, prev_dc = monitor.enhance_telephony_clarity_pcm16(dc_pcm, 0)
+    assert prev_dc == 1000
+    dc_samples = [int.from_bytes(dc_out[i : i + 2], "little", signed=True) for i in range(0, len(dc_out), 2)]
+    assert dc_samples[1] == 650
+
+    hf_pcm = b"".join(
+        int(1000 if (idx % 2 == 0) else -1000).to_bytes(2, "little", signed=True) for idx in range(16)
+    )
+    hf_out, _ = monitor.enhance_telephony_clarity_pcm16(hf_pcm, 0)
+    hf_samples = [int.from_bytes(hf_out[i : i + 2], "little", signed=True) for i in range(0, len(hf_out), 2)]
+    assert max(abs(x) for x in hf_samples[1:]) >= 1300
+
+    today_str = monitor.utc_now().astimezone(monitor.CAIRO_TZ).strftime("%Y-%m-%d")
+    d_old = (datetime.strptime(today_str, "%Y-%m-%d") - timedelta(days=5)).strftime("%Y-%m-%d")
+    d_yest = (datetime.strptime(today_str, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+    v15_state = {
+        "last_run_timestamp": "2026-12-02T05:00:00Z",
+        "last_run_source": "github",
+        "seen_stock": {
+            "btech": {
+                "store_name": "B.TECH",
+                "in_stock": True,
+                "price_egp": 34000,
+                "url": "https://btech.com/test",
+            }
+        },
+        "price_history": {
+            "btech": [
+                {"date": d_old, "price_egp": 36000},
+                {"date": d_yest, "price_egp": 36000},
+            ]
+        },
+        "seen_offers": {
+            "qnb_dec_2026_18_24m": ["B.TECH (until 2026-12-31)"],
+            "extra_egypt_promos": [
+                {"provider": "ValU", "title": "ValU 0% promo on electronics at B.TECH", "url": "https://example.com", "date": "Tue, 02 Dec"}
+            ],
+        },
+        "nbe_enabled": False,
+    }
+    monitor.update_price_history(v15_state, {"btech": {"in_stock": True, "price_egp": 34000}}, today_str)
+    badge1 = monitor.compute_price_drop_badge(v15_state["price_history"], "btech", 34000, today_str)
+    assert badge1 is not None and "Lowest this month" in badge1 and "2,000 EGP" in badge1
+
+    badge2 = monitor.compute_price_drop_badge(
+        {"noon_eg": [{"date": d_old, "price_egp": 33000}, {"date": d_yest, "price_egp": 35000}]},
+        "noon_eg",
+        34400,
+        today_str,
+    )
+    assert badge2 == "Dropped 600 EGP"
+
+    assert monitor.is_call_alerts_muted(v15_state) is False
+    mute_msg = monitor.mute_deal_call_alerts(v15_state, 12)
+    assert "muted for 12" in mute_msg
+    assert monitor.is_call_alerts_muted(v15_state) is True
+
+    status_html = monitor.format_status_message(v15_state, force_full=True)
+    assert "Lowest this month" in status_html
+    assert "Extra Egypt Promos" in status_html and "ValU" in status_html
+
+    j_prompt = monitor.build_jarvis_system_prompt(v15_state, morning_context="Today Cairo 23C | USD/EGP 54.1")
+    assert "Lowest this month" in j_prompt
+    assert "Live Morning Briefing Context: Today Cairo 23C" in j_prompt
+    assert "ValU 0% promo on electronics" in j_prompt
+    print("[PASS] Case 25: Male Charon British voice, clarity filter, price badges, mute & extra promos")
+
+    # 26. V2.15 Morning Briefing Trigger, Live Store/Mute Tools & Cloudflare Worker Route
+    wf_src = Path(".github/workflows/ps5_monitor.yml").read_text(encoding="utf-8")
+    wk_src = Path("cloudflare-worker/worker.js").read_text(encoding="utf-8")
+    assert "--morning-briefing" in py_src and "check_store_live" in py_src and "mute_alerts_today" in py_src
+    assert "check_store_live" in cs_src and "mute_alerts_today" in cs_src
+    assert "morning_briefing" in wf_src and "--morning-briefing" in wf_src
+    assert '"/morning-briefing"' in wk_src and '"v2.15"' in wk_src
+    print("[PASS] Case 26: Wake-up morning briefing workflow, live store/mute tools & Worker route")
+
+    print("ALL 26 V2.15 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

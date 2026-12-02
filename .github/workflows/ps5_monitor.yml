@@ -30,6 +30,11 @@ on:
         required: false
         default: false
         type: boolean
+      morning_briefing:
+        description: 'Trigger a live J.A.R.V.I.S. morning briefing call'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -52,6 +57,7 @@ jobs:
           RUN_TESTS: ${{ github.event.inputs.run_tests }}
           TEST_CALL: ${{ github.event.inputs.test_call }}
           TALK_CALL: ${{ github.event.inputs.talk_call }}
+          MORNING_BRIEFING: ${{ github.event.inputs.morning_briefing }}
         run: |
           python3 - <<'PY'
           import json
@@ -62,9 +68,13 @@ jobs:
           run_tests = os.environ.get("RUN_TESTS", "").lower() == "true"
           test_call = os.environ.get("TEST_CALL", "").lower() == "true"
           talk_call = os.environ.get("TALK_CALL", "").lower() == "true"
+          morning_briefing = os.environ.get("MORNING_BRIEFING", "").lower() == "true"
           run_live = True
 
-          if talk_call:
+          if morning_briefing:
+              run_live = False
+              print("Morning briefing call requested; skipping browser setup and store scraping.")
+          elif talk_call:
               run_live = False
               print("Live two-way talk call requested; skipping browser setup and store scraping.")
           elif test_call:
@@ -94,7 +104,7 @@ jobs:
           else:
               print("Force run requested; bypassing 70-minute laptop heartbeat skip.")
 
-          need_python = run_live or run_tests or test_call or talk_call
+          need_python = run_live or run_tests or test_call or talk_call or morning_briefing
           out_path = os.environ["GITHUB_OUTPUT"]
           with open(out_path, "a", encoding="utf-8") as fh:
               fh.write(f"run_live={'true' if run_live else 'false'}\n")
@@ -164,6 +174,19 @@ jobs:
           SIP_TARGET_USER: ${{ secrets.SIP_TARGET_USER }}
         run: python monitor.py --talk
 
+      - name: Run morning briefing call (when requested)
+        if: ${{ github.event.inputs.morning_briefing == 'true' }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SIP_DOMAIN: ${{ secrets.SIP_DOMAIN }}
+          SIP_PORT: ${{ secrets.SIP_PORT }}
+          SIP_CALLER_USER: ${{ secrets.SIP_CALLER_USER }}
+          SIP_CALLER_PASS: ${{ secrets.SIP_CALLER_PASS }}
+          SIP_TARGET_USER: ${{ secrets.SIP_TARGET_USER }}
+        run: python monitor.py --morning-briefing
+
       - name: Run cloud fallback monitor
         if: steps.gate.outputs.run_live == 'true'
         env:
@@ -187,7 +210,7 @@ jobs:
           python monitor.py "${args[@]}"
 
       - name: Commit and push updated state.json
-        if: steps.gate.outputs.run_live == 'true'
+        if: steps.gate.outputs.run_live == 'true' || github.event.inputs.morning_briefing == 'true' || github.event.inputs.talk_call == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

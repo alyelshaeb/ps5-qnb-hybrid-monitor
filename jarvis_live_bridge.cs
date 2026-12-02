@@ -148,6 +148,28 @@ public static class JarvisLiveBridge
         return outBytes;
     }
 
+    public static byte[] EnhanceTelephonyClarity(byte[] pcm8, ref double prevSample)
+    {
+        if (pcm8 == null || pcm8.Length < 2) return pcm8 ?? new byte[0];
+        int n = pcm8.Length / 2;
+        byte[] outBytes = new byte[n * 2];
+        double prev = prevSample;
+        for (int i = 0; i < n; i++)
+        {
+            short s = (short)(pcm8[i * 2] | (pcm8[i * 2 + 1] << 8));
+            double x = (double)s;
+            int y = (int)Math.Round(x - 0.35 * prev);
+            prev = x;
+            if (y > 32767) y = 32767;
+            else if (y < -32768) y = -32768;
+            short ys = (short)y;
+            outBytes[i * 2] = (byte)(ys & 0xFF);
+            outBytes[i * 2 + 1] = (byte)((ys >> 8) & 0xFF);
+        }
+        prevSample = prev;
+        return outBytes;
+    }
+
     private static byte[] AesEcbBlock(ICryptoTransform enc, byte[] block16)
     {
         byte[] dst = new byte[16];
@@ -495,6 +517,163 @@ public static class JarvisLiveBridge
         }
     }
 
+    private static readonly object StateFileLock = new object();
+
+    public static string CheckStoreLive(string storeQuery, string stateFilePath)
+    {
+        string q = (storeQuery ?? "").Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(q)) return "Please specify which Egyptian store to check.";
+
+        var fallbackUrls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "dubai phone", "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)" },
+            { "vodafone", "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty" },
+            { "2b", "https://2b.com.eg/en/sony-playstation-5-standard-slim.html" },
+            { "dream 2000", "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version" },
+            { "b.tech", "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white" },
+            { "btech", "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white" },
+            { "raya", "https://www.rayashop.com/en/game-consoles" },
+            { "amazon", "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ" },
+            { "noon", "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab" },
+            { "cairo sales", "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc" },
+            { "games2egypt", "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty" },
+            { "games world", "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty" },
+            { "elghazawy", "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01" },
+            { "raneen", "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white" },
+            { "miami", "https://miamicenters.com/product-category/gameconsoles/playstation/" },
+            { "carrefour", "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim" }
+        };
+
+        string targetName = storeQuery.Trim();
+        string targetUrl = null;
+        string savedNote = "";
+
+        if (!string.IsNullOrEmpty(stateFilePath) && File.Exists(stateFilePath))
+        {
+            try
+            {
+                var jss = new JavaScriptSerializer();
+                jss.MaxJsonLength = 4 * 1024 * 1024;
+                string raw = File.ReadAllText(stateFilePath, Encoding.UTF8);
+                var st = jss.Deserialize<Dictionary<string, object>>(raw);
+                if (st != null && st.ContainsKey("seen_stock"))
+                {
+                    var stock = st["seen_stock"] as Dictionary<string, object>;
+                    if (stock != null)
+                    {
+                        foreach (var kv in stock)
+                        {
+                            var entry = kv.Value as Dictionary<string, object>;
+                            if (entry == null) continue;
+                            string sName = entry.ContainsKey("store_name") && entry["store_name"] != null ? entry["store_name"].ToString() : kv.Key;
+                            if (kv.Key.ToLowerInvariant().Contains(q) || sName.ToLowerInvariant().Contains(q) || q.Contains(kv.Key.ToLowerInvariant()))
+                            {
+                                targetName = sName;
+                                if (entry.ContainsKey("url") && entry["url"] != null) targetUrl = entry["url"].ToString();
+                                bool savedIn = entry.ContainsKey("in_stock") && (entry["in_stock"] is bool) && (bool)entry["in_stock"];
+                                string savedP = (entry.ContainsKey("price_egp") && entry["price_egp"] != null) ? entry["price_egp"].ToString() + " EGP" : "no price";
+                                savedNote = "Last recorded check: " + (savedIn ? "IN STOCK (" + savedP + ")" : "Out of stock") + ".";
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        if (string.IsNullOrEmpty(targetUrl))
+        {
+            foreach (var kv in fallbackUrls)
+            {
+                if (q.Contains(kv.Key) || kv.Key.Contains(q))
+                {
+                    targetUrl = kv.Value;
+                    break;
+                }
+            }
+        }
+        if (string.IsNullOrEmpty(targetUrl))
+        {
+            return !string.IsNullOrEmpty(savedNote) ? (targetName + ": " + savedNote) : ("Could not match Egyptian store '" + storeQuery + "'.");
+        }
+
+        try
+        {
+            var req = (HttpWebRequest)WebRequest.Create(targetUrl);
+            req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+            req.Timeout = 10000;
+            req.ReadWriteTimeout = 10000;
+            req.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+            using (var resp = (HttpWebResponse)req.GetResponse())
+            using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+            {
+                string html = sr.ReadToEnd();
+                string text = Regex.Replace(html, "<script[\\s\\S]*?</script>|<style[\\s\\S]*?</style>|<[^>]+>", " ", RegexOptions.IgnoreCase);
+                text = WebUtility.HtmlDecode(Regex.Replace(text, "\\s+", " "));
+                string low = text.ToLowerInvariant();
+                if (low.Contains("cloudflare") && low.Contains("just a moment"))
+                {
+                    return targetName + " blocked quick automated access right now. " + savedNote;
+                }
+
+                var priceMatches = Regex.Matches(text, "(?:egp|le)\\s*([2-9]\\d{4,5}(?:[.,]\\d+)?)|([2-9]\\d[,.]\\d{3})\\s*(?:egp|le)", RegexOptions.IgnoreCase);
+                double bestPrice = 0;
+                foreach (Match pm in priceMatches)
+                {
+                    string numStr = !string.IsNullOrEmpty(pm.Groups[1].Value) ? pm.Groups[1].Value : pm.Groups[2].Value;
+                    numStr = numStr.Replace(",", "");
+                    double val;
+                    if (double.TryParse(numStr, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out val) && val >= 30000 && val <= 120000)
+                    {
+                        if (bestPrice <= 0 || val < bestPrice) bestPrice = val;
+                    }
+                }
+                bool hasOos = low.Contains("out of stock") || low.Contains("sold out") || low.Contains("currently unavailable") || low.Contains("غير متوفر");
+                bool hasBuy = low.Contains("add to cart") || low.Contains("buy now") || low.Contains("أضف إلى العربة") || low.Contains("اشتري الآن");
+                string stockWord = (hasBuy && !hasOos) ? "appears IN STOCK" : (hasOos ? "appears Out of stock" : "availability unclear");
+                string priceTxt = (bestPrice > 0) ? (" around " + Math.Round(bestPrice).ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " EGP") : "";
+                return ("Live check for " + targetName + ": " + stockWord + priceTxt + ". " + savedNote).Trim();
+            }
+        }
+        catch
+        {
+            return (targetName + " did not respond quickly right now. " + savedNote).Trim();
+        }
+    }
+
+    public static string MuteCallAlerts(string stateFilePath, double hours)
+    {
+        double h = hours;
+        if (h < 0.25) h = 0.25;
+        if (h > 168.0) h = 168.0;
+        DateTime untilUtc = DateTime.UtcNow.AddHours(h);
+        string iso = untilUtc.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+
+        if (!string.IsNullOrEmpty(stateFilePath) && File.Exists(stateFilePath))
+        {
+            lock (StateFileLock)
+            {
+                try
+                {
+                    var jss = new JavaScriptSerializer();
+                    jss.MaxJsonLength = 8 * 1024 * 1024;
+                    string raw = File.ReadAllText(stateFilePath, Encoding.UTF8);
+                    var st = jss.Deserialize<Dictionary<string, object>>(raw);
+                    if (st != null)
+                    {
+                        st["call_alerts_muted_until_utc"] = iso;
+                        string outJson = jss.Serialize(st);
+                        File.WriteAllText(stateFilePath, outJson, new UTF8Encoding(false));
+                        return "Automatic deal phone calls are now muted for " + h.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " hours (until " + iso + "). Telegram messages will continue silently.";
+                    }
+                }
+                catch { }
+            }
+        }
+        return "Could not update mute state file cleanly, Sir, though I have noted your preference.";
+    }
+
     private static async Task<string> ReceiveFullMessageAsync(ClientWebSocket ws, CancellationToken ct)
     {
         using (var ms = new MemoryStream())
@@ -543,6 +722,25 @@ public static class JarvisLiveBridge
         string tgChatId,
         int maxCallSeconds,
         Func<bool> checkPeerBye)
+    {
+        return RunLiveCall(udp, remoteIp, remotePort, payloadType, txKey30, rxKey30, apiKey, systemPrompt, openingPrompt, tgBotToken, tgChatId, maxCallSeconds, checkPeerBye, null);
+    }
+
+    public static JarvisLiveResult RunLiveCall(
+        UdpClient udp,
+        string remoteIp,
+        int remotePort,
+        int payloadType,
+        byte[] txKey30,
+        byte[] rxKey30,
+        string apiKey,
+        string systemPrompt,
+        string openingPrompt,
+        string tgBotToken,
+        string tgChatId,
+        int maxCallSeconds,
+        Func<bool> checkPeerBye,
+        string stateFilePath)
     {
         var result = new JarvisLiveResult();
         if (udp == null || string.IsNullOrEmpty(remoteIp) || remotePort <= 0 || txKey30 == null || rxKey30 == null || string.IsNullOrEmpty(apiKey))
@@ -629,6 +827,43 @@ public static class JarvisLiveBridge
                     }
                 }
             };
+            var checkStoreDecl = new Dictionary<string, object>
+            {
+                { "name", "check_store_live" },
+                { "description", "Live-check a specific Egyptian PS5 store website right now when Sir asks you to recheck it." },
+                { "behavior", "NON_BLOCKING" },
+                {
+                    "parameters", new Dictionary<string, object>
+                    {
+                        { "type", "OBJECT" },
+                        {
+                            "properties", new Dictionary<string, object>
+                            {
+                                { "store_name", new Dictionary<string, object> { { "type", "STRING" }, { "description", "Egyptian store name (e.g. Noon, B.TECH, Amazon Egypt, Dubai Phone, Raya, 2B, Games2Egypt)" } } }
+                            }
+                        },
+                        { "required", new string[] { "store_name" } }
+                    }
+                }
+            };
+            var muteAlertsDecl = new Dictionary<string, object>
+            {
+                { "name", "mute_alerts_today" },
+                { "description", "Mute automatic PS5 deal phone calls for the specified hours (default 24) while keeping Telegram messages active." },
+                { "behavior", "NON_BLOCKING" },
+                {
+                    "parameters", new Dictionary<string, object>
+                    {
+                        { "type", "OBJECT" },
+                        {
+                            "properties", new Dictionary<string, object>
+                            {
+                                { "hours", new Dictionary<string, object> { { "type", "NUMBER" }, { "description", "Hours to mute automatic phone calls (e.g. 24)" } } }
+                            }
+                        }
+                    }
+                }
+            };
             var endCallDecl = new Dictionary<string, object>
             {
                 { "name", "end_call" },
@@ -660,7 +895,7 @@ public static class JarvisLiveBridge
                                         {
                                             "voiceConfig", new Dictionary<string, object>
                                             {
-                                                { "prebuiltVoiceConfig", new Dictionary<string, object> { { "voiceName", "en-gb-concierge-1" } } }
+                                                { "prebuiltVoiceConfig", new Dictionary<string, object> { { "voiceName", "Charon" } } }
                                             }
                                         }
                                     }
@@ -676,7 +911,7 @@ public static class JarvisLiveBridge
                         {
                             "tools", new object[]
                             {
-                                new Dictionary<string, object> { { "functionDeclarations", new object[] { lookupDecl, sendTgDecl, endCallDecl } } }
+                                new Dictionary<string, object> { { "functionDeclarations", new object[] { lookupDecl, checkStoreDecl, muteAlertsDecl, sendTgDecl, endCallDecl } } }
                             }
                         },
                         {
@@ -750,6 +985,7 @@ public static class JarvisLiveBridge
             int txCount = result.TxFrames;
             int rxCount = 0;
             byte[] pcm24Carry = new byte[0];
+            double clarityPrev = 0.0;
 
             txThread = new Thread(() =>
             {
@@ -916,6 +1152,7 @@ public static class JarvisLiveBridge
                                 {
                                     lock (outLock) { outQueue.Clear(); }
                                     pcm24Carry = new byte[0];
+                                    clarityPrev = 0.0;
                                 }
                                 if (sc.ContainsKey("modelTurn"))
                                 {
@@ -940,6 +1177,7 @@ public static class JarvisLiveBridge
                                                 pcm24Carry = nextCarry;
                                                 if (pcm8.Length > 0)
                                                 {
+                                                    pcm8 = EnhanceTelephonyClarity(pcm8, ref clarityPrev);
                                                     byte[] g711Out = Pcm16ToG711(pcm8, payloadType);
                                                     lock (outLock)
                                                     {
@@ -1004,6 +1242,35 @@ public static class JarvisLiveBridge
                                                     { "id", fid },
                                                     { "name", fname },
                                                     { "response", new Dictionary<string, object> { { "result", lookupRes }, { "scheduling", "WHEN_IDLE" } } }
+                                                };
+                                            }
+                                            else if (fname == "check_store_live")
+                                            {
+                                                string sq = (fargs != null && fargs.ContainsKey("store_name") && fargs["store_name"] != null) ? fargs["store_name"].ToString().Trim() : "";
+                                                string storeRes = CheckStoreLive(sq, stateFilePath);
+                                                WriteLog("[TOOL] check_store_live -> " + storeRes);
+                                                respObj = new Dictionary<string, object>
+                                                {
+                                                    { "id", fid },
+                                                    { "name", fname },
+                                                    { "response", new Dictionary<string, object> { { "result", storeRes }, { "scheduling", "WHEN_IDLE" } } }
+                                                };
+                                            }
+                                            else if (fname == "mute_alerts_today")
+                                            {
+                                                double hrs = 24.0;
+                                                if (fargs != null && fargs.ContainsKey("hours") && fargs["hours"] != null)
+                                                {
+                                                    double parsed;
+                                                    if (double.TryParse(fargs["hours"].ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out parsed)) hrs = parsed;
+                                                }
+                                                string muteRes = MuteCallAlerts(stateFilePath, hrs);
+                                                WriteLog("[TOOL] mute_alerts_today -> " + muteRes);
+                                                respObj = new Dictionary<string, object>
+                                                {
+                                                    { "id", fid },
+                                                    { "name", fname },
+                                                    { "response", new Dictionary<string, object> { { "result", muteRes }, { "scheduling", "WHEN_IDLE" } } }
                                                 };
                                             }
                                             else if (fname == "send_telegram_info")

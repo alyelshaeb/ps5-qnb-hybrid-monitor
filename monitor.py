@@ -644,6 +644,9 @@ def load_state() -> dict[str, Any]:
             "pending_github_alert": False,
             "last_github_alert_summary": None,
             "nbe_enabled": False,
+            "price_history": {},
+            "call_alerts_muted_until_utc": None,
+            "last_morning_briefing_date": None,
             "seen_offers": {
                 "qnb_dec_2026_18_24m": [],
                 "qnb_nov_2026_18_24m": [],
@@ -655,6 +658,7 @@ def load_state() -> dict[str, Any]:
                 "nbe_dec_2026_non_qualifying": [],
                 "nbe_news_alerts": [],
                 "nbe_page_hashes": {},
+                "extra_egypt_promos": [],
             },
             "seen_stock": {},
         }
@@ -671,6 +675,9 @@ def load_state() -> dict[str, Any]:
     data.setdefault("store_failure_alerted_date", {})
     data.setdefault("telegram_last_update_id", 0)
     data.setdefault("nbe_enabled", False)
+    data.setdefault("price_history", {})
+    data.setdefault("call_alerts_muted_until_utc", None)
+    data.setdefault("last_morning_briefing_date", None)
     data.setdefault("seen_offers", {})
     data["seen_offers"].setdefault("qnb_dec_2026_18_24m", [])
     data["seen_offers"].setdefault("qnb_nov_2026_18_24m", [])
@@ -682,6 +689,7 @@ def load_state() -> dict[str, Any]:
     data["seen_offers"].setdefault("nbe_dec_2026_non_qualifying", [])
     data["seen_offers"].setdefault("nbe_news_alerts", [])
     data["seen_offers"].setdefault("nbe_page_hashes", {})
+    data["seen_offers"].setdefault("extra_egypt_promos", [])
     data.setdefault("seen_stock", {})
     return data
 
@@ -1179,6 +1187,25 @@ def downsample_24k_to_8k(pcm16_24k: bytes, carry: bytes = b"") -> tuple[bytes, b
     return bytes(out), leftover
 
 
+def enhance_telephony_clarity_pcm16(pcm8: bytes, prev_sample: int = 0) -> tuple[bytes, int]:
+    """Apply crisp high-frequency pre-emphasis (0.35) to reduce 8kHz telephony muffling while preserving DC."""
+    n = len(pcm8) // 2
+    if n == 0:
+        return b"", prev_sample
+    samples = struct.unpack(f"<{n}h", pcm8[: n * 2])
+    out = bytearray(n * 2)
+    prev = prev_sample
+    for i, s in enumerate(samples):
+        boosted = s + int(0.35 * (s - prev))
+        if boosted > 32767:
+            boosted = 32767
+        elif boosted < -32768:
+            boosted = -32768
+        struct.pack_into("<h", out, i * 2, boosted)
+        prev = s
+    return bytes(out), prev
+
+
 def _srtp_aes_cm_xor(
     payload: bytes,
     encr_key: bytes,
@@ -1530,10 +1557,227 @@ def lookup_web_info(query: str) -> str:
     return combined[:1400]
 
 
-def build_jarvis_system_prompt(state: dict[str, Any], deal_context: str = "") -> str:
-    """Build a concise live briefing for Jarvis during two-way phone calls."""
+def update_price_history(state: dict[str, Any], stores: dict[str, Any], today_cairo: str) -> None:
+    """Record daily lowest verified IN STOCK prices for all tracked stores (up to 60 days rolling)."""
+    ph = state.setdefault("price_history", {})
+    cutoff = (datetime.strptime(today_cairo, "%Y-%m-%d") - timedelta(days=60)).strftime("%Y-%m-%d")
+    for store_key, st in (stores or {}).items():
+        if not isinstance(st, dict) or not st.get("in_stock"):
+            continue
+        price = st.get("price_egp")
+        if not isinstance(price, (int, float)) or price < 30000:
+            continue
+        price_int = int(round(float(price)))
+        entries = [e for e in (ph.get(store_key) or []) if isinstance(e, dict) and e.get("date") and str(e["date"]) >= cutoff]
+        found = False
+        for entry in entries:
+            if entry.get("date") == today_cairo:
+                existing = entry.get("price_egp")
+                if not isinstance(existing, (int, float)) or price_int < int(existing):
+                    entry["price_egp"] = price_int
+                found = True
+                break
+        if not found:
+            entries.append({"date": today_cairo, "price_egp": price_int})
+        entries.sort(key=lambda x: str(x.get("date") or ""))
+        ph[store_key] = entries[-60:]
+
+
+def compute_price_drop_badge(
+    price_history: dict[str, Any] | None, store_key: str, current_price: float | None, today_cairo: str
+) -> str | None:
+    """Return a concise price-drop / lowest-this-month badge compared against prior 30-day history."""
+    if not isinstance(price_history, dict) or not isinstance(current_price, (int, float)) or current_price < 30000:
+        return None
+    cutoff_30 = (datetime.strptime(today_cairo, "%Y-%m-%d") - timedelta(days=30)).strftime("%Y-%m-%d")
+    prior = [
+        e
+        for e in (price_history.get(store_key) or [])
+        if isinstance(e, dict)
+        and isinstance(e.get("date"), str)
+        and cutoff_30 <= e["date"] < today_cairo
+        and isinstance(e.get("price_egp"), (int, float))
+    ]
+    if not prior:
+        return None
+    prior.sort(key=lambda x: x["date"])
+    curr = int(round(float(current_price)))
+    min_30d = min(int(e["price_egp"]) for e in prior)
+    last_prior = int(prior[-1]["price_egp"])
+    if curr < min_30d:
+        drop_vs = max(last_prior - curr, min_30d - curr)
+        return f"Lowest this month (dropped {drop_vs:,} EGP!)" if drop_vs >= 100 else "Lowest this month!"
+    if (last_prior - curr) >= 500:
+        return f"Dropped {last_prior - curr:,} EGP"
+    return None
+
+
+def check_single_store_live(store_query: str, state: dict[str, Any] | None = None) -> str:
+    """Run a live HTTP check on one named store and return a concise spoken report."""
+    q = re.sub(r"\s+", " ", (store_query or "")).strip().lower()
+    if not q:
+        return "Please specify a store name, Sir."
+    matched_key: str | None = None
+    best_score = 0
+    for s_key, cfg in TARGET_STORES.items():
+        s_name = cfg["name"].lower()
+        aliases = {s_key.replace("_", " "), s_key.replace("_egypt", ""), s_name, s_name.replace(" egypt", ""), s_name.replace(".", "")}
+        for al in aliases:
+            if q == al:
+                matched_key = s_key
+                best_score = 100
+                break
+            if q in al or al in q:
+                sc = len(al)
+                if sc > best_score:
+                    best_score = sc
+                    matched_key = s_key
+        if best_score == 100:
+            break
+    if not matched_key:
+        return f"I could not match '{store_query}' to one of our 15 tracked Egyptian stores, Sir."
+
+    cfg = TARGET_STORES[matched_key]
+    store_name = cfg["name"]
+    state_stock = ((state or {}).get("seen_stock") or {}).get(matched_key) or {}
+    target_url = cfg.get("direct_url") or state_stock.get("url") or STORE_DEFAULT_URLS.get(matched_key, "")
+    if not target_url:
+        return f"I do not have a direct product link saved for {store_name} right now, Sir."
+
+    session = build_session()
+    bf = BrowserFetcher()
+    bf._unavailable = True
+    try:
+        res = inspect_product_url(
+            session,
+            bf,
+            matched_key,
+            store_name,
+            target_url,
+            slow_site=bool(cfg.get("slow_site")),
+            is_verified_direct=bool(cfg.get("direct_url")),
+        )
+    except Exception as exc:
+        res = {"reachable": False, "fetch_status": "error", "error": str(exc)}
+
+    if res.get("fetch_status") == "blocked" or not res.get("reachable"):
+        prev_in = state_stock.get("in_stock")
+        prev_price = state_stock.get("price_egp")
+        if prev_price is not None:
+            st_lbl = "in stock" if prev_in else "out of stock"
+            return (
+                f"{store_name}'s website blocked automated requests just now, Sir, "
+                f"but the latest confirmed check showed it {st_lbl} at {float(prev_price):,.0f} EGP."
+            )
+        return f"{store_name}'s website blocked automated requests just now, Sir; no recent price is saved."
+
+    in_stock = bool(res.get("in_stock"))
+    price = res.get("price_egp")
+    price_txt = f" at {float(price):,.0f} EGP" if isinstance(price, (int, float)) else ""
+    if state is not None and isinstance(state.get("seen_stock"), dict):
+        entry = dict(state_stock)
+        entry.update({"store_name": store_name, "in_stock": in_stock, "price_egp": price, "url": target_url})
+        state["seen_stock"][matched_key] = entry
+    return f"Live check of {store_name} just now: {'IN STOCK' if in_stock else 'Out of stock'}{price_txt}."
+
+
+def mute_deal_call_alerts(state: dict[str, Any] | None, hours: float = 24.0) -> str:
+    """Mute automatic PS5 deal phone calls for 1..72 hours (Telegram text alerts stay active)."""
+    try:
+        hrs = float(hours)
+    except (TypeError, ValueError):
+        hrs = 24.0
+    hrs = max(1.0, min(72.0, hrs))
+    until_dt = utc_now() + timedelta(hours=hrs)
+    if state is not None:
+        state["call_alerts_muted_until_utc"] = format_utc(until_dt)
+        try:
+            save_state(state)
+        except Exception:
+            pass
+    cairo_str = until_dt.astimezone(CAIRO_TZ).strftime("%b %d at %I:%M %p Cairo")
+    return f"Automatic phone call alerts are now muted until {cairo_str}, Sir. Telegram messages will continue normally."
+
+
+def is_call_alerts_muted(state: dict[str, Any] | None, now: datetime | None = None) -> bool:
+    """Return True if automatic deal phone call alerts are currently muted."""
+    if not isinstance(state, dict):
+        return False
+    muted_until = parse_utc(state.get("call_alerts_muted_until_utc"))
+    if muted_until is None:
+        return False
+    ref_now = now or utc_now()
+    return ref_now < muted_until
+
+
+def check_egypt_extra_promos(session: requests.Session, today_cairo: str) -> list[dict[str, str]]:
+    """Scan Google News Egypt RSS for recent ValU, Sympl, Contact, QNB/NBE cashback & electronics promos."""
+    rss_url = (
+        "https://news.google.com/rss/search?"
+        "q=(ValU+OR+Sympl+OR+Contact+OR+QNB+OR+NBE)+(0%25+OR+%22zero+interest%22+OR+cashback+OR+installments)+(Egypt+OR+B.TECH+OR+Noon+OR+Amazon+OR+PlayStation+OR+electronics)"
+        "&hl=en-US&gl=EG&ceid=EG:en"
+    )
+    try:
+        resp = session.get(rss_url, timeout=12)
+        if not resp.ok or not resp.text:
+            return []
+        root = ET.fromstring(resp.text)
+    except Exception:
+        return []
+
+    ref_date = datetime.strptime(today_cairo, "%Y-%m-%d").date()
+    promos: list[dict[str, str]] = []
+    seen_titles: set[str] = set()
+    for item in root.findall("./channel/item")[:20]:
+        t_el = item.find("title")
+        l_el = item.find("link")
+        d_el = item.find("pubDate")
+        title = (t_el.text or "").strip() if t_el is not None else ""
+        link = (l_el.text or "").strip() if l_el is not None else ""
+        pub_raw = (d_el.text or "").strip() if d_el is not None else ""
+        if not title or title.lower() in seen_titles:
+            continue
+        low = title.lower()
+        has_provider = any(k in low for k in ("valu", "sympl", "contact", "qnb", "nbe", "ahly", "souhoola"))
+        has_benefit = any(k in low for k in ("0%", "zero", "cashback", "installment", "promo", "offer"))
+        has_retail = any(k in low for k in ("egypt", "b.tech", "btech", "noon", "amazon", "dubai phone", "2b", "raya", "dream", "playstation", "ps5", "electronic", "shopping"))
+        if not (has_provider and has_benefit and has_retail):
+            continue
+        if pub_raw:
+            try:
+                from email.utils import parsedate_to_datetime
+                pub_dt = parsedate_to_datetime(pub_raw)
+                if (ref_date - pub_dt.date()).days > 21:
+                    continue
+            except Exception:
+                pass
+        if "valu" in low:
+            provider = "ValU"
+        elif "sympl" in low:
+            provider = "Sympl"
+        elif "contact" in low:
+            provider = "Contact"
+        elif "qnb" in low:
+            provider = "QNB Promo"
+        elif "nbe" in low or "ahly" in low:
+            provider = "NBE Promo"
+        else:
+            provider = "Egypt Promo"
+        seen_titles.add(title.lower())
+        promos.append({"provider": provider, "title": title[:160], "url": link, "date": pub_raw[:16]})
+        if len(promos) >= 5:
+            break
+    return promos
+
+
+def build_jarvis_system_prompt(
+    state: dict[str, Any], deal_context: str = "", morning_context: str = ""
+) -> str:
+    """Build a concise live briefing for crisp British J.A.R.V.I.S. during two-way phone calls."""
     seen_stock = state.get("seen_stock") or {}
-    in_stock_lines: list[str] = []
+    price_history = state.get("price_history") or {}
+    today_cairo = utc_now().astimezone(CAIRO_TZ).strftime("%Y-%m-%d")
+    in_stock_lines: list[tuple[float, str]] = []
     oos_count = 0
     for key, info in seen_stock.items():
         if not isinstance(info, dict):
@@ -1542,8 +1786,10 @@ def build_jarvis_system_prompt(state: dict[str, Any], deal_context: str = "") ->
         if info.get("in_stock"):
             price = info.get("price_egp")
             price_txt = f"{price:,.0f} EGP" if isinstance(price, (int, float)) else "price unavailable"
+            badge = compute_price_drop_badge(price_history, key, price, today_cairo)
+            badge_txt = f" [{badge}]" if badge else ""
             url = info.get("url") or TARGET_STORES.get(key, {}).get("url") or ""
-            in_stock_lines.append((price if isinstance(price, (int, float)) else 9999999, f"- {name}: {price_txt} | {url}"))
+            in_stock_lines.append((price if isinstance(price, (int, float)) else 9999999, f"- {name}: {price_txt}{badge_txt} | {url}"))
         else:
             oos_count += 1
     in_stock_lines.sort(key=lambda item: item[0])
@@ -1551,19 +1797,22 @@ def build_jarvis_system_prompt(state: dict[str, Any], deal_context: str = "") ->
     seen_offers = state.get("seen_offers") or {}
     qnb_offers = seen_offers.get("qnb_dec_2026_18_24m") or []
     nbe_offers = seen_offers.get("nbe_dec_2026_18_24m") or []
+    extra_promos = seen_offers.get("extra_egypt_promos") or []
     checked_at = format_cairo_ts(state.get("last_run_timestamp"), include_cairo_word=True)
 
     lines = [
-        "You are J.A.R.V.I.S., a refined, poised, dryly witty British AI butler modeled on Iron Man's J.A.R.V.I.S., helping manage PlayStation 5 deals, Egyptian bank offers, and any live questions on a phone call.",
-        "Speak with a cultured British accent, polished British phrasing, and calm composure in concise 2 to 3 sentence turns unless asked for detail.",
+        "You are J.A.R.V.I.S., a refined, poised, dryly witty British AI butler modeled on Paul Bettany's J.A.R.V.I.S. in Iron Man.",
+        "Speak with an unmistakable, crisp, cultured British Received Pronunciation accent (London/Oxford), polished British phrasing, and calm composure in concise 2 to 3 sentence turns unless asked for detail.",
         "ADDRESS RULE (STRICT): ALWAYS address the user as \"Sir\" — NEVER call him \"Aly\" (not in greetings, not in answers, not in goodbyes).",
         "UNITS RULE: Always use Celsius for temperatures (never Fahrenheit), kilometres for distance, and EGP for Egyptian prices.",
         "LANGUAGE RULE (STRICT): Sir is Egyptian and may speak to you in Egyptian Arabic (العامية المصرية) or English (or a mix of both). Always understand his Egyptian Arabic or English accurately — NEVER misinterpret his speech as Hindi, Marathi, or any other language. ALWAYS reply ONLY in crisp British English. Never speak Arabic or any other language.",
-        "CRITICAL INSTANT-CHECK RULE: Whenever Sir asks anything outside your PlayStation 5 or bank notes (weather, news, sports, exchange rates, products, tech updates, weird or random topics), FIRST immediately speak a short British phrase out loud such as \"One moment, Sir, let me check that for you.\" or \"Right away, Sir, give me a second to look that up.\" BEFORE calling the lookup_info tool. Wait calmly while lookup_info runs, then give a concise answer in British English once the result returns — NEVER repeat \"give me a second\" after you already have the answer.",
+        "CRITICAL INSTANT-CHECK RULE: Whenever Sir asks anything outside your PS5 or bank notes OR asks you to check a store live right now, FIRST immediately speak a short British phrase out loud such as \"One moment, Sir, let me check that for you.\" BEFORE calling lookup_info or check_store_live. Wait calmly while it runs, then give a concise answer in British English once the result returns — NEVER repeat \"give me a second\" after you already have the answer.",
         f"Latest PS5 store check: {checked_at or 'recent'}. Budget ceiling: 55,000 EGP.",
     ]
     if deal_context:
         lines.append(f"Reason for this call right now: {deal_context}")
+    if morning_context:
+        lines.append(f"Live Morning Briefing Context: {morning_context}")
     if in_stock_lines:
         lines.append("Currently IN STOCK PlayStation 5 Slim Disc 1TB stores (sorted cheapest first):")
         lines.extend(item[1] for item in in_stock_lines[:10])
@@ -1579,10 +1828,16 @@ def build_jarvis_system_prompt(state: dict[str, Any], deal_context: str = "") ->
             "Active NBE 18/24M offers: "
             + (", ".join(str(x) for x in nbe_offers[:8]) if nbe_offers else "none confirmed yet.")
         )
+    if extra_promos:
+        promo_bits = [f"{p.get('provider', 'Promo')}: {p.get('title', '')}" for p in extra_promos[:3] if isinstance(p, dict)]
+        if promo_bits:
+            lines.append("Extra Egypt installment/cashback promos noticed recently: " + " | ".join(promo_bits))
     lines.extend(
         [
             "Tools:",
             "- Call lookup_info whenever Sir asks about anything outside your PS5/bank notes (FIRST speak \"One moment, Sir, let me check that for you.\" out loud BEFORE calling it).",
+            "- Call check_store_live whenever Sir asks you to check a specific Egyptian store right now live (FIRST speak \"One moment, Sir, let me check that store right now.\" out loud BEFORE calling it).",
+            "- Call mute_alerts_today whenever Sir asks to mute or pause automatic deal phone calls for today or N hours.",
             "- Call send_telegram_info whenever Sir asks you to send a store link, price summary, or note to his Telegram.",
             "- Call end_call only AFTER saying a brief British goodbye to Sir when he finishes the conversation.",
         ]
@@ -1603,6 +1858,7 @@ def _run_gemini_live_srtp_bridge(
     system_prompt: str,
     opening_prompt: str,
     max_call_seconds: int = 240,
+    state_ref: dict[str, Any] | None = None,
 ) -> tuple[bool, bool]:
     """Bridge encrypted two-way SRTP phone audio with Gemini 3.8 Live. Returns (connected, peer_hung_up)."""
     tx_encr, tx_auth, tx_salt = derive_srtp_session_keys(tx_key30[:16], tx_key30[16:30])
@@ -1624,7 +1880,7 @@ def _run_gemini_live_srtp_bridge(
                     "responseModalities": ["AUDIO"],
                     "speechConfig": {
                         "languageCode": "en-GB",
-                        "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "en-gb-concierge-1"}},
+                        "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Charon"}},
                     },
                 },
                 "systemInstruction": {"parts": [{"text": system_prompt}]},
@@ -1646,6 +1902,35 @@ def _run_gemini_live_srtp_bridge(
                                         "query": {"type": "STRING", "description": "Clear English search query"}
                                     },
                                     "required": ["query"],
+                                },
+                            },
+                            {
+                                "name": "check_store_live",
+                                "description": (
+                                    "Fetch the live website of a specific Egyptian store right now to check PS5 stock & price. "
+                                    "FIRST speak 'One moment, Sir, let me check that store right now' BEFORE calling."
+                                ),
+                                "behavior": "NON_BLOCKING",
+                                "parameters": {
+                                    "type": "OBJECT",
+                                    "properties": {
+                                        "store_name": {
+                                            "type": "STRING",
+                                            "description": "Store name, e.g. Dubai Phone, Noon, Amazon, B.TECH, 2B, Dream 2000",
+                                        }
+                                    },
+                                    "required": ["store_name"],
+                                },
+                            },
+                            {
+                                "name": "mute_alerts_today",
+                                "description": "Mute automatic deal phone call alerts for N hours (default 24) while keeping Telegram messages active.",
+                                "behavior": "NON_BLOCKING",
+                                "parameters": {
+                                    "type": "OBJECT",
+                                    "properties": {
+                                        "hours": {"type": "NUMBER", "description": "Hours to mute automatic calls (default 24)"}
+                                    },
                                 },
                             },
                             {
@@ -1838,6 +2123,40 @@ def _run_gemini_live_srtp_bridge(
                                 }
                             }
                         )
+                    elif fname == "check_store_live":
+                        s_q = str(fargs.get("store_name") or "").strip()
+                        res_txt = await asyncio.to_thread(check_single_store_live, s_q, state_ref)
+                        print(f"[TOOL] check_store_live(store={s_q!r}) -> {res_txt}")
+                        await _ws_send(
+                            {
+                                "toolResponse": {
+                                    "functionResponses": [
+                                        {
+                                            "id": fid,
+                                            "name": fname,
+                                            "response": {"result": res_txt, "scheduling": "WHEN_IDLE"},
+                                        }
+                                    ]
+                                }
+                            }
+                        )
+                    elif fname == "mute_alerts_today":
+                        hrs = fargs.get("hours", 24)
+                        res_txt = await asyncio.to_thread(mute_deal_call_alerts, state_ref, hrs)
+                        print(f"[TOOL] mute_alerts_today(hours={hrs!r}) -> {res_txt}")
+                        await _ws_send(
+                            {
+                                "toolResponse": {
+                                    "functionResponses": [
+                                        {
+                                            "id": fid,
+                                            "name": fname,
+                                            "response": {"result": res_txt, "scheduling": "WHEN_IDLE"},
+                                        }
+                                    ]
+                                }
+                            }
+                        )
                     elif fname == "send_telegram_info":
                         title = html.escape(str(fargs.get("title") or "Jarvis Note"))
                         body = html.escape(str(fargs.get("message") or ""))
@@ -1877,6 +2196,7 @@ def _run_gemini_live_srtp_bridge(
 
             async def _ws_recv_loop() -> None:
                 pcm24_carry = b""
+                clarity_prev = 0
                 while not stop_event.is_set():
                     try:
                         raw_msg = await asyncio.wait_for(ws.recv(), timeout=1.0)
@@ -1894,6 +2214,7 @@ def _run_gemini_live_srtp_bridge(
                         if sc.get("interrupted") is True:
                             out_buf.clear()
                             pcm24_carry = b""
+                            clarity_prev = 0
                         mt = sc.get("modelTurn")
                         if isinstance(mt, dict):
                             for part in mt.get("parts") or []:
@@ -1904,7 +2225,8 @@ def _run_gemini_live_srtp_bridge(
                                     raw24 = base64.b64decode(inline["data"])
                                     pcm8, pcm24_carry = downsample_24k_to_8k(raw24, pcm24_carry)
                                     if pcm8:
-                                        out_buf.extend(pcm16_to_g711(pcm8, payload_type))
+                                        crisp_pcm8, clarity_prev = enhance_telephony_clarity_pcm16(pcm8, clarity_prev)
+                                        out_buf.extend(pcm16_to_g711(crisp_pcm8, payload_type))
                                         # Cap buffered latency to ~12s if runaway
                                         if len(out_buf) > 96000:
                                             del out_buf[: len(out_buf) - 96000]
@@ -1985,6 +2307,7 @@ def _place_single_sip_call(
     opening_prompt: str = "",
     max_call_seconds: int = 240,
     fallback_spoken_text: str = "",
+    state_ref: dict[str, Any] | None = None,
 ) -> str:
     """Run one encrypted TLS SIP call attempt and return 'answered_or_declined'|'ring_unanswered'|'offline'|'error'."""
     from_uri = f"sip:{caller}@{domain}"
@@ -2135,9 +2458,10 @@ def _place_single_sip_call(
                             tx_key30=key30,
                             rx_key30=remote_key30,
                             api_key=gemini_api_key,
-                            system_prompt=system_prompt or "You are Jarvis, Aly's PlayStation 5 monitor assistant.",
-                            opening_prompt=opening_prompt or "Greet Aly briefly as Jarvis and ask how you can help.",
+                            system_prompt=system_prompt or "You are J.A.R.V.I.S., Sir's British PlayStation 5 monitor assistant.",
+                            opening_prompt=opening_prompt or "Greet Sir briefly as J.A.R.V.I.S. and ask how you may assist him.",
                             max_call_seconds=max_call_seconds,
+                            state_ref=state_ref,
                         )
 
                     if not live_done:
@@ -2239,6 +2563,7 @@ def send_sip_voice_call(
     system_prompt: str = "",
     opening_prompt: str = "",
     max_call_seconds: int = 240,
+    state_ref: dict[str, Any] | None = None,
 ) -> bool:
     """Place a direct username-to-username encrypted TLS SIP call with two-way Gemini Live or spoken audio."""
     domain = os.environ.get("SIP_DOMAIN", "").strip()
@@ -2275,6 +2600,7 @@ def send_sip_voice_call(
             opening_prompt=opening_prompt,
             max_call_seconds=max_call_seconds,
             fallback_spoken_text=spoken_text,
+            state_ref=state_ref,
         )
         if outcome == "answered_or_declined":
             return True
@@ -2518,12 +2844,14 @@ def format_status_message(
         price = st.get("price_egp") if st else None
         status_txt = ("IN STOCK" if in_stock else "Out of stock") if st else "Not checked yet"
         price_txt = f" — {float(price):,.0f} EGP" if price is not None else ""
+        badge = compute_price_drop_badge(state.get("price_history"), store_key, price, today_cairo) if in_stock else None
+        badge_txt = f" — {badge}" if badge else ""
         store_url = (st.get("url") if st else None) or STORE_DEFAULT_URLS.get(store_key, "")
         if in_stock and store_url:
             store_head = f'<a href="{html.escape(store_url, quote=True)}">{html.escape(label)}</a>'
         else:
             store_head = html.escape(label)
-        lines.append(f"- <b>{store_head}:</b> {status_txt}{html.escape(price_txt)}")
+        lines.append(f"- <b>{store_head}:</b> {status_txt}{html.escape(price_txt)}{html.escape(badge_txt)}")
 
         q_offer = qualifying.get(store_key)
         nq_offer = non_qualifying.get(store_key)
@@ -2593,6 +2921,15 @@ def format_status_message(
             lines.append(m)
     else:
         lines.append("Not yet❌")
+
+    extra_promos = (state.get("seen_offers") or {}).get("extra_egypt_promos") or []
+    if extra_promos:
+        lines.extend(["", "<b>Extra Egypt Promos (ValU / Sympl / Contact / Cashback):</b>"])
+        for ep in extra_promos[:5]:
+            if isinstance(ep, dict):
+                prov = html.escape(str(ep.get("provider") or "Promo"))
+                title = html.escape(str(ep.get("title") or ""))
+                lines.append(f"- <b>{prov}:</b> {title}")
 
     last_audit = state.get("last_audit") if isinstance(state, dict) else None
     if isinstance(last_audit, dict) and last_audit.get("phase2_passed"):
@@ -4590,11 +4927,68 @@ def main() -> int:
     parser.add_argument("--test-telegram", action="store_true", help="Send a Telegram connection test ping")
     parser.add_argument("--test-call", action="store_true", help="Place a live test call to the user's iPhone via Linphone")
     parser.add_argument("--talk", action="store_true", help="Call the user's iPhone for a live two-way Jarvis conversation")
+    parser.add_argument("--morning-briefing", action="store_true", help="Place a live morning briefing call to Sir")
     args = parser.parse_args()
 
     if args.test_telegram:
         ok = send_telegram_message("<b>PS5 Monitor Connected!</b>\nYour Telegram alert channel is ready.")
         return 0 if ok else 1
+
+    if args.morning_briefing:
+        now_m = utc_now()
+        today_m = now_m.astimezone(CAIRO_TZ).strftime("%Y-%m-%d")
+        state = load_state()
+        state["last_morning_briefing_date"] = today_m
+        save_state(state)
+        weather_parts: list[str] = []
+        usd_egp_line = ""
+        try:
+            sess_m = build_session()
+            for city in ("Cairo", "Alexandria"):
+                try:
+                    rw = sess_m.get(f"https://wttr.in/{city}?format=3&m", timeout=5)
+                    if rw.ok and rw.text.strip():
+                        weather_parts.append(rw.text.strip())
+                except Exception:
+                    pass
+            try:
+                rfx = sess_m.get("https://open.er-api.com/v6/latest/USD", timeout=5)
+                if rfx.ok:
+                    egp = (rfx.json().get("rates") or {}).get("EGP")
+                    if isinstance(egp, (int, float)):
+                        usd_egp_line = f"USD/EGP ~{float(egp):.2f} EGP"
+            except Exception:
+                pass
+        except Exception:
+            pass
+        morning_bits = [f"Today is {now_m.astimezone(CAIRO_TZ).strftime('%A, %d %B %Y')} (Cairo)."]
+        if weather_parts:
+            morning_bits.append("Weather (Celsius): " + "; ".join(weather_parts))
+        if usd_egp_line:
+            morning_bits.append(usd_egp_line)
+        morning_ctx = " | ".join(morning_bits)
+        ok = send_sip_voice_call(
+            display_name="Jarvis Morning",
+            ring_seconds=35,
+            max_attempts=1,
+            spoken_text="Good morning, Sir. This is Jarvis with your morning briefing.",
+            interactive_gemini=True,
+            state_ref=state,
+            system_prompt=build_jarvis_system_prompt(state, morning_context=morning_ctx),
+            opening_prompt=(
+                "Give Sir a crisp, warm 20-second British J.A.R.V.I.S. morning briefing (always call him Sir, never Aly): "
+                "say Good morning, Sir, share today's Cairo weather in Celsius and USD-to-EGP rate if available, "
+                "summarize whether any PlayStation 5 Slim Disc 1TB is in stock with its lowest price or QNB/NBE 0% deal, "
+                "and ask how you may assist him today."
+            ),
+            max_call_seconds=300,
+        )
+        if not ok:
+            send_telegram_message(
+                "<b>Jarvis Morning Briefing Could Not Reach Your iPhone</b>\n"
+                "Open the Linphone app on your iPhone, make sure the status dot is green, or call Jarvis from Contacts."
+            )
+        return 0
 
     if args.talk:
         state = load_state()
@@ -4604,6 +4998,7 @@ def main() -> int:
             max_attempts=1,
             spoken_text="Good day, Sir. This is Jarvis calling from your online backup. Ask me anything in Telegram anytime.",
             interactive_gemini=True,
+            state_ref=state,
             system_prompt=build_jarvis_system_prompt(state),
             opening_prompt=(
                 "Greet Sir warmly in one crisp British sentence as J.A.R.V.I.S. (always call him Sir, never Aly), "
@@ -4631,6 +5026,7 @@ def main() -> int:
             max_attempts=1,
             spoken_text=test_speech,
             interactive_gemini=True,
+            state_ref=state,
             system_prompt=build_jarvis_system_prompt(state),
             opening_prompt=(
                 "Greet Sir briefly as J.A.R.V.I.S. (always call him Sir, never Aly) calling from his online backup, "
@@ -4693,6 +5089,10 @@ def main() -> int:
     # Phase 2: Independent re-check of flagged stores, blocks, and QNB offers/math
     stores, qnb, audit_report = run_phase2_audit(stores, qnb, prev_state, today_cairo)
     state["last_audit"] = audit_report
+    update_price_history(state, stores, today_cairo)
+    extra_promos = check_egypt_extra_promos(session, today_cairo)
+    if extra_promos:
+        state["seen_offers"]["extra_egypt_promos"] = extra_promos
     print(
         f"[AUDIT] Phase 2 complete: rechecked={len(audit_report['stores_rechecked'])}, "
         f"corrections={len(audit_report['corrections_made'])}, "
@@ -5180,31 +5580,35 @@ def main() -> int:
         print("[INFO] No new qualifying PS5 Slim Disc 1TB stock or December QNB Triple Zero offers found.")
 
     if perfect_deal_call_items:
-        call_text = (
-            "Perfect PlayStation 5 deal found! "
-            + ". Also ".join(perfect_deal_call_items)
-            + ". Open your Telegram chat now."
-        )
-        sip_label = (
-            perfect_deal_caller_id
-            or (f"PS5 DEAL - {perfect_deal_call_store}" if perfect_deal_call_store else "PS5 PERFECT DEAL")
-        )
-        sip_ok = send_sip_voice_call(
-            display_name=sip_label,
-            ring_seconds=28,
-            max_attempts=3,
-            retry_delay_seconds=15,
-            spoken_text="Good day, Sir. This is Jarvis. " + call_text,
-            interactive_gemini=True,
-            system_prompt=build_jarvis_system_prompt(state, deal_context=call_text),
-            opening_prompt=(
-                "Greet Sir briefly as J.A.R.V.I.S. (always call him Sir, never Aly) and announce this confirmed "
-                f"PlayStation 5 deal clearly, then ask if he would like more details or the link on Telegram: {call_text}"
-            ),
-            max_call_seconds=240,
-        )
-        if not sip_ok:
-            send_callmebot_voice_alert(call_text)
+        if is_call_alerts_muted(state, now):
+            print("[INFO] Deal call alerts muted; skipping phone call.")
+        else:
+            call_text = (
+                "Perfect PlayStation 5 deal found! "
+                + ". Also ".join(perfect_deal_call_items)
+                + ". Open your Telegram chat now."
+            )
+            sip_label = (
+                perfect_deal_caller_id
+                or (f"PS5 DEAL - {perfect_deal_call_store}" if perfect_deal_call_store else "PS5 PERFECT DEAL")
+            )
+            sip_ok = send_sip_voice_call(
+                display_name=sip_label,
+                ring_seconds=28,
+                max_attempts=3,
+                retry_delay_seconds=15,
+                spoken_text="Good day, Sir. This is Jarvis. " + call_text,
+                interactive_gemini=True,
+                state_ref=state,
+                system_prompt=build_jarvis_system_prompt(state, deal_context=call_text),
+                opening_prompt=(
+                    "Greet Sir briefly as J.A.R.V.I.S. (always call him Sir, never Aly) and announce this confirmed "
+                    f"PlayStation 5 deal clearly, then ask if he would like more details or the link on Telegram: {call_text}"
+                ),
+                max_call_seconds=240,
+            )
+            if not sip_ok:
+                send_callmebot_voice_alert(call_text)
 
     run_health_watchdog(state, stores, now)
 
