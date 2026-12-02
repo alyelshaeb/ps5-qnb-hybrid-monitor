@@ -1120,7 +1120,22 @@ def main() -> None:
     assert 'parser.add_argument("--local"' in Path("monitor.py").read_text(encoding="utf-8")
     print("[PASS] Case 30: Removed-product handling, Gemini PDF OCR + cache, NBE empty-hash guard & unified local runner")
 
-    print("ALL 30 V3.0 VERIFICATION CASES PASSED.")
+    # 31. V3.1 Safeguards: 10-minute retry watchdog, native interrupt signal trap, run marker & step streaming
+    mon_src_31 = Path("monitor.py").read_text(encoding="utf-8")
+    lc_src_31 = Path("run_local_check.ps1").read_text(encoding="utf-8")
+    retry_src_31 = Path("retry_if_interrupted.ps1").read_text(encoding="utf-8")
+    assert "Ps5InterruptLogger" in lc_src_31 and "SetConsoleCtrlHandler" in lc_src_31
+    assert "interrupt_audit.log" in lc_src_31 and "run_marker.json" in lc_src_31
+    assert "-Stream" in lc_src_31 and '"-u"' in lc_src_31
+    assert "run_marker.json" in retry_src_31 and "retry_state.json" in retry_src_31
+    assert "local_check.lock" in retry_src_31 and "run_local_check.ps1" in retry_src_31
+    assert "[STEP] Checking QNB bank flyers" in mon_src_31
+    assert "[STEP] Checking all 15 target stores" in mon_src_31
+    assert "[STEP] Running Phase 2 independent verification audit" in mon_src_31
+    assert "_BLOCKED_ASSET_URL_RE" in mon_src_31 and "unroute_all" in mon_src_31
+    print("[PASS] Case 31: 10m retry watchdog, streaming logs, step markers & native interrupt audit")
+
+    print("ALL 31 V3.1 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

@@ -13,6 +13,8 @@ $Phase2Script = Join-Path $RepoRoot "run_local_phase2.ps1"
 $Phase1DraftFile = Join-Path $LogDir "phase1_draft.json"
 $Phase2AuditFile = Join-Path $LogDir "phase2_audit.json"
 $LockFile = Join-Path $LogDir "local_check.lock"
+$RunMarkerFile = Join-Path $LogDir "run_marker.json"
+$InterruptAuditFile = Join-Path $LogDir "interrupt_audit.log"
 $StateFile = Join-Path $RepoRoot "state.json"
 $EnvFile = Join-Path $RepoRoot ".env"
 $HealthFile = Join-Path $LogDir "health.json"
@@ -50,28 +52,258 @@ function Write-Log {
     Write-Host $line
 }
 
+if (-not ("Ps5InterruptLogger" -as [type])) {
+    try {
+        Add-Type -TypeDefinition @"
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class Ps5InterruptLogger {
+    public delegate bool HandlerRoutine(int ctrlType);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetConsoleCtrlHandler(HandlerRoutine handler, bool add);
+
+    private static HandlerRoutine _handler;
+    private static bool _registered = false;
+    private static string _auditPath = "";
+    private static string _logPath = "";
+    private static string _trigger = "Manual";
+    private static int _pid = 0;
+    private static string _currentStep = "Starting";
+    private static volatile bool _cleanExit = false;
+
+    public static void Init(string auditPath, string logPath, string trigger, int pid) {
+        _auditPath = auditPath ?? "";
+        _logPath = logPath ?? "";
+        _trigger = trigger ?? "Manual";
+        _pid = pid;
+        _cleanExit = false;
+        if (!_registered) {
+            _handler = new HandlerRoutine(OnCtrlEvent);
+            SetConsoleCtrlHandler(_handler, true);
+            _registered = true;
+        }
+    }
+
+    public static void SetStep(string step) {
+        if (!string.IsNullOrEmpty(step)) {
+            _currentStep = step;
+        }
+    }
+
+    public static void MarkCleanExit() {
+        _cleanExit = true;
+    }
+
+    private static string SignalName(int code) {
+        switch (code) {
+            case 0: return "CTRL_C_EVENT";
+            case 1: return "CTRL_BREAK_EVENT";
+            case 2: return "CTRL_CLOSE_EVENT";
+            case 5: return "CTRL_LOGOFF_EVENT";
+            case 6: return "CTRL_SHUTDOWN_EVENT";
+            default: return string.Format("CTRL_EVENT_{0}", code);
+        }
+    }
+
+    private static void WriteLineBoth(string msg) {
+        try {
+            if (!string.IsNullOrEmpty(_auditPath)) {
+                File.AppendAllText(_auditPath, msg + Environment.NewLine, Encoding.UTF8);
+            }
+        } catch {}
+        try {
+            if (!string.IsNullOrEmpty(_logPath)) {
+                File.AppendAllText(_logPath, msg + Environment.NewLine, Encoding.UTF8);
+            }
+        } catch {}
+    }
+
+    private static bool OnCtrlEvent(int ctrlType) {
+        string ts = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+        string sig = SignalName(ctrlType);
+        string msg = string.Format("[{0}] [{1}] INTERRUPT_SIGNAL: {2} (code={3}) pid={4} step='{5}'", ts, _trigger, sig, ctrlType, _pid, _currentStep);
+        WriteLineBoth(msg);
+        return false;
+    }
+
+    public static void LogEngineExit(string source) {
+        if (_cleanExit) {
+            return;
+        }
+        string ts = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+        string msg = string.Format("[{0}] [{1}] ENGINE_EXIT: source={2} pid={3} step='{4}' (incomplete)", ts, _trigger, source, _pid, _currentStep);
+        WriteLineBoth(msg);
+    }
+}
+"@ -ErrorAction Stop
+    } catch {
+        Write-Log "WARNING: Could not register native signal logger: $_"
+    }
+}
+
+function Update-RunMarkerStep {
+    param([string]$StepName)
+    if ("Ps5InterruptLogger" -as [type]) {
+        try { [Ps5InterruptLogger]::SetStep($StepName) } catch {}
+    }
+    try {
+        $startedLocal = if ($script:RunStartedLocal) { $script:RunStartedLocal } else { (Get-Date).ToString("yyyy-MM-dd HH:mm:ss") }
+        $startedUtc = if ($script:RunStartedUtc) { $script:RunStartedUtc } else { (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ") }
+        $markerJson = @{
+            pid           = $PID
+            trigger       = $TriggerReason
+            started_local = $startedLocal
+            started_utc   = $startedUtc
+            updated_local = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
+            last_step     = $StepName
+        } | ConvertTo-Json -Compress
+        [System.IO.File]::WriteAllText($RunMarkerFile, $markerJson, (New-Object System.Text.UTF8Encoding($false)))
+    } catch {}
+}
+
+function Record-PreviousInterruption {
+    param(
+        [string]$PrevPid = "",
+        [datetime]$LockWriteTime = [datetime]::MinValue
+    )
+    $prevMarker = $null
+    if (Test-Path $RunMarkerFile) {
+        try {
+            $prevMarker = Get-Content -Path $RunMarkerFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        } catch {}
+    }
+    if (-not $prevMarker -and -not $PrevPid) {
+        return
+    }
+
+    $pPid = if ($prevMarker -and $prevMarker.pid) { [string]$prevMarker.pid } elseif ($PrevPid) { $PrevPid } else { "unknown" }
+    $pTrig = if ($prevMarker -and $prevMarker.trigger) { [string]$prevMarker.trigger } else { "unknown" }
+    $pStart = if ($prevMarker -and $prevMarker.started_local) { [string]$prevMarker.started_local } elseif ($LockWriteTime -ne [datetime]::MinValue) { $LockWriteTime.ToString("yyyy-MM-dd HH:mm:ss") } else { "unknown" }
+    $pUpd = if ($prevMarker -and $prevMarker.updated_local) { [string]$prevMarker.updated_local } elseif ($LockWriteTime -ne [datetime]::MinValue) { $LockWriteTime.ToString("yyyy-MM-dd HH:mm:ss") } else { "unknown" }
+    $pStep = if ($prevMarker -and $prevMarker.last_step) { [string]$prevMarker.last_step } else { "before run_marker tracking (likely during check)" }
+
+    $refTime = Get-Date
+    try {
+        if ($pStart -and $pStart -ne "unknown") {
+            $refTime = [datetime]::ParseExact($pStart, "yyyy-MM-dd HH:mm:ss", [System.Globalization.CultureInfo]::InvariantCulture)
+        } elseif ($LockWriteTime -ne [datetime]::MinValue) {
+            $refTime = $LockWriteTime
+        }
+    } catch {}
+
+    $taskInfoLines = New-Object System.Collections.Generic.List[string]
+    foreach ($tn in @("PS5_Monitor_Hourly", "PS5_Monitor_OnUnlock")) {
+        try {
+            $ti = Get-ScheduledTaskInfo -TaskName $tn -ErrorAction Stop
+            $resDec = [uint32]$ti.LastTaskResult
+            $resHex = ("0x{0:X8}" -f $resDec)
+            $hint = switch ($resHex) {
+                "0xC000013A" { " (external close / Ctrl+C / logon-session interrupt)" }
+                "0x0000010B" { " (invalid working directory)" }
+                "0x40010004" { " (task terminated by user or system)" }
+                default { "" }
+            }
+            $taskInfoLines.Add("  $tn last=$($ti.LastRunTime.ToString('yyyy-MM-dd HH:mm:ss')) result=$resDec ($resHex)$hint")
+        } catch {}
+    }
+
+    $winEventLines = New-Object System.Collections.Generic.List[string]
+    $winStart = $refTime.AddMinutes(-5)
+    $winEnd = $refTime.AddMinutes(30)
+    try {
+        $sysEvents = Get-WinEvent -FilterHashtable @{
+            LogName   = 'System'
+            StartTime = $winStart
+            EndTime   = $winEnd
+        } -ErrorAction Stop | Where-Object {
+            $_.ProviderName -match 'Power-Troubleshooter|Kernel-Power|User32|EventLog'
+        } | Select-Object -First 6
+        foreach ($ev in $sysEvents) {
+            $firstLine = (($ev.Message -split "`r?`n")[0]).Trim()
+            if ($firstLine.Length -gt 140) { $firstLine = $firstLine.Substring(0, 140) + "..." }
+            $winEventLines.Add("  [System] $($ev.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')) $($ev.ProviderName) #$($ev.Id): $firstLine")
+        }
+    } catch {}
+    try {
+        $tsEvents = Get-WinEvent -FilterHashtable @{
+            LogName   = 'Microsoft-Windows-TaskScheduler/Operational'
+            StartTime = $winStart
+            EndTime   = $winEnd
+        } -ErrorAction Stop | Where-Object {
+            $_.Message -match 'PS5_Monitor'
+        } | Select-Object -First 8
+        foreach ($ev in $tsEvents) {
+            $firstLine = (($ev.Message -split "`r?`n")[0]).Trim()
+            if ($firstLine.Length -gt 140) { $firstLine = $firstLine.Substring(0, 140) + "..." }
+            $winEventLines.Add("  [TaskScheduler] $($ev.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')) #$($ev.Id): $firstLine")
+        }
+    } catch {}
+
+    $nowTs = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
+    $block = New-Object System.Collections.Generic.List[string]
+    $block.Add("================================================================================")
+    $block.Add("[$nowTs] PREVIOUS RUN INTERRUPTED POST-MORTEM")
+    $block.Add("  Previous PID=$pPid Trigger=$pTrig Started=$pStart LastUpdate=$pUpd")
+    $block.Add("  Last Recorded Step: $pStep")
+    if ($taskInfoLines.Count -gt 0) {
+        $block.Add("  Scheduled Task Status:")
+        foreach ($tl in $taskInfoLines) { $block.Add($tl) }
+    }
+    if ($winEventLines.Count -gt 0) {
+        $block.Add("  Windows Events Around Run Window ($($winStart.ToString('HH:mm'))-$($winEnd.ToString('HH:mm'))):")
+        foreach ($wl in $winEventLines) { $block.Add($wl) }
+    } else {
+        $block.Add("  Windows Events Around Run Window: none matching power/scheduler events found")
+    }
+    try {
+        [System.IO.File]::AppendAllLines($InterruptAuditFile, $block, (New-Object System.Text.UTF8Encoding($false)))
+    } catch {}
+
+    $summaryTask = if ($taskInfoLines.Count -gt 0) { ($taskInfoLines[0]).Trim() } else { "task info unavailable" }
+    Write-Log "PREVIOUS RUN INTERRUPTED: pid=$pPid trigger=$pTrig started='$pStart' step='$pStep' | $summaryTask (details in logs/interrupt_audit.log)"
+}
+
 function Invoke-Native {
     param(
         [string]$FilePath,
         [string[]]$Arguments,
-        [string]$LogPrefix
+        [string]$LogPrefix,
+        [switch]$Stream
     )
     $prevPref = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {
-        $output = & $FilePath @Arguments 2>&1
-        $exitCode = $LASTEXITCODE
-        foreach ($item in $output) {
-            $text = if ($item -is [System.Management.Automation.ErrorRecord]) {
-                $item.ToString()
-            } else {
-                [string]$item
+        if ($Stream) {
+            & $FilePath @Arguments 2>&1 | ForEach-Object {
+                $text = if ($_ -is [System.Management.Automation.ErrorRecord]) {
+                    $_.ToString()
+                } else {
+                    [string]$_
+                }
+                if ($text -and $text.Trim().Length -gt 0) {
+                    Write-Log "${LogPrefix}: $text"
+                }
             }
-            if ($text -and $text.Trim().Length -gt 0) {
-                Write-Log "${LogPrefix}: $text"
+            return $LASTEXITCODE
+        } else {
+            $output = & $FilePath @Arguments 2>&1
+            $exitCode = $LASTEXITCODE
+            foreach ($item in $output) {
+                $text = if ($item -is [System.Management.Automation.ErrorRecord]) {
+                    $item.ToString()
+                } else {
+                    [string]$item
+                }
+                if ($text -and $text.Trim().Length -gt 0) {
+                    Write-Log "${LogPrefix}: $text"
+                }
             }
+            return $exitCode
         }
-        return $exitCode
     } finally {
         $ErrorActionPreference = $prevPref
     }
@@ -674,11 +906,16 @@ if ($TriggerReason -eq "OnUnlock") {
 
 # Single-instance guard so overlapping OnUnlock/Hourly/Manual triggers cannot collide,
 # while recovering automatically if a previous run was killed mid-sleep.
+$HadStaleLock = $false
+$StaleLockPid = ""
+$StaleLockTime = [datetime]::MinValue
 if (Test-Path $LockFile) {
     try {
         $lockItem = Get-Item -Path $LockFile -ErrorAction Stop
         $lockAgeMinutes = ((Get-Date) - $lockItem.LastWriteTime).TotalMinutes
+        $StaleLockTime = $lockItem.LastWriteTime
         $existingPidRaw = (Get-Content -Path $LockFile -Raw -Encoding UTF8).Trim()
+        $StaleLockPid = $existingPidRaw
         $existingPid = 0
         if ([int]::TryParse($existingPidRaw, [ref]$existingPid) -and $existingPid -ne $PID) {
             $existingProc = Get-Process -Id $existingPid -ErrorAction SilentlyContinue
@@ -687,14 +924,32 @@ if (Test-Path $LockFile) {
                 exit 0
             }
         }
+        $HadStaleLock = $true
         Write-Log "Stale local_check.lock detected (PID $existingPid, age $([math]::Round($lockAgeMinutes, 1))m); recovering automatically."
     } catch {}
 }
+
+if ($HadStaleLock -or (Test-Path $RunMarkerFile)) {
+    Record-PreviousInterruption -PrevPid $StaleLockPid -LockWriteTime $StaleLockTime
+}
+
+$script:RunStartedLocal = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
+$script:RunStartedUtc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+$script:HandledExit = $false
+if ("Ps5InterruptLogger" -as [type]) {
+    try {
+        [Ps5InterruptLogger]::Init($InterruptAuditFile, $LogFile, $TriggerReason, $PID)
+        Register-EngineEvent -SourceIdentifier PowerShell.Exiting -Action { [Ps5InterruptLogger]::LogEngineExit("PowerShell.Exiting") } -ErrorAction SilentlyContinue | Out-Null
+    } catch {}
+}
+
 [System.IO.File]::WriteAllText($LockFile, [string]$PID, (New-Object System.Text.UTF8Encoding($false)))
+Update-RunMarkerStep "Initialized lock & signal logger"
 
 Push-Location $RepoRoot
 $LaptopStateBackupFile = Join-Path $LogDir "state.laptop.verified.json"
 try {
+    Update-RunMarkerStep "Step 1: Git self-heal & pull"
     # Self-heal if a previous interrupted run left git mid-rebase/merge or left state.json conflicted
     $rebaseDir1 = Join-Path $RepoRoot ".git\rebase-merge"
     $rebaseDir2 = Join-Path $RepoRoot ".git\rebase-apply"
@@ -737,14 +992,16 @@ try {
     $UsedUnifiedPython = $false
     if (Test-Path $VenvPython) {
         $UsedUnifiedPython = $true
+        Update-RunMarkerStep "Step 2: monitor.py --local"
         Write-Log "Step 2 (Unified V3.0 Engine): Running fast local monitor.py --local..."
-        $monExit = Invoke-Native -FilePath $VenvPython -Arguments @((Join-Path $RepoRoot "monitor.py"), "--local") -LogPrefix "monitor"
+        $monExit = Invoke-Native -FilePath $VenvPython -Arguments @("-u", (Join-Path $RepoRoot "monitor.py"), "--local") -LogPrefix "monitor" -Stream
         if ($monExit -ne 0) {
             Write-Log "ERROR: monitor.py --local failed (exit=$monExit). Restoring pre-run state.json so unverified data is NOT pushed."
             if ($PreRunStateRaw) {
                 [System.IO.File]::WriteAllText($StateFile, $PreRunStateRaw, (New-Object System.Text.UTF8Encoding($false)))
             }
             Update-LocalHealth -Succeeded $false -Reason "monitor.py --local exited with code $monExit"
+            $script:HandledExit = $true
             exit $monExit
         }
     } else {
@@ -809,6 +1066,7 @@ try {
         }
     }
 
+    Update-RunMarkerStep "Step 5: Deterministic validation & GitHub push"
     Write-Log "Step 5: Deterministic validation on state.json..."
     if (Test-Path $StateFile) {
         try {
@@ -819,6 +1077,7 @@ try {
                 [System.IO.File]::WriteAllText($StateFile, $PreRunStateRaw, (New-Object System.Text.UTF8Encoding($false)))
             }
             Update-LocalHealth -Succeeded $false -Reason "state.json invalid after check"
+            $script:HandledExit = $true
             exit 1
         }
 
@@ -847,6 +1106,7 @@ try {
                 [System.IO.File]::WriteAllText($StateFile, $PreRunStateRaw, (New-Object System.Text.UTF8Encoding($false)))
             }
             Update-LocalHealth -Succeeded $false -Reason "Deterministic validation failed"
+            $script:HandledExit = $true
             exit 1
         }
 
@@ -941,6 +1201,7 @@ try {
                 if ($pushRetryExit -ne 0) {
                     Write-Log "ERROR: git push failed after clean merge retry."
                     Update-LocalHealth -Succeeded $false -Reason "git push failed"
+                    $script:HandledExit = $true
                     exit $pushRetryExit
                 }
             }
@@ -951,7 +1212,14 @@ try {
     }
 
     Update-LocalHealth -Succeeded $true
+    $script:HandledExit = $true
 } finally {
+    if ($script:HandledExit -and ("Ps5InterruptLogger" -as [type])) {
+        try { [Ps5InterruptLogger]::MarkCleanExit() } catch {}
+    }
+    if ($script:HandledExit -and (Test-Path $RunMarkerFile)) {
+        Remove-Item -Path $RunMarkerFile -Force -ErrorAction SilentlyContinue
+    }
     if (Test-Path $LaptopStateBackupFile) { Remove-Item -Path $LaptopStateBackupFile -Force -ErrorAction SilentlyContinue }
     if (Test-Path $LockFile) { Remove-Item -Path $LockFile -Force -ErrorAction SilentlyContinue }
     Pop-Location

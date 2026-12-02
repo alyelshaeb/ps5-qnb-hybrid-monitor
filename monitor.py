@@ -523,6 +523,12 @@ def is_blocked_or_error_page(
     return False, "ok"
 
 
+_BLOCKED_ASSET_URL_RE = re.compile(
+    r"\.(?:png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|eot|mp4|webm|mp3)(?:\?|$)",
+    re.IGNORECASE,
+)
+
+
 class BrowserFetcher:
     """Lazy headless Chromium helper used when plain HTTP requests are blocked or JS-rendered."""
 
@@ -564,6 +570,8 @@ class BrowserFetcher:
                 locale="en-US",
                 timezone_id="Africa/Cairo",
             )
+            self._context.set_default_timeout(18000)
+            self._context.set_default_navigation_timeout(18000)
             return self._context
         except Exception as exc:
             print(f"[WARN] Playwright browser unavailable: {exc}")
@@ -581,12 +589,7 @@ class BrowserFetcher:
         timeout_ms = 18000 if slow_site else 16000
         settle_ms = 2200 if slow_site else 1500
         try:
-            page.route(
-                "**/*",
-                lambda route: route.abort()
-                if route.request.resource_type in ("image", "media", "font")
-                else route.continue_(),
-            )
+            page.route(_BLOCKED_ASSET_URL_RE, lambda route: route.abort())
             resp = page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
             status_code = resp.status if resp is not None else None
             if wait_selector:
@@ -595,7 +598,14 @@ class BrowserFetcher:
                 except Exception:
                     pass
             page.wait_for_timeout(settle_ms)
-            content = page.content()
+            try:
+                content = page.content()
+            except Exception as content_exc:
+                if "navigating" in str(content_exc).lower():
+                    page.wait_for_timeout(1500)
+                    content = page.content()
+                else:
+                    raise
             soup = BeautifulSoup(content, "html.parser")
             text = soup.get_text(" ", strip=True)
             if _is_removed_product_page(content, text, status_code=status_code):
@@ -609,7 +619,14 @@ class BrowserFetcher:
             print(f"[WARN] Browser HTML fetch failed for {url}: {exc}")
             return None
         finally:
-            page.close()
+            try:
+                page.unroute_all(behavior="ignoreErrors")
+            except Exception:
+                pass
+            try:
+                page.close(run_before_unload=False)
+            except Exception:
+                pass
 
     def capture_screenshot(self, url: str, out_path: Path, slow_site: bool = False) -> bool:
         """Capture a PNG screenshot of a live store page in headless Chromium."""
@@ -6016,13 +6033,16 @@ def main() -> int:
     store_nbe: dict[str, Any] = {"qualifying": [], "non_qualifying": [], "active_by_store": {}, "nbe_fetched_any": False}
     nbe_news: list[dict[str, str]] = []
     try:
+        print("[STEP] Checking QNB bank flyers & partner pages...")
         qnb = check_qnb_offers(session, browser, now)
         store_qnb = check_store_qnb_pages(session, browser, now)
         qnb_news = check_qnb_news_announcements(session)
         if nbe_enabled:
+            print("[STEP] Checking NBE bank offers & partner pages...")
             nbe_data = check_nbe_offers(session, browser, now)
             store_nbe = check_store_nbe_pages(session, browser, now)
             nbe_news = check_nbe_news_announcements(session)
+        print("[STEP] Checking all 15 target stores...")
         stores = check_stores(session, browser, prev_stock=prev_state.get("seen_stock"))
     finally:
         browser.close()
@@ -6041,6 +6061,7 @@ def main() -> int:
             qnb["non_qualifying"].append(nq_offer)
 
     # Phase 2: Independent re-check of flagged stores, blocks, and QNB offers/math
+    print("[STEP] Running Phase 2 independent verification audit...")
     stores, qnb, audit_report = run_phase2_audit(stores, qnb, prev_state, today_cairo)
     state["last_audit"] = audit_report
     update_price_history(state, stores, today_cairo)
@@ -6578,6 +6599,7 @@ def main() -> int:
         state["last_laptop_heartbeat"] = format_utc(now)
     state["last_run_timestamp"] = format_utc(now)
     maybe_send_daily_checkin(state, now, alerts_sent_today=bool(alerts_to_send or photo_alerts_to_send))
+    print("[STEP] Saving state.json and sending alerts if needed...")
     save_state(state)
     elapsed_sec = time.monotonic() - run_started_mono
     in_stock_count = sum(1 for v in stores.values() if isinstance(v, dict) and v.get("in_stock"))
