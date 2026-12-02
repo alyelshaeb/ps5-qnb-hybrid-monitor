@@ -732,7 +732,7 @@ def main() -> None:
     assert 'NEVER call him "Aly"' in sys_prompt
     assert "ALWAYS reply ONLY in crisp British English" in sys_prompt
     assert "Celsius" in sys_prompt
-    assert "BEFORE calling lookup_info" in sys_prompt
+    assert "ONCE BEFORE calling it" in sys_prompt
     assert "Egyptian Arabic" in sys_prompt
     assert "lookup_info" in sys_prompt
 
