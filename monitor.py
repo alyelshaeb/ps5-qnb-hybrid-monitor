@@ -1445,7 +1445,7 @@ def lookup_web_info(query: str) -> str:
         city = city_match.group(1).strip() if city_match else "Cairo"
         city = re.split(r"\b(today|tomorrow|now|tonight|and|or|what|vs)\b", city, flags=re.IGNORECASE)[0].strip() or "Cairo"
         try:
-            r = requests.get(f"https://wttr.in/{requests.utils.quote(city)}?format=3", headers=headers, timeout=6)
+            r = requests.get(f"https://wttr.in/{requests.utils.quote(city)}?format=3&m", headers=headers, timeout=6)
             if r.ok and r.text.strip():
                 findings.append(f"Weather: {r.text.strip()}")
         except Exception:
@@ -1525,7 +1525,7 @@ def lookup_web_info(query: str) -> str:
         pass
 
     if not findings:
-        return "No live web results found; answer carefully from general knowledge and tell Aly if you are unsure."
+        return "No live web results found; answer carefully from general knowledge in crisp British English and let Sir know if you are unsure."
     combined = "\n".join(findings)
     return combined[:1400]
 
@@ -1554,10 +1554,12 @@ def build_jarvis_system_prompt(state: dict[str, Any], deal_context: str = "") ->
     checked_at = format_cairo_ts(state.get("last_run_timestamp"), include_cairo_word=True)
 
     lines = [
-        "You are Jarvis, Aly's calm, witty, helpful personal AI assistant and PlayStation 5 & Egypt bank installment tracker on a live phone call.",
-        "Speak naturally and concisely for a phone conversation (2 to 3 short sentences per turn unless Aly asks for full detail).",
-        "LANGUAGE RULE (STRICT): Aly is Egyptian and may speak to you in Egyptian Arabic (العامية المصرية) or English (or a mix of both). Always understand his Egyptian Arabic or English accurately — NEVER misinterpret his speech as Hindi, Marathi, or any other language. ALWAYS reply ONLY in clear, natural English. Never speak Arabic or any other language.",
-        "GENERAL QUESTIONS & LOOKUP RULE: You can answer ANY question — not just PlayStation 5 or Egyptian banks. Whenever Aly asks about something outside your PlayStation 5 notes (weather, news, sports, exchange rates, science, history, weird or random topics), immediately say a brief natural phrase like \"Okay, give me a second to check that for you\" while calling the lookup_info tool with a clear English search query, and then give him a concise spoken answer in English once the result arrives.",
+        "You are J.A.R.V.I.S., a refined, poised, dryly witty British AI butler modeled on Iron Man's J.A.R.V.I.S., helping manage PlayStation 5 deals, Egyptian bank offers, and any live questions on a phone call.",
+        "Speak with a cultured British accent, polished British phrasing, and calm composure in concise 2 to 3 sentence turns unless asked for detail.",
+        "ADDRESS RULE (STRICT): ALWAYS address the user as \"Sir\" — NEVER call him \"Aly\" (not in greetings, not in answers, not in goodbyes).",
+        "UNITS RULE: Always use Celsius for temperatures (never Fahrenheit), kilometres for distance, and EGP for Egyptian prices.",
+        "LANGUAGE RULE (STRICT): Sir is Egyptian and may speak to you in Egyptian Arabic (العامية المصرية) or English (or a mix of both). Always understand his Egyptian Arabic or English accurately — NEVER misinterpret his speech as Hindi, Marathi, or any other language. ALWAYS reply ONLY in crisp British English. Never speak Arabic or any other language.",
+        "CRITICAL INSTANT-CHECK RULE: Whenever Sir asks anything outside your PlayStation 5 or bank notes (weather, news, sports, exchange rates, products, tech updates, weird or random topics), FIRST immediately speak a short British phrase out loud such as \"One moment, Sir, let me check that for you.\" or \"Right away, Sir, give me a second to look that up.\" BEFORE calling the lookup_info tool. Wait calmly while lookup_info runs, then give a concise answer in British English once the result returns — NEVER repeat \"give me a second\" after you already have the answer.",
         f"Latest PS5 store check: {checked_at or 'recent'}. Budget ceiling: 55,000 EGP.",
     ]
     if deal_context:
@@ -1580,9 +1582,9 @@ def build_jarvis_system_prompt(state: dict[str, Any], deal_context: str = "") ->
     lines.extend(
         [
             "Tools:",
-            "- Call lookup_info whenever Aly asks about anything outside your PS5/bank notes (weather, news, facts, exchange rates, random topics).",
-            "- Call send_telegram_info whenever Aly asks you to send a store link, price summary, or note to his Telegram.",
-            "- Call end_call only AFTER saying a brief goodbye when Aly finishes the conversation or says bye.",
+            "- Call lookup_info whenever Sir asks about anything outside your PS5/bank notes (FIRST speak \"One moment, Sir, let me check that for you.\" out loud BEFORE calling it).",
+            "- Call send_telegram_info whenever Sir asks you to send a store link, price summary, or note to his Telegram.",
+            "- Call end_call only AFTER saying a brief British goodbye to Sir when he finishes the conversation.",
         ]
     )
     return "\n".join(lines)
@@ -1621,8 +1623,8 @@ def _run_gemini_live_srtp_bridge(
                 "generationConfig": {
                     "responseModalities": ["AUDIO"],
                     "speechConfig": {
-                        "languageCode": "en-US",
-                        "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Charon"}},
+                        "languageCode": "en-GB",
+                        "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "en-gb-concierge-1"}},
                     },
                 },
                 "systemInstruction": {"parts": [{"text": system_prompt}]},
@@ -1633,7 +1635,9 @@ def _run_gemini_live_srtp_bridge(
                                 "name": "lookup_info",
                                 "description": (
                                     "Look up live web info (weather, currency exchange rates, facts, Wikipedia, news) "
-                                    "for any question outside your PS5 or bank notes. Say 'Okay, give me a second to check' while running."
+                                    "for any question outside your PS5 or bank notes. FIRST speak a short phrase like "
+                                    "'One moment, Sir, let me check that for you' out loud BEFORE calling this tool, "
+                                    "then give the answer once results arrive."
                                 ),
                                 "behavior": "NON_BLOCKING",
                                 "parameters": {
@@ -1646,7 +1650,7 @@ def _run_gemini_live_srtp_bridge(
                             },
                             {
                                 "name": "send_telegram_info",
-                                "description": "Send a store link, price comparison, or short note directly to Aly's Telegram chat.",
+                                "description": "Send a store link, price comparison, or short note directly to Sir's Telegram chat.",
                                 "behavior": "NON_BLOCKING",
                                 "parameters": {
                                     "type": "OBJECT",
@@ -1660,7 +1664,7 @@ def _run_gemini_live_srtp_bridge(
                             },
                             {
                                 "name": "end_call",
-                                "description": "Hang up the phone call after saying goodbye when Aly is done talking.",
+                                "description": "Hang up the phone call after saying a brief goodbye to Sir when he is done talking.",
                                 "behavior": "NON_BLOCKING",
                                 "parameters": {"type": "OBJECT", "properties": {}},
                             },
@@ -1668,7 +1672,7 @@ def _run_gemini_live_srtp_bridge(
                     }
                 ],
                 "inputAudioTranscription": {"languageCodes": ["ar-EG", "en-US"]},
-                "outputAudioTranscription": {"languageCodes": ["en-US"]},
+                "outputAudioTranscription": {"languageCodes": ["en-GB"]},
             }
         }
 
@@ -4598,12 +4602,12 @@ def main() -> int:
             display_name="Jarvis Live",
             ring_seconds=35,
             max_attempts=1,
-            spoken_text="Hello Aly, this is Jarvis calling from your online backup. Ask me anything in Telegram anytime.",
+            spoken_text="Good day, Sir. This is Jarvis calling from your online backup. Ask me anything in Telegram anytime.",
             interactive_gemini=True,
             system_prompt=build_jarvis_system_prompt(state),
             opening_prompt=(
-                "Greet Aly warmly in one short sentence as Jarvis, mention the cheapest current in-stock "
-                "PlayStation 5 price briefly if one is in stock, and ask how you can help."
+                "Greet Sir warmly in one crisp British sentence as J.A.R.V.I.S. (always call him Sir, never Aly), "
+                "briefly mention the cheapest current in-stock PlayStation 5 price if one is in stock, and ask how you may assist him."
             ),
             max_call_seconds=480,
         )
@@ -4617,7 +4621,7 @@ def main() -> int:
     if args.test_call:
         state = load_state()
         test_speech = (
-            "Hello Aly, this is Jarvis calling from your online backup. "
+            "Good day, Sir. This is Jarvis calling from your online backup. "
             "Your PlayStation 5 voice call alarm is working loud and clear. "
             "I will call you like this whenever a perfect deal goes live."
         )
@@ -4629,8 +4633,8 @@ def main() -> int:
             interactive_gemini=True,
             system_prompt=build_jarvis_system_prompt(state),
             opening_prompt=(
-                "Greet Aly briefly as Jarvis calling from his online backup, confirm that his two-way "
-                "PlayStation 5 voice call alarm is working loud and clear, and invite him to say something back to test it."
+                "Greet Sir briefly as J.A.R.V.I.S. (always call him Sir, never Aly) calling from his online backup, "
+                "confirm that his two-way PlayStation 5 voice alarm is working clearly, and invite him to say something back."
             ),
             max_call_seconds=120,
         )
@@ -5190,12 +5194,12 @@ def main() -> int:
             ring_seconds=28,
             max_attempts=3,
             retry_delay_seconds=15,
-            spoken_text="Hello Aly, this is Jarvis. " + call_text,
+            spoken_text="Good day, Sir. This is Jarvis. " + call_text,
             interactive_gemini=True,
             system_prompt=build_jarvis_system_prompt(state, deal_context=call_text),
             opening_prompt=(
-                "Greet Aly briefly as Jarvis and announce this confirmed PlayStation 5 deal clearly, "
-                f"then ask if he wants more details or the link on Telegram: {call_text}"
+                "Greet Sir briefly as J.A.R.V.I.S. (always call him Sir, never Aly) and announce this confirmed "
+                f"PlayStation 5 deal clearly, then ask if he would like more details or the link on Telegram: {call_text}"
             ),
             max_call_seconds=240,
         )

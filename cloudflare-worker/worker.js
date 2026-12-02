@@ -572,7 +572,27 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.12" });
+      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.14" });
+    }
+
+    if ((request.method === "GET" || request.method === "POST") && url.pathname === "/call-jarvis") {
+      const providedToken = url.searchParams.get("token") || request.headers.get("X-Jarvis-Token") || "";
+      const validCall = await timingSafeSecretMatch(providedToken, env.CALL_TRIGGER_TOKEN || "");
+      if (!validCall) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const res = await dispatchGitHubWorkflow(env, { talkCall: true });
+      const accept = request.headers.get("Accept") || "";
+      if (accept.includes("text/html")) {
+        const page = res.ok
+          ? "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><title>J.A.R.V.I.S.</title></head><body style='margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0d1117;color:#f0f6fc;font-family:-apple-system,system-ui,sans-serif;text-align:center;padding:24px'><div><h1 style='font-size:24px;margin:0 0 12px'>J.A.R.V.I.S. is calling you now, Sir.</h1><p style='color:#8b949e;font-size:16px;margin:0'>Your iPhone will ring in about 15&ndash;20 seconds.</p></div></body></html>"
+          : "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><title>J.A.R.V.I.S.</title></head><body style='margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0d1117;color:#f0f6fc;font-family:-apple-system,system-ui,sans-serif;text-align:center;padding:24px'><div><h1 style='font-size:22px;margin:0 0 12px'>Could not reach J.A.R.V.I.S. right now, Sir.</h1><p style='color:#8b949e;font-size:15px;margin:0'>Please try again in a few seconds.</p></div></body></html>";
+        return new Response(page, { status: res.ok ? 200 : 502, headers: { "Content-Type": "text/html; charset=utf-8" } });
+      }
+      return Response.json(
+        { ok: res.ok, message: res.ok ? "J.A.R.V.I.S. is calling you now, Sir." : "Could not start call." },
+        { status: res.ok ? 200 : 502 }
+      );
     }
 
     if (request.method === "POST" && url.pathname === "/telegram") {

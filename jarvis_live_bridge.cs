@@ -349,7 +349,7 @@ public static class JarvisLiveBridge
                 city = Regex.Split(cm.Groups[1].Value.Trim(), @"\b(today|tomorrow|now|tonight|and|or|what|vs)\b", RegexOptions.IgnoreCase)[0].Trim();
                 if (string.IsNullOrEmpty(city)) city = "Cairo";
             }
-            string wt = HttpGetText("https://wttr.in/" + Uri.EscapeDataString(city) + "?format=3", 6000);
+            string wt = HttpGetText("https://wttr.in/" + Uri.EscapeDataString(city) + "?format=3&m", 6000);
             if (!string.IsNullOrEmpty(wt)) findings.Add("Weather: " + wt.Trim());
         }
 
@@ -458,7 +458,7 @@ public static class JarvisLiveBridge
 
         if (findings.Count == 0)
         {
-            return "No live web results found; answer carefully from general knowledge and tell Aly if you are unsure.";
+            return "No live web results found; answer carefully from general knowledge in crisp British English and let Sir know if you are unsure.";
         }
         string combined = string.Join("\n", findings);
         return (combined.Length > 1400) ? combined.Substring(0, 1400) : combined;
@@ -592,7 +592,7 @@ public static class JarvisLiveBridge
             var lookupDecl = new Dictionary<string, object>
             {
                 { "name", "lookup_info" },
-                { "description", "Look up live web info (weather, currency exchange rates, facts, Wikipedia, news) for any question outside your PS5 or bank notes. Say 'Okay, give me a second to check' while running." },
+                { "description", "Look up live web info (weather, currency exchange rates, facts, Wikipedia, news) for any question outside your PS5 or bank notes. FIRST speak a short phrase like 'One moment, Sir, let me check that for you' out loud BEFORE calling this tool, then give the answer once results arrive." },
                 { "behavior", "NON_BLOCKING" },
                 {
                     "parameters", new Dictionary<string, object>
@@ -611,7 +611,7 @@ public static class JarvisLiveBridge
             var sendTgDecl = new Dictionary<string, object>
             {
                 { "name", "send_telegram_info" },
-                { "description", "Send a store link, price comparison, or short note directly to Aly's Telegram chat." },
+                { "description", "Send a store link, price comparison, or short note directly to Sir's Telegram chat." },
                 { "behavior", "NON_BLOCKING" },
                 {
                     "parameters", new Dictionary<string, object>
@@ -632,7 +632,7 @@ public static class JarvisLiveBridge
             var endCallDecl = new Dictionary<string, object>
             {
                 { "name", "end_call" },
-                { "description", "Hang up the phone call after saying goodbye when Aly is done talking." },
+                { "description", "Hang up the phone call after saying a brief goodbye to Sir when he is done talking." },
                 { "behavior", "NON_BLOCKING" },
                 {
                     "parameters", new Dictionary<string, object>
@@ -656,11 +656,11 @@ public static class JarvisLiveBridge
                                 {
                                     "speechConfig", new Dictionary<string, object>
                                     {
-                                        { "languageCode", "en-US" },
+                                        { "languageCode", "en-GB" },
                                         {
                                             "voiceConfig", new Dictionary<string, object>
                                             {
-                                                { "prebuiltVoiceConfig", new Dictionary<string, object> { { "voiceName", "Charon" } } }
+                                                { "prebuiltVoiceConfig", new Dictionary<string, object> { { "voiceName", "en-gb-concierge-1" } } }
                                             }
                                         }
                                     }
@@ -688,7 +688,7 @@ public static class JarvisLiveBridge
                         {
                             "outputAudioTranscription", new Dictionary<string, object>
                             {
-                                { "languageCodes", new string[] { "en-US" } }
+                                { "languageCodes", new string[] { "en-GB" } }
                             }
                         }
                     }

@@ -726,8 +726,12 @@ def main() -> None:
     assert "Dubai Phone" in sys_prompt and "48,999 EGP" in sys_prompt and "send_telegram_info" in sys_prompt
     print("[PASS] Case 23: Two-way G.711 decode, SRTP RX decrypt + tamper rejection, resampling & Jarvis prompt")
 
-    # Case 24: Strictly English reply enforcement, Egyptian Arabic comprehension & live web lookup helper
-    assert "ALWAYS reply ONLY in clear, natural English" in sys_prompt
+    # Case 24: British J.A.R.V.I.S. ("Sir"), Celsius units, pre-search filler order & live web lookup helper
+    assert "J.A.R.V.I.S." in sys_prompt
+    assert 'NEVER call him "Aly"' in sys_prompt
+    assert "ALWAYS reply ONLY in crisp British English" in sys_prompt
+    assert "Celsius" in sys_prompt
+    assert "BEFORE calling the lookup_info tool" in sys_prompt
     assert "Egyptian Arabic" in sys_prompt
     assert "lookup_info" in sys_prompt
 
@@ -741,9 +745,11 @@ def main() -> None:
             return self._json
 
     orig_req_get = monitor.requests.get
+    seen_wttr_urls = []
     try:
         def _mock_get(url, **kwargs):
             if "wttr.in" in url:
+                seen_wttr_urls.append(url)
                 return _MockResp(text="Cairo: +20C Clear")
             if "open.er-api.com" in url:
                 return _MockResp(json_data={"rates": {"EGP": 54.08}})
@@ -757,6 +763,7 @@ def main() -> None:
 
         monitor.requests.get = _mock_get
         web_res = monitor.lookup_web_info("weather in Cairo and USD exchange rate")
+        assert seen_wttr_urls and "&m" in seen_wttr_urls[0]
         assert "Weather: Cairo: +20C Clear" in web_res
         assert "1 USD = 54.08 EGP" in web_res
         assert "Wikipedia: Cairo: Largest city in Egypt." in web_res
@@ -765,8 +772,8 @@ def main() -> None:
     finally:
         monitor.requests.get = orig_req_get
 
-    print("[PASS] Case 24: English-only reply rules, Egyptian Arabic guidance & live web lookup helper")
-    print("ALL 24 V2.13 VERIFICATION CASES PASSED.")
+    print("[PASS] Case 24: British J.A.R.V.I.S. (Sir), Celsius, pre-search filler order & live web lookup")
+    print("ALL 24 V2.14 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":
