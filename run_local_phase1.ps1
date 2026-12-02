@@ -795,7 +795,7 @@ foreach ($storeKey in $StoreConfig.Keys) {
     }
 
     # Search fallback strictly for Noon when direct URL timed out while noon_search loaded
-    $searchBlock = $storeBlocks["${storeKey}_search"]
+    $searchBlock = if ($storeBlocks.ContainsKey("${storeKey}_search")) { $storeBlocks["${storeKey}_search"] } elseif ($storeKey -eq "noon_eg" -and $storeBlocks.ContainsKey("noon_search")) { $storeBlocks["noon_search"] } else { $null }
     $anyValidInStock = @($candidates | Where-Object { $_.reachable -and $_.valid_model -and $_.in_stock }).Count -gt 0
     if ($storeKey -eq "noon_eg" -and (-not $anyValidInStock) -and $searchBlock -and $searchBlock.FetchStatus -eq "OK") {
         $candUrls = @($searchBlock.PS5_Console_Candidates -split '\s*\|\s*')
