@@ -882,24 +882,20 @@ def main() -> None:
     orig_get_27 = monitor.requests.get
     try:
         def _mock_get_27(url, **kwargs):
-            if "site.api.espn.com" in url:
-                return _MockResp27(
-                    json_data={
-                        "leagues": [{"abbreviation": "LALIGA"}],
-                        "events": [
-                            {
-                                "name": "Real Madrid at Real Sociedad",
-                                "date": "2026-12-02T18:00Z",
-                                "competitions": [
-                                    {
-                                        "venue": {"fullName": "Reale Arena", "address": {"city": "San Sebastian"}},
-                                        "status": {"type": {"shortDetail": "Scheduled"}},
-                                    }
-                                ],
-                            }
-                        ],
+            ev_obj = {
+                "name": "Real Madrid at Real Sociedad",
+                "date": "2026-12-02T18:00Z",
+                "competitions": [
+                    {
+                        "venue": {"fullName": "Reale Arena", "address": {"city": "San Sebastian"}},
+                        "status": {"type": {"shortDetail": "Scheduled"}},
                     }
-                )
+                ],
+            }
+            if "sports/soccer/all/teams/" in url:
+                return _MockResp27(json_data={"team": {"displayName": "Real Madrid", "nextEvent": [ev_obj]}})
+            if "site.api.espn.com" in url:
+                return _MockResp27(json_data={"leagues": [{"abbreviation": "LALIGA"}], "events": [ev_obj]})
             if "html.duckduckgo.com" in url:
                 return _MockResp27(
                     text='<a class="result__snippet" href="#">Real Madrid face Real Sociedad tonight in La Liga at Reale Arena.</a>'

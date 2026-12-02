@@ -1458,93 +1458,153 @@ def _stream_srtp_audio(
     return peer_hung_up
 
 
+def _format_espn_event(ev: dict[str, Any], league_hint: str = "") -> str:
+    """Format an ESPN soccer event dict into a compact factual line with Cairo kickoff time."""
+    ev_name = str(ev.get("name") or ev.get("shortName") or "").strip()
+    raw_date = str(ev.get("date") or "").strip()
+    cairo_time_str = ""
+    if raw_date:
+        try:
+            dt_utc = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
+            dt_cairo = dt_utc.astimezone(CAIRO_TZ)
+            cairo_time_str = dt_cairo.strftime("%a %b %d at %I:%M %p Cairo time (%H:%M UTC+2)")
+        except Exception:
+            cairo_time_str = raw_date
+    comp = ((ev.get("competitions") or [{}])[0] or {}) if isinstance(ev.get("competitions"), list) else {}
+    venue_obj = comp.get("venue") or {}
+    venue_name = str(venue_obj.get("fullName") or "").strip()
+    city_name = str((venue_obj.get("address") or {}).get("city") or "").strip()
+    loc_str = f"{venue_name}, {city_name}".strip(", ") if (venue_name or city_name) else ""
+    status_desc = str(((comp.get("status") or {}).get("type") or {}).get("shortDetail") or "").strip()
+    lg = str(((ev.get("season") or {}).get("displayName") or league_hint or "Football")).strip()
+    competitors = comp.get("competitors") or []
+    score_bits = [
+        f"{((c.get('team') or {}).get('shortDisplayName') or '')} {c.get('score', '')}".strip()
+        for c in competitors if isinstance(c, dict)
+    ]
+    score_str = " vs ".join(b for b in score_bits if b)
+    return (
+        f"{lg}: {ev_name}"
+        + (f" | Kickoff: {cairo_time_str}" if cairo_time_str else "")
+        + (f" | Venue: {loc_str}" if loc_str else "")
+        + (f" | Status: {status_desc}" if status_desc else "")
+        + (f" | Score: {score_str}" if score_str and any(ch.isdigit() for ch in score_str) else "")
+    )
+
+
 def _lookup_espn_sports_today(query: str, headers: dict[str, str]) -> list[str]:
-    """Fetch live today's football fixtures (opponent, Cairo kickoff time, stadium, score) from ESPN."""
+    """Fetch upcoming & today's worldwide football fixtures (opponent, Cairo kickoff date/time, stadium) from ESPN."""
     q_low = (query or "").lower()
     sports_triggers = (
         "match", "game", "kickoff", "kick off", "play", "playing", "versus", " vs ",
         "stadium", "score", "league", "madrid", "barcelona", "liverpool", "arsenal",
         "chelsea", "city", "united", "tottenham", "ahly", "zamalek", "bayern", "psg",
         "inter", "milan", "juventus", "champions", "premier", "la liga", "liga",
-        "serie a", "bundesliga", "football", "soccer", "real sociedad", "atletico",
+        "serie a", "bundesliga", "football", "soccer", "real sociedad", "atletico", "pyramids",
     )
     if not any(tok in q_low for tok in sports_triggers):
         return []
 
-    leagues = ["esp.1", "eng.1", "uefa.champions", "ita.1", "ger.1"]
-    if any(k in q_low for k in ("madrid", "barcelona", "sociedad", "atletico", "la liga", "liga")):
-        leagues = ["esp.1", "uefa.champions"]
-    elif any(k in q_low for k in ("liverpool", "arsenal", "chelsea", "city", "united", "tottenham", "premier")):
-        leagues = ["eng.1", "uefa.champions"]
-    else:
-        leagues = ["esp.1", "eng.1", "uefa.champions"]
+    builtin_teams = {
+        "al ahly": "10207", "ahly": "10207", "real madrid": "86", "madrid": "86",
+        "barcelona": "83", "liverpool": "364", "arsenal": "359", "chelsea": "363",
+        "manchester city": "382", "man city": "382", "manchester united": "360", "man united": "360",
+        "tottenham": "367", "bayern": "132", "psg": "160", "inter": "110",
+        "ac milan": "103", "juventus": "111", "zamalek": "10208",
+    }
+    team_ids: list[str] = []
+    for key, tid in builtin_teams.items():
+        if key in q_low and tid not in team_ids:
+            team_ids.append(tid)
+
+    noise = {
+        "the", "and", "for", "with", "about", "when", "where", "what", "who", "whom",
+        "today", "tomorrow", "soon", "next", "upcoming", "match", "matches", "game", "games",
+        "kickoff", "time", "stadium", "play", "playing", "going", "against", "between",
+        "football", "soccer", "schedule", "fixture", "fixtures", "check", "update", "recent",
+    }
+    clean_words = [w for w in re.findall(r"[a-z0-9]+", q_low) if len(w) >= 3 and w not in noise]
+    if not team_ids and clean_words:
+        search_q = " ".join(clean_words[:3])
+        try:
+            rs = requests.get(
+                f"https://site.api.espn.com/apis/common/v3/search?query={requests.utils.quote(search_q)}&limit=4&type=team",
+                headers=headers,
+                timeout=3.5,
+            )
+            if rs.ok:
+                for it in ((rs.json() or {}).get("items") or []):
+                    if str(it.get("sport") or "").lower() == "soccer" and it.get("id"):
+                        tid_s = str(it["id"])
+                        if tid_s not in team_ids:
+                            team_ids.append(tid_s)
+                        if len(team_ids) >= 2:
+                            break
+        except Exception:
+            pass
+
+    seen_keys: set[str] = set()
+    matched_lines: list[str] = []
+    for tid in team_ids[:2]:
+        try:
+            rt = requests.get(
+                f"https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/{tid}",
+                headers=headers,
+                timeout=4,
+            )
+            if not rt.ok:
+                continue
+            tm = (rt.json() or {}).get("team") or {}
+            tm_name = str(tm.get("displayName") or "").strip()
+            for ev in (tm.get("nextEvent") or [])[:3]:
+                if not isinstance(ev, dict):
+                    continue
+                ev_key = f"{ev.get('name', '')}|{ev.get('date', '')}".lower()
+                if ev_key in seen_keys:
+                    continue
+                seen_keys.add(ev_key)
+                matched_lines.append(_format_espn_event(ev, tm_name))
+        except Exception:
+            continue
 
     now_cairo = utc_now().astimezone(CAIRO_TZ)
-    q_words = [
-        w for w in re.findall(r"[a-z0-9]+", q_low)
-        if len(w) >= 3 and w not in {"the", "and", "today", "tomorrow", "match", "game", "time", "what", "when", "where", "kickoff", "playing", "stadium", "play", "with", "against", "between", "real", "upcoming", "soon", "next"}
-    ]
+    today_espn = now_cairo.strftime("%Y%m%d")
+    q_match_words = [w for w in clean_words if w not in {"real", "club", "team", "sport"}]
     if "madrid" in q_low:
-        q_words.append("real madrid")
+        q_match_words.append("real madrid")
+    if "ahly" in q_low:
+        q_match_words.append("ahly")
 
-    all_lines: list[str] = []
-    matched_lines: list[str] = []
-    for day_offset in range(0, 4):
-        if q_words and matched_lines:
-            break
-        d_espn = (now_cairo + timedelta(days=day_offset)).strftime("%Y%m%d")
-        for lg in leagues:
-            try:
-                r = requests.get(
-                    f"https://site.api.espn.com/apis/site/v2/sports/soccer/{lg}/scoreboard?dates={d_espn}",
-                    headers=headers,
-                    timeout=3.5,
-                )
-                if not r.ok:
-                    continue
-                data = r.json() or {}
-                league_name = ((data.get("leagues") or [{}])[0] or {}).get("abbreviation") or lg
+    extra_endpoints = [f"https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates={today_espn}"]
+    if any(k in q_low for k in ("ahly", "zamalek", "pyramids", "caf", "egypt")):
+        extra_endpoints.extend([
+            "https://site.api.espn.com/apis/site/v2/sports/soccer/caf.champions/scoreboard",
+            "https://site.api.espn.com/apis/site/v2/sports/soccer/caf.confed/scoreboard",
+        ])
+
+    all_today: list[str] = []
+    for ep_url in extra_endpoints:
+        try:
+            r_all = requests.get(ep_url, headers=headers, timeout=4.5)
+            if r_all.ok:
+                data = r_all.json() or {}
+                lg_hint = ((data.get("leagues") or [{}])[0] or {}).get("abbreviation") or "Today"
                 for ev in (data.get("events") or []):
                     if not isinstance(ev, dict):
                         continue
                     ev_name = str(ev.get("name") or "").strip()
-                    raw_date = str(ev.get("date") or "").strip()
-                    cairo_time_str = ""
-                    if raw_date:
-                        try:
-                            dt_utc = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
-                            dt_cairo = dt_utc.astimezone(CAIRO_TZ)
-                            cairo_time_str = dt_cairo.strftime("%I:%M %p Cairo time (%H:%M UTC+2 on %b %d)")
-                        except Exception:
-                            cairo_time_str = raw_date
-                    comp = ((ev.get("competitions") or [{}])[0] or {})
-                    venue_obj = comp.get("venue") or {}
-                    venue_name = str(venue_obj.get("fullName") or "").strip()
-                    city_name = str((venue_obj.get("address") or {}).get("city") or "").strip()
-                    loc_str = f"{venue_name}, {city_name}".strip(", ") if (venue_name or city_name) else ""
-                    status_desc = str(((comp.get("status") or {}).get("type") or {}).get("shortDetail") or "").strip()
-                    competitors = comp.get("competitors") or []
-                    score_bits = [
-                        f"{((c.get('team') or {}).get('shortDisplayName') or '')} {c.get('score', '')}".strip()
-                        for c in competitors if isinstance(c, dict)
-                    ]
-                    score_str = " vs ".join(b for b in score_bits if b)
-                    line = (
-                        f"{league_name}: {ev_name}"
-                        + (f" | Kickoff: {cairo_time_str}" if cairo_time_str else "")
-                        + (f" | Venue: {loc_str}" if loc_str else "")
-                        + (f" | Status: {status_desc}" if status_desc else "")
-                        + (f" | Score: {score_str}" if score_str and any(ch.isdigit() for ch in score_str) else "")
-                    )
-                    all_lines.append(line)
+                    ev_key = f"{ev_name}|{ev.get('date', '')}".lower()
+                    line = _format_espn_event(ev, lg_hint)
+                    all_today.append(line)
                     ev_low = ev_name.lower()
-                    if q_words and any(w in ev_low for w in q_words):
-                        matched_lines.append(line)
-            except Exception:
-                continue
-        if day_offset == 0 and all_lines and not q_words:
-            break
-    return matched_lines or all_lines[:5]
+                    if q_match_words and any(w in ev_low for w in q_match_words):
+                        if ev_key not in seen_keys:
+                            seen_keys.add(ev_key)
+                            matched_lines.append(line)
+        except Exception:
+            pass
+
+    return matched_lines or all_today[:6]
 
 
 def lookup_web_info(query: str) -> str:

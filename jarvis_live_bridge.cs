@@ -354,105 +354,204 @@ public static class JarvisLiveBridge
         }
     }
 
+    private static string FormatEspnEvent(Dictionary<string, object> ev, string leagueHint)
+    {
+        string evName = (ev.ContainsKey("name") && ev["name"] != null) ? ev["name"].ToString().Trim() : "";
+        if (string.IsNullOrEmpty(evName) && ev.ContainsKey("shortName") && ev["shortName"] != null) evName = ev["shortName"].ToString().Trim();
+        string rawDate = (ev.ContainsKey("date") && ev["date"] != null) ? ev["date"].ToString().Trim() : "";
+        string cairoTimeStr = rawDate;
+        if (!string.IsNullOrEmpty(rawDate))
+        {
+            DateTimeOffset dto;
+            if (DateTimeOffset.TryParse(rawDate, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out dto))
+            {
+                var dtCairo = dto.ToOffset(TimeSpan.FromHours(2));
+                cairoTimeStr = dtCairo.ToString("ddd MMM dd 'at' h:mm tt", System.Globalization.CultureInfo.InvariantCulture) + " Cairo time (" + dtCairo.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC+2)";
+            }
+        }
+        string locStr = "";
+        string statusDesc = "";
+        var comps = ev.ContainsKey("competitions") ? ev["competitions"] as System.Collections.ArrayList : null;
+        if (comps != null && comps.Count > 0)
+        {
+            var comp = comps[0] as Dictionary<string, object>;
+            if (comp != null)
+            {
+                var venue = comp.ContainsKey("venue") ? comp["venue"] as Dictionary<string, object> : null;
+                if (venue != null)
+                {
+                    string vName = (venue.ContainsKey("fullName") && venue["fullName"] != null) ? venue["fullName"].ToString().Trim() : "";
+                    var addr = venue.ContainsKey("address") ? venue["address"] as Dictionary<string, object> : null;
+                    string cName = (addr != null && addr.ContainsKey("city") && addr["city"] != null) ? addr["city"].ToString().Trim() : "";
+                    locStr = (!string.IsNullOrEmpty(vName) && !string.IsNullOrEmpty(cName)) ? (vName + ", " + cName) : (!string.IsNullOrEmpty(vName) ? vName : cName);
+                }
+                var st = comp.ContainsKey("status") ? comp["status"] as Dictionary<string, object> : null;
+                var stType = (st != null && st.ContainsKey("type")) ? st["type"] as Dictionary<string, object> : null;
+                if (stType != null && stType.ContainsKey("shortDetail") && stType["shortDetail"] != null)
+                    statusDesc = stType["shortDetail"].ToString().Trim();
+            }
+        }
+        string lg = leagueHint;
+        var season = ev.ContainsKey("season") ? ev["season"] as Dictionary<string, object> : null;
+        if (season != null && season.ContainsKey("displayName") && season["displayName"] != null) lg = season["displayName"].ToString().Trim();
+        if (string.IsNullOrEmpty(lg)) lg = "Football";
+        return lg + ": " + evName + (!string.IsNullOrEmpty(cairoTimeStr) ? (" | Kickoff: " + cairoTimeStr) : "") + (!string.IsNullOrEmpty(locStr) ? (" | Venue: " + locStr) : "") + (!string.IsNullOrEmpty(statusDesc) ? (" | Status: " + statusDesc) : "");
+    }
+
     private static List<string> LookupEspnSportsToday(string query, JavaScriptSerializer jss)
     {
         var results = new List<string>();
         string qLow = (query ?? "").ToLowerInvariant();
-        if (!Regex.IsMatch(qLow, @"\b(match|game|kickoff|kick off|play|playing|versus|vs|stadium|score|league|madrid|barcelona|liverpool|arsenal|chelsea|city|united|tottenham|ahly|zamalek|bayern|psg|inter|milan|juventus|champions|premier|liga|serie|bundesliga|football|soccer|sociedad|atletico)\b"))
+        if (!Regex.IsMatch(qLow, @"\b(match|game|kickoff|kick off|play|playing|versus|vs|stadium|score|league|madrid|barcelona|liverpool|arsenal|chelsea|city|united|tottenham|ahly|zamalek|bayern|psg|inter|milan|juventus|champions|premier|liga|serie|bundesliga|football|soccer|sociedad|atletico|pyramids)\b"))
         {
             return results;
         }
-        var leagues = new List<string> { "esp.1", "eng.1", "uefa.champions" };
-        if (qLow.Contains("madrid") || qLow.Contains("barcelona") || qLow.Contains("sociedad") || qLow.Contains("atletico") || qLow.Contains("liga"))
-            leagues = new List<string> { "esp.1", "uefa.champions" };
-        else if (qLow.Contains("liverpool") || qLow.Contains("arsenal") || qLow.Contains("chelsea") || qLow.Contains("premier"))
-            leagues = new List<string> { "eng.1", "uefa.champions" };
 
-        var nowCairo = DateTimeOffset.UtcNow.AddHours(2);
-        var qWords = new List<string>();
+        var builtinTeams = new List<KeyValuePair<string, string>>
+        {
+            new KeyValuePair<string, string>("al ahly", "10207"),
+            new KeyValuePair<string, string>("ahly", "10207"),
+            new KeyValuePair<string, string>("real madrid", "86"),
+            new KeyValuePair<string, string>("madrid", "86"),
+            new KeyValuePair<string, string>("barcelona", "83"),
+            new KeyValuePair<string, string>("liverpool", "364"),
+            new KeyValuePair<string, string>("arsenal", "359"),
+            new KeyValuePair<string, string>("chelsea", "363"),
+            new KeyValuePair<string, string>("manchester city", "382"),
+            new KeyValuePair<string, string>("man city", "382"),
+            new KeyValuePair<string, string>("manchester united", "360"),
+            new KeyValuePair<string, string>("man united", "360"),
+            new KeyValuePair<string, string>("tottenham", "367"),
+            new KeyValuePair<string, string>("bayern", "132"),
+            new KeyValuePair<string, string>("psg", "160"),
+            new KeyValuePair<string, string>("inter", "110"),
+            new KeyValuePair<string, string>("ac milan", "103"),
+            new KeyValuePair<string, string>("juventus", "111"),
+            new KeyValuePair<string, string>("zamalek", "10208")
+        };
+
+        var teamIds = new List<string>();
+        foreach (var kv in builtinTeams)
+        {
+            if (qLow.Contains(kv.Key) && !teamIds.Contains(kv.Value)) teamIds.Add(kv.Value);
+        }
+
+        var noise = new HashSet<string> { "the", "and", "for", "with", "about", "when", "where", "what", "who", "whom", "today", "tomorrow", "soon", "next", "upcoming", "match", "matches", "game", "games", "kickoff", "time", "stadium", "play", "playing", "going", "against", "between", "football", "soccer", "schedule", "fixture", "fixtures", "check", "update", "recent" };
+        var cleanWords = new List<string>();
         foreach (Match wm in Regex.Matches(qLow, "[a-z0-9]+"))
         {
             string w = wm.Value;
-            if (w.Length >= 3 && w != "the" && w != "and" && w != "today" && w != "tomorrow" && w != "match" && w != "game" && w != "time" && w != "what" && w != "when" && w != "where" && w != "kickoff" && w != "playing" && w != "stadium" && w != "play" && w != "real" && w != "upcoming" && w != "soon" && w != "next")
-                qWords.Add(w);
+            if (w.Length >= 3 && !noise.Contains(w)) cleanWords.Add(w);
         }
-        if (qLow.Contains("madrid")) qWords.Add("real madrid");
 
-        var allLines = new List<string>();
-        var matchedLines = new List<string>();
-        for (int dayOffset = 0; dayOffset < 4; dayOffset++)
+        if (teamIds.Count == 0 && cleanWords.Count > 0)
         {
-            if (qWords.Count > 0 && matchedLines.Count > 0) break;
-            string dEspn = nowCairo.AddDays(dayOffset).ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
-            foreach (string lg in leagues)
+            try
             {
-                try
+                string sq = string.Join(" ", cleanWords.GetRange(0, Math.Min(3, cleanWords.Count)));
+                string sRaw = HttpGetText("https://site.api.espn.com/apis/common/v3/search?query=" + Uri.EscapeDataString(sq) + "&limit=4&type=team", 3500);
+                if (!string.IsNullOrEmpty(sRaw))
                 {
-                    string raw = HttpGetText("https://site.api.espn.com/apis/site/v2/sports/soccer/" + lg + "/scoreboard?dates=" + dEspn, 3500);
-                    if (string.IsNullOrEmpty(raw)) continue;
-                    var obj = jss.Deserialize<Dictionary<string, object>>(raw);
-                    if (obj == null || !obj.ContainsKey("events")) continue;
-                    string lgAbbr = lg;
-                    var lgsArr = obj.ContainsKey("leagues") ? obj["leagues"] as System.Collections.ArrayList : null;
-                    if (lgsArr != null && lgsArr.Count > 0)
+                    var sObj = jss.Deserialize<Dictionary<string, object>>(sRaw);
+                    var items = (sObj != null && sObj.ContainsKey("items")) ? sObj["items"] as System.Collections.ArrayList : null;
+                    if (items != null)
                     {
-                        var lgD = lgsArr[0] as Dictionary<string, object>;
-                        if (lgD != null && lgD.ContainsKey("abbreviation") && lgD["abbreviation"] != null) lgAbbr = lgD["abbreviation"].ToString();
-                    }
-                    var evArr = obj["events"] as System.Collections.ArrayList;
-                    if (evArr == null) continue;
-                    foreach (var eObj in evArr)
-                    {
-                        var ev = eObj as Dictionary<string, object>;
-                        if (ev == null) continue;
-                        string evName = (ev.ContainsKey("name") && ev["name"] != null) ? ev["name"].ToString().Trim() : "";
-                        string rawDate = (ev.ContainsKey("date") && ev["date"] != null) ? ev["date"].ToString().Trim() : "";
-                        string cairoTimeStr = rawDate;
-                        if (!string.IsNullOrEmpty(rawDate))
+                        foreach (var itO in items)
                         {
-                            DateTimeOffset dto;
-                            if (DateTimeOffset.TryParse(rawDate, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out dto))
+                            var it = itO as Dictionary<string, object>;
+                            if (it == null) continue;
+                            string sp = it.ContainsKey("sport") && it["sport"] != null ? it["sport"].ToString().ToLowerInvariant() : "";
+                            string idS = it.ContainsKey("id") && it["id"] != null ? it["id"].ToString() : "";
+                            if (sp == "soccer" && !string.IsNullOrEmpty(idS) && !teamIds.Contains(idS))
                             {
-                                var dtCairo = dto.ToOffset(TimeSpan.FromHours(2));
-                                cairoTimeStr = dtCairo.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture) + " Cairo time (" + dtCairo.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC+2 on " + dtCairo.ToString("MMM dd", System.Globalization.CultureInfo.InvariantCulture) + ")";
+                                teamIds.Add(idS);
+                                if (teamIds.Count >= 2) break;
                             }
-                        }
-                        string locStr = "";
-                        string statusDesc = "";
-                        var comps = ev.ContainsKey("competitions") ? ev["competitions"] as System.Collections.ArrayList : null;
-                        if (comps != null && comps.Count > 0)
-                        {
-                            var comp = comps[0] as Dictionary<string, object>;
-                            if (comp != null)
-                            {
-                                var venue = comp.ContainsKey("venue") ? comp["venue"] as Dictionary<string, object> : null;
-                                if (venue != null)
-                                {
-                                    string vName = (venue.ContainsKey("fullName") && venue["fullName"] != null) ? venue["fullName"].ToString().Trim() : "";
-                                    var addr = venue.ContainsKey("address") ? venue["address"] as Dictionary<string, object> : null;
-                                    string cName = (addr != null && addr.ContainsKey("city") && addr["city"] != null) ? addr["city"].ToString().Trim() : "";
-                                    locStr = (!string.IsNullOrEmpty(vName) && !string.IsNullOrEmpty(cName)) ? (vName + ", " + cName) : (!string.IsNullOrEmpty(vName) ? vName : cName);
-                                }
-                                var st = comp.ContainsKey("status") ? comp["status"] as Dictionary<string, object> : null;
-                                var stType = (st != null && st.ContainsKey("type")) ? st["type"] as Dictionary<string, object> : null;
-                                if (stType != null && stType.ContainsKey("shortDetail") && stType["shortDetail"] != null)
-                                    statusDesc = stType["shortDetail"].ToString().Trim();
-                            }
-                        }
-                        string line = lgAbbr + ": " + evName + (!string.IsNullOrEmpty(cairoTimeStr) ? (" | Kickoff: " + cairoTimeStr) : "") + (!string.IsNullOrEmpty(locStr) ? (" | Venue: " + locStr) : "") + (!string.IsNullOrEmpty(statusDesc) ? (" | Status: " + statusDesc) : "");
-                        allLines.Add(line);
-                        string evLow = evName.ToLowerInvariant();
-                        foreach (string w in qWords)
-                        {
-                            if (evLow.Contains(w)) { matchedLines.Add(line); break; }
                         }
                     }
                 }
-                catch { }
             }
-            if (dayOffset == 0 && allLines.Count > 0 && qWords.Count == 0) break;
+            catch { }
         }
-        return (matchedLines.Count > 0) ? matchedLines : allLines;
+
+        var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var matchedLines = new List<string>();
+        for (int i = 0; i < teamIds.Count && i < 2; i++)
+        {
+            try
+            {
+                string tRaw = HttpGetText("https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/" + teamIds[i], 4000);
+                if (string.IsNullOrEmpty(tRaw)) continue;
+                var tObj = jss.Deserialize<Dictionary<string, object>>(tRaw);
+                var tm = (tObj != null && tObj.ContainsKey("team")) ? tObj["team"] as Dictionary<string, object> : null;
+                if (tm == null) continue;
+                string tmName = tm.ContainsKey("displayName") && tm["displayName"] != null ? tm["displayName"].ToString().Trim() : "";
+                var nextArr = tm.ContainsKey("nextEvent") ? tm["nextEvent"] as System.Collections.ArrayList : null;
+                if (nextArr == null) continue;
+                for (int j = 0; j < nextArr.Count && j < 3; j++)
+                {
+                    var ev = nextArr[j] as Dictionary<string, object>;
+                    if (ev == null) continue;
+                    string ek = ((ev.ContainsKey("name") && ev["name"] != null) ? ev["name"].ToString() : "") + "|" + ((ev.ContainsKey("date") && ev["date"] != null) ? ev["date"].ToString() : "");
+                    if (seenKeys.Add(ek)) matchedLines.Add(FormatEspnEvent(ev, tmName));
+                }
+            }
+            catch { }
+        }
+
+        string todayEspn = DateTimeOffset.UtcNow.AddHours(2).ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+        var qMatchWords = new List<string>();
+        foreach (string cw in cleanWords)
+        {
+            if (cw != "real" && cw != "club" && cw != "team" && cw != "sport") qMatchWords.Add(cw);
+        }
+        if (qLow.Contains("madrid")) qMatchWords.Add("real madrid");
+        if (qLow.Contains("ahly")) qMatchWords.Add("ahly");
+
+        var epList = new List<string> { "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=" + todayEspn };
+        if (qLow.Contains("ahly") || qLow.Contains("zamalek") || qLow.Contains("pyramids") || qLow.Contains("caf") || qLow.Contains("egypt"))
+        {
+            epList.Add("https://site.api.espn.com/apis/site/v2/sports/soccer/caf.champions/scoreboard");
+            epList.Add("https://site.api.espn.com/apis/site/v2/sports/soccer/caf.confed/scoreboard");
+        }
+
+        var allToday = new List<string>();
+        foreach (string epUrl in epList)
+        {
+            try
+            {
+                string rawAll = HttpGetText(epUrl, 4500);
+                if (!string.IsNullOrEmpty(rawAll))
+                {
+                    var obj = jss.Deserialize<Dictionary<string, object>>(rawAll);
+                    var evArr = (obj != null && obj.ContainsKey("events")) ? obj["events"] as System.Collections.ArrayList : null;
+                    if (evArr != null)
+                    {
+                        foreach (var eObj in evArr)
+                        {
+                            var ev = eObj as Dictionary<string, object>;
+                            if (ev == null) continue;
+                            string evName = (ev.ContainsKey("name") && ev["name"] != null) ? ev["name"].ToString().Trim() : "";
+                            string ek = evName + "|" + ((ev.ContainsKey("date") && ev["date"] != null) ? ev["date"].ToString() : "");
+                            string line = FormatEspnEvent(ev, "Today");
+                            allToday.Add(line);
+                            string evLow = evName.ToLowerInvariant();
+                            foreach (string w in qMatchWords)
+                            {
+                                if (evLow.Contains(w))
+                                {
+                                    if (seenKeys.Add(ek)) matchedLines.Add(line);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        return (matchedLines.Count > 0) ? matchedLines : allToday;
     }
 
     public static string LookupWebInfo(string query)
