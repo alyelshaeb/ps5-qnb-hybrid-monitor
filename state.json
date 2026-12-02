@@ -74,10 +74,7 @@
       "dubai_phone:2026-12-31:6"
     ],
     "nbe_news_alerts": [],
-    "nbe_page_hashes": {
-      "nbe_seasonal": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
-      "nbe_monthly": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
-    }
+    "nbe_page_hashes": {}
   },
   "seen_stock": {
     "dubai_phone": {
@@ -158,15 +155,15 @@
       "early_stock_alerted_key": "amazon_eg:51000"
     },
     "noon_eg": {
-      "model": "Sony PlayStation 5 Slim Disc 1TB",
-      "price_egp": 48500,
-      "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/",
-      "lowest_seen_price_egp": 46882,
+      "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
+      "price_egp": 49999.0,
+      "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
+      "lowest_seen_price_egp": 46882.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": true,
       "last_alerted_key": null,
       "nbe_last_alerted_key": null,
-      "early_stock_alerted_key": "noon_eg:48500"
+      "early_stock_alerted_key": "noon_eg:49999"
     },
     "cairo_sales": {
       "model": "No PS5 Slim Disc 1TB listed",
@@ -282,20 +279,20 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 3,
+    "vodafone_egypt": 0,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
     "amazon_eg": 0,
-    "noon_eg": 1,
+    "noon_eg": 0,
     "cairo_sales": 0,
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
     "raneen": 0,
     "miami_center": 0,
-    "carrefour_eg": 1
+    "carrefour_eg": 0
   },
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
@@ -305,32 +302,27 @@
     "dubai_phone": "2026-12-02",
     "carrefour_eg": "2026-12-02"
   },
-  "previous_check_timestamp": "2026-12-02T16:03:58Z",
+  "previous_check_timestamp": "2026-12-02T16:33:46Z",
   "nbe_enabled": true,
   "last_changes": [
-    "Dubai Phone: changed from IN STOCK to Out of stock (51,999 EGP)"
+    "Noon Egypt: price changed from 48,500 EGP to 49,999 EGP"
   ],
   "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-02T16:36:59Z",
+    "audited_at_utc": "2026-12-02T16:43:31Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
-      "dubai_phone",
-      "games2egypt"
-    ],
-    "corrections_made": [
-      "Noon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
-    ],
-    "blocked_stores": [
-      "carrefour_eg",
+      "games2egypt",
       "noon_eg",
       "vodafone_egypt"
     ],
+    "corrections_made": [],
+    "blocked_stores": [],
     "new_ads_found": []
   },
-  "last_laptop_heartbeat": "2026-12-02T16:33:46Z",
+  "last_laptop_heartbeat": "2026-12-02T16:40:18Z",
   "last_run_source": "laptop",
-  "last_run_timestamp": "2026-12-02T16:33:46Z"
+  "last_run_timestamp": "2026-12-02T16:40:18Z"
 }
