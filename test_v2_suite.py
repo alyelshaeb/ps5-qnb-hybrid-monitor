@@ -896,6 +896,21 @@ def main() -> None:
                 return _MockResp27(json_data={"team": {"displayName": "Real Madrid", "nextEvent": [ev_obj]}})
             if "site.api.espn.com" in url:
                 return _MockResp27(json_data={"leagues": [{"abbreviation": "LALIGA"}], "events": [ev_obj]})
+            if "api.met.no" in url:
+                return _MockResp27(
+                    json_data={
+                        "properties": {
+                            "timeseries": [
+                                {"time": "2026-12-02T12:00:00Z", "data": {"instant": {"details": {"air_temperature": 18.6}}}},
+                                {"time": "2026-12-03T12:00:00Z", "data": {"instant": {"details": {"air_temperature": 18.5}}}},
+                            ]
+                        }
+                    }
+                )
+            if "egypt.gold-price-today.com" in url:
+                return _MockResp27(text="24 6,365 21 5,570 18 4,775")
+            if "api.gold-api.com" in url:
+                return _MockResp27(json_data={"price": 3600.0})
             if "html.duckduckgo.com" in url:
                 return _MockResp27(
                     text='<a class="result__snippet" href="#">Real Madrid face Real Sociedad tonight in La Liga at Reale Arena.</a>'
@@ -908,6 +923,12 @@ def main() -> None:
         assert "08:00 PM Cairo time" in sports_dossier
         assert "Reale Arena, San Sebastian" in sports_dossier
         assert "Web Search:" in sports_dossier
+
+        alex_weather = monitor.lookup_web_info("weather in Alexandria tomorrow")
+        assert "Alexandria 3-Day Forecast (Celsius)" in alex_weather and "18.5C" in alex_weather
+
+        gold_res = monitor.lookup_web_info("current gold price in Egypt")
+        assert "Live Gold Prices Today" in gold_res and "21K: 5,570 EGP/g" in gold_res and "3,600.00/oz" in gold_res
     finally:
         monitor.requests.get = orig_get_27
     print("[PASS] Case 27: Anti-interrupt VAD, follow-up topic memory, bank live check & ESPN Cairo kickoff")

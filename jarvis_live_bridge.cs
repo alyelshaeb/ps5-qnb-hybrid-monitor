@@ -646,8 +646,98 @@ public static class JarvisLiveBridge
                         }
                     }
                 }
+                if (hasCoords && !findings.Exists(f => f.Contains("3-Day Forecast")))
+                {
+                    string metUrl = string.Format(System.Globalization.CultureInfo.InvariantCulture, "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={0:F4}&lon={1:F4}", lat, lon);
+                    string metRaw = HttpGetText(metUrl, 5000);
+                    if (!string.IsNullOrEmpty(metRaw))
+                    {
+                        var metObj = jss.Deserialize<Dictionary<string, object>>(metRaw);
+                        var props = (metObj != null && metObj.ContainsKey("properties")) ? metObj["properties"] as Dictionary<string, object> : null;
+                        var tsArr = (props != null && props.ContainsKey("timeseries")) ? props["timeseries"] as System.Collections.ArrayList : null;
+                        if (tsArr != null)
+                        {
+                            var byDay = new SortedDictionary<string, List<double>>();
+                            double? curMet = null;
+                            for (int ti = 0; ti < tsArr.Count && ti < 60; ti++)
+                            {
+                                var ent = tsArr[ti] as Dictionary<string, object>;
+                                if (ent == null || !ent.ContainsKey("time") || ent["time"] == null) continue;
+                                var dat = ent.ContainsKey("data") ? ent["data"] as Dictionary<string, object> : null;
+                                var inst = (dat != null && dat.ContainsKey("instant")) ? dat["instant"] as Dictionary<string, object> : null;
+                                var det = (inst != null && inst.ContainsKey("details")) ? inst["details"] as Dictionary<string, object> : null;
+                                if (det == null || !det.ContainsKey("air_temperature") || det["air_temperature"] == null) continue;
+                                double tc = Convert.ToDouble(det["air_temperature"]);
+                                if (!curMet.HasValue) curMet = tc;
+                                DateTimeOffset dto;
+                                if (DateTimeOffset.TryParse(ent["time"].ToString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out dto))
+                                {
+                                    string dk = dto.ToOffset(TimeSpan.FromHours(2)).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                                    if (!byDay.ContainsKey(dk)) byDay[dk] = new List<double>();
+                                    byDay[dk].Add(tc);
+                                }
+                            }
+                            var dBitsM = new List<string>();
+                            string[] lblsM = new string[] { "Today", "Tomorrow", "Day after tomorrow" };
+                            int idxM = 0;
+                            foreach (var kv in byDay)
+                            {
+                                if (idxM >= 3) break;
+                                double hi = -999, lo = 999;
+                                foreach (double v in kv.Value) { if (v > hi) hi = v; if (v < lo) lo = v; }
+                                dBitsM.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} ({1}): High {2:F1}C / Low {3:F1}C", lblsM[idxM], kv.Key, hi, lo));
+                                idxM++;
+                            }
+                            if (dBitsM.Count > 0)
+                            {
+                                string cp = curMet.HasValue ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "Now {0:F1}C | ", curMet.Value) : "";
+                                findings.Add(city + " 3-Day Forecast (Celsius): " + cp + string.Join("; ", dBitsM));
+                            }
+                        }
+                    }
+                }
             }
             catch { }
+        }
+
+        if (Regex.IsMatch(qLow, @"\b(gold|xau|karat|gram|24k|21k|18k)\b"))
+        {
+            var goldBits = new List<string>();
+            try
+            {
+                string gHtml = HttpGetText("https://egypt.gold-price-today.com/", 6000);
+                if (!string.IsNullOrEmpty(gHtml))
+                {
+                    var kMap = new Dictionary<string, string>();
+                    foreach (Match gm in Regex.Matches(gHtml, @"(24|21|18)\D{0,45}?(\d{1,2},\d{3})"))
+                    {
+                        string kn = gm.Groups[1].Value;
+                        if (!kMap.ContainsKey(kn)) kMap[kn] = gm.Groups[2].Value;
+                    }
+                    var kp = new List<string>();
+                    foreach (string k in new string[] { "24", "21", "18" })
+                    {
+                        if (kMap.ContainsKey(k)) kp.Add(k + "K: " + kMap[k] + " EGP/g");
+                    }
+                    if (kp.Count > 0) goldBits.Add("Egypt Gold Market (" + string.Join(", ", kp) + ")");
+                }
+            }
+            catch { }
+            try
+            {
+                string xRaw = HttpGetText("https://api.gold-api.com/price/XAU", 5000);
+                if (!string.IsNullOrEmpty(xRaw))
+                {
+                    var xo = jss.Deserialize<Dictionary<string, object>>(xRaw);
+                    if (xo != null && xo.ContainsKey("price") && xo["price"] != null)
+                    {
+                        double xUsd = Convert.ToDouble(xo["price"]);
+                        if (xUsd > 500) goldBits.Add("Global Gold Spot: $" + xUsd.ToString("N2", System.Globalization.CultureInfo.InvariantCulture) + "/oz");
+                    }
+                }
+            }
+            catch { }
+            if (goldBits.Count > 0) findings.Add("Live Gold Prices Today: " + string.Join(" | ", goldBits));
         }
 
         if (Regex.IsMatch(qLow, @"\b(exchange rate|currency|usd|dollar|euro|eur|gbp|pound|sar|egp|rate|convert)\b"))
@@ -699,79 +789,83 @@ public static class JarvisLiveBridge
             catch { }
         }
 
-        string ddgHtml = HttpGetText("https://html.duckduckgo.com/html/?q=" + Uri.EscapeDataString(cleanQ), 6000);
-        if (!string.IsNullOrEmpty(ddgHtml))
+        string webQ = (qLow.Contains("alexandria") && !qLow.Contains("virginia") && !qLow.Contains("egypt")) ? (cleanQ + " Egypt") : cleanQ;
+        if (!findings.Exists(f => f.Contains("3-Day Forecast") || f.Contains("Live Gold Prices Today")))
         {
-            try
+            string ddgHtml = HttpGetText("https://html.duckduckgo.com/html/?q=" + Uri.EscapeDataString(webQ), 6000);
+            if (!string.IsNullOrEmpty(ddgHtml))
             {
-                var snips = Regex.Matches(ddgHtml, "class=\"result__snippet\"[^>]*>(.*?)</a>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
-                var cleanSnips = new List<string>();
-                for (int i = 0; i < snips.Count && cleanSnips.Count < 4; i++)
+                try
                 {
-                    string txt = WebUtility.HtmlDecode(Regex.Replace(snips[i].Groups[1].Value, "<[^>]+>", " "));
-                    txt = Regex.Replace(txt, @"\s+", " ").Trim();
-                    if (txt.Length > 20)
+                    var snips = Regex.Matches(ddgHtml, "class=\"result__snippet\"[^>]*>(.*?)</a>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+                    var cleanSnips = new List<string>();
+                    for (int i = 0; i < snips.Count && cleanSnips.Count < 4; i++)
                     {
-                        cleanSnips.Add(txt.Length > 240 ? txt.Substring(0, 240) : txt);
-                    }
-                }
-                if (cleanSnips.Count > 0) findings.Add("Web Search: " + string.Join(" | ", cleanSnips));
-            }
-            catch { }
-        }
-
-        string wikiRaw = HttpGetText("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + Uri.EscapeDataString(cleanQ) + "&utf8=&format=json&srlimit=3", 6000);
-        if (!string.IsNullOrEmpty(wikiRaw))
-        {
-            try
-            {
-                var wObj = jss.Deserialize<Dictionary<string, object>>(wikiRaw);
-                var qDict = (wObj != null && wObj.ContainsKey("query")) ? wObj["query"] as Dictionary<string, object> : null;
-                var hits = (qDict != null && qDict.ContainsKey("search")) ? qDict["search"] as System.Collections.ArrayList : null;
-                if (hits != null)
-                {
-                    var wParts = new List<string>();
-                    int taken = 0;
-                    foreach (var hObj in hits)
-                    {
-                        if (taken >= 2) break;
-                        var h = hObj as Dictionary<string, object>;
-                        if (h == null) continue;
-                        string title = h.ContainsKey("title") && h["title"] != null ? h["title"].ToString().Trim() : "";
-                        string rawSnip = h.ContainsKey("snippet") && h["snippet"] != null ? h["snippet"].ToString() : "";
-                        string snip = WebUtility.HtmlDecode(Regex.Replace(rawSnip, "<[^>]+>", "")).Trim();
-                        if (!string.IsNullOrEmpty(title) && !string.IsNullOrEmpty(snip))
+                        string txt = WebUtility.HtmlDecode(Regex.Replace(snips[i].Groups[1].Value, "<[^>]+>", " "));
+                        txt = Regex.Replace(txt, @"\s+", " ").Trim();
+                        if (txt.Length > 20)
                         {
-                            wParts.Add(title + ": " + snip);
-                            taken++;
+                            cleanSnips.Add(txt.Length > 240 ? txt.Substring(0, 240) : txt);
                         }
                     }
-                    if (wParts.Count > 0) findings.Add("Wikipedia: " + string.Join(" | ", wParts));
+                    if (cleanSnips.Count > 0) findings.Add("Web Search: " + string.Join(" | ", cleanSnips));
                 }
+                catch { }
             }
-            catch { }
-        }
 
-        string newsRaw = HttpGetText("https://news.google.com/rss/search?q=" + Uri.EscapeDataString(cleanQ) + "&hl=en-US&gl=EG&ceid=EG:en", 6000);
-        if (!string.IsNullOrEmpty(newsRaw))
-        {
-            try
+            string wikiRaw = HttpGetText("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + Uri.EscapeDataString(cleanQ) + "&utf8=&format=json&srlimit=3", 6000);
+            if (!string.IsNullOrEmpty(wikiRaw))
             {
-                var itemMatches = Regex.Matches(newsRaw, "<item>([\\s\\S]*?)</item>");
-                var nItems = new List<string>();
-                for (int i = 0; i < itemMatches.Count && nItems.Count < 4; i++)
+                try
                 {
-                    string block = itemMatches[i].Groups[1].Value;
-                    var tm = Regex.Match(block, "<title>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?<\\/title>");
-                    var dm = Regex.Match(block, "<pubDate>([\\s\\S]*?)</pubDate>");
-                    string tTxt = tm.Success ? WebUtility.HtmlDecode(tm.Groups[1].Value).Trim() : "";
-                    string dTxt = dm.Success ? dm.Groups[1].Value.Trim() : "";
-                    if (dTxt.Length > 16) dTxt = dTxt.Substring(0, 16);
-                    if (!string.IsNullOrEmpty(tTxt)) nItems.Add(string.IsNullOrEmpty(dTxt) ? tTxt : (tTxt + " (" + dTxt + ")"));
+                    var wObj = jss.Deserialize<Dictionary<string, object>>(wikiRaw);
+                    var qDict = (wObj != null && wObj.ContainsKey("query")) ? wObj["query"] as Dictionary<string, object> : null;
+                    var hits = (qDict != null && qDict.ContainsKey("search")) ? qDict["search"] as System.Collections.ArrayList : null;
+                    if (hits != null)
+                    {
+                        var wParts = new List<string>();
+                        int taken = 0;
+                        foreach (var hObj in hits)
+                        {
+                            if (taken >= 2) break;
+                            var h = hObj as Dictionary<string, object>;
+                            if (h == null) continue;
+                            string title = h.ContainsKey("title") && h["title"] != null ? h["title"].ToString().Trim() : "";
+                            string rawSnip = h.ContainsKey("snippet") && h["snippet"] != null ? h["snippet"].ToString() : "";
+                            string snip = WebUtility.HtmlDecode(Regex.Replace(rawSnip, "<[^>]+>", "")).Trim();
+                            if (!string.IsNullOrEmpty(title) && !string.IsNullOrEmpty(snip))
+                            {
+                                wParts.Add(title + ": " + snip);
+                                taken++;
+                            }
+                        }
+                        if (wParts.Count > 0) findings.Add("Wikipedia: " + string.Join(" | ", wParts));
+                    }
                 }
-                if (nItems.Count > 0) findings.Add("Recent News: " + string.Join("; ", nItems));
+                catch { }
             }
-            catch { }
+
+            string newsRaw = HttpGetText("https://news.google.com/rss/search?q=" + Uri.EscapeDataString(cleanQ) + "&hl=en-US&gl=EG&ceid=EG:en", 6000);
+            if (!string.IsNullOrEmpty(newsRaw))
+            {
+                try
+                {
+                    var itemMatches = Regex.Matches(newsRaw, "<item>([\\s\\S]*?)</item>");
+                    var nItems = new List<string>();
+                    for (int i = 0; i < itemMatches.Count && nItems.Count < 4; i++)
+                    {
+                        string block = itemMatches[i].Groups[1].Value;
+                        var tm = Regex.Match(block, "<title>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?<\\/title>");
+                        var dm = Regex.Match(block, "<pubDate>([\\s\\S]*?)</pubDate>");
+                        string tTxt = tm.Success ? WebUtility.HtmlDecode(tm.Groups[1].Value).Trim() : "";
+                        string dTxt = dm.Success ? dm.Groups[1].Value.Trim() : "";
+                        if (dTxt.Length > 16) dTxt = dTxt.Substring(0, 16);
+                        if (!string.IsNullOrEmpty(tTxt)) nItems.Add(string.IsNullOrEmpty(dTxt) ? tTxt : (tTxt + " (" + dTxt + ")"));
+                    }
+                    if (nItems.Count > 0) findings.Add("Recent News: " + string.Join("; ", nItems));
+                }
+                catch { }
+            }
         }
 
         if (findings.Count == 0)

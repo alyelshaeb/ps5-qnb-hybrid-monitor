@@ -1667,8 +1667,70 @@ def lookup_web_info(query: str) -> str:
                     cur_part = f"Now {cur_t}C | " if cur_t is not None else ""
                     if day_bits:
                         findings.append(f"{city} 3-Day Forecast (Celsius): {cur_part}" + "; ".join(day_bits))
+            if lat_lon is not None and not any("3-Day Forecast" in f for f in findings):
+                met = requests.get(
+                    f"https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={lat_lon[0]:.4f}&lon={lat_lon[1]:.4f}",
+                    headers={"User-Agent": "JarvisAssistant/1.0 (https://github.com/alyelshaeb/ps5-qnb-hybrid-monitor)"},
+                    timeout=5,
+                )
+                if met.ok:
+                    ts_list = ((met.json() or {}).get("properties") or {}).get("timeseries") or []
+                    by_day: dict[str, list[float]] = {}
+                    cur_met = None
+                    for entry in ts_list[:60]:
+                        t_raw = str(entry.get("time") or "")
+                        inst = ((entry.get("data") or {}).get("instant") or {}).get("details") or {}
+                        temp_c = inst.get("air_temperature")
+                        if not isinstance(temp_c, (int, float)) or not t_raw:
+                            continue
+                        if cur_met is None:
+                            cur_met = float(temp_c)
+                        dt_c = datetime.fromisoformat(t_raw.replace("Z", "+00:00")).astimezone(CAIRO_TZ).strftime("%Y-%m-%d")
+                        by_day.setdefault(dt_c, []).append(float(temp_c))
+                    day_bits_m: list[str] = []
+                    for idx_m, d_m in enumerate(sorted(by_day.keys())[:3]):
+                        lbl_m = ["Today", "Tomorrow", "Day after tomorrow"][idx_m]
+                        vals_m = by_day[d_m]
+                        day_bits_m.append(f"{lbl_m} ({d_m}): High {max(vals_m):.1f}C / Low {min(vals_m):.1f}C")
+                    if day_bits_m:
+                        cur_m_txt = f"Now {cur_met:.1f}C | " if cur_met is not None else ""
+                        findings.append(f"{city} 3-Day Forecast (Celsius): {cur_m_txt}" + "; ".join(day_bits_m))
         except Exception:
             pass
+
+    if any(w in q_low for w in ("gold", "xau", "karat", "gram", "24k", "21k", "18k")):
+        gold_bits: list[str] = []
+        try:
+            rgold = requests.get("https://egypt.gold-price-today.com/", headers=headers, timeout=6)
+            if rgold.ok and rgold.text:
+                karat_vals: dict[str, str] = {}
+                for k_num, p_str in re.findall(r"(24|21|18)\D{0,45}?(\d{1,2},\d{3})", rgold.text):
+                    if k_num not in karat_vals:
+                        karat_vals[k_num] = p_str
+                if karat_vals:
+                    k_parts = [f"{k}K: {karat_vals[k]} EGP/g" for k in ("24", "21", "18") if k in karat_vals]
+                    if k_parts:
+                        gold_bits.append("Egypt Gold Market (" + ", ".join(k_parts) + ")")
+        except Exception:
+            pass
+        try:
+            rxau = requests.get("https://api.gold-api.com/price/XAU", headers=headers, timeout=5)
+            if rxau.ok:
+                xau_usd = (rxau.json() or {}).get("price")
+                if isinstance(xau_usd, (int, float)) and xau_usd > 500:
+                    gold_bits.append(f"Global Gold Spot: ${float(xau_usd):,.2f}/oz")
+                    try:
+                        rfx_g = requests.get("https://open.er-api.com/v6/latest/USD", headers=headers, timeout=4)
+                        egp_r = ((rfx_g.json() or {}).get("rates") or {}).get("EGP") if rfx_g.ok else None
+                        if isinstance(egp_r, (int, float)):
+                            g24 = (float(xau_usd) * float(egp_r)) / 31.1035
+                            gold_bits.append(f"Global parity 24K ~{g24:,.0f} EGP/g (at {float(egp_r):.2f} EGP/USD)")
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+        if gold_bits:
+            findings.append("Live Gold Prices Today: " + " | ".join(gold_bits))
 
     if any(w in q_low for w in ("exchange rate", "currency", "usd", "dollar", "euro", "eur", "gbp", "pound", "sar", "egp", "rate", "convert")):
         bases = ["USD"]
@@ -1703,64 +1765,69 @@ def lookup_web_info(query: str) -> str:
     except Exception:
         pass
 
-    try:
-        r = requests.get(
-            f"https://html.duckduckgo.com/html/?q={requests.utils.quote(clean_q)}",
-            headers=headers,
-            timeout=6,
-        )
-        if r.ok and r.text:
-            ddg_snips = re.findall(r'class="result__snippet"[^>]*>(.*?)</a>', r.text, flags=re.DOTALL | re.IGNORECASE)
-            clean_snips: list[str] = []
-            for raw_s in ddg_snips[:4]:
-                txt_s = re.sub(r"<[^>]+>", " ", html.unescape(raw_s))
-                txt_s = re.sub(r"\s+", " ", txt_s).strip()
-                if txt_s and len(txt_s) > 20:
-                    clean_snips.append(txt_s[:240])
-            if clean_snips:
-                findings.append("Web Search: " + " | ".join(clean_snips))
-    except Exception:
-        pass
+    web_q = f"{clean_q} Egypt" if ("alexandria" in q_low and "virginia" not in q_low and "egypt" not in q_low) else clean_q
+    has_direct_weather_or_gold = any(
+        ("3-Day Forecast" in f or "Live Gold Prices Today" in f) for f in findings
+    )
+    if not has_direct_weather_or_gold:
+        try:
+            r = requests.get(
+                f"https://html.duckduckgo.com/html/?q={requests.utils.quote(web_q)}",
+                headers=headers,
+                timeout=6,
+            )
+            if r.ok and r.text:
+                ddg_snips = re.findall(r'class="result__snippet"[^>]*>(.*?)</a>', r.text, flags=re.DOTALL | re.IGNORECASE)
+                clean_snips: list[str] = []
+                for raw_s in ddg_snips[:4]:
+                    txt_s = re.sub(r"<[^>]+>", " ", html.unescape(raw_s))
+                    txt_s = re.sub(r"\s+", " ", txt_s).strip()
+                    if txt_s and len(txt_s) > 20:
+                        clean_snips.append(txt_s[:240])
+                if clean_snips:
+                    findings.append("Web Search: " + " | ".join(clean_snips))
+        except Exception:
+            pass
 
-    try:
-        r = requests.get(
-            f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={requests.utils.quote(clean_q)}&utf8=&format=json&srlimit=3",
-            headers=headers,
-            timeout=5,
-        )
-        if r.ok:
-            hits = ((r.json() or {}).get("query") or {}).get("search") or []
-            wiki_parts: list[str] = []
-            for h in hits[:2]:
-                title = str(h.get("title") or "").strip()
-                snip = re.sub(r"<[^>]+>", "", html.unescape(str(h.get("snippet") or ""))).strip()
-                if title and snip:
-                    wiki_parts.append(f"{title}: {snip}")
-            if wiki_parts:
-                findings.append("Wikipedia: " + " | ".join(wiki_parts))
-    except Exception:
-        pass
+        try:
+            r = requests.get(
+                f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={requests.utils.quote(clean_q)}&utf8=&format=json&srlimit=3",
+                headers=headers,
+                timeout=5,
+            )
+            if r.ok:
+                hits = ((r.json() or {}).get("query") or {}).get("search") or []
+                wiki_parts: list[str] = []
+                for h in hits[:2]:
+                    title = str(h.get("title") or "").strip()
+                    snip = re.sub(r"<[^>]+>", "", html.unescape(str(h.get("snippet") or ""))).strip()
+                    if title and snip:
+                        wiki_parts.append(f"{title}: {snip}")
+                if wiki_parts:
+                    findings.append("Wikipedia: " + " | ".join(wiki_parts))
+        except Exception:
+            pass
 
-    try:
-        r = requests.get(
-            f"https://news.google.com/rss/search?q={requests.utils.quote(clean_q)}&hl=en-US&gl=EG&ceid=EG:en",
-            headers=headers,
-            timeout=5,
-        )
-        if r.ok and r.text:
-            root = ET.fromstring(r.text)
-            news_items: list[str] = []
-            for item in root.findall("./channel/item")[:4]:
-                t_el = item.find("title")
-                d_el = item.find("pubDate")
-                t_txt = (t_el.text or "").strip() if t_el is not None else ""
-                d_txt = (d_el.text or "").strip()[:16] if d_el is not None else ""
-                if t_txt:
-                    news_items.append(f"{t_txt} ({d_txt})" if d_txt else t_txt)
-            if news_items:
-                findings.append("Recent News: " + "; ".join(news_items))
-    except Exception:
-        pass
+        try:
+            r = requests.get(
+                f"https://news.google.com/rss/search?q={requests.utils.quote(clean_q)}&hl=en-US&gl=EG&ceid=EG:en",
+                headers=headers,
+                timeout=5,
+            )
+            if r.ok and r.text:
+                root = ET.fromstring(r.text)
+                news_items: list[str] = []
+                for item in root.findall("./channel/item")[:4]:
+                    t_el = item.find("title")
+                    d_el = item.find("pubDate")
+                    t_txt = (t_el.text or "").strip() if t_el is not None else ""
+                    d_txt = (d_el.text or "").strip()[:16] if d_el is not None else ""
+                    if t_txt:
+                        news_items.append(f"{t_txt} ({d_txt})" if d_txt else t_txt)
+                if news_items:
+                    findings.append("Recent News: " + "; ".join(news_items))
+        except Exception:
+            pass
 
     if not findings:
         return "No live web results found; answer carefully from general knowledge in crisp British English and let Sir know if you are unsure."
