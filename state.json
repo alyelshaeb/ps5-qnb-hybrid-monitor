@@ -22,16 +22,16 @@
                                                 "https://news.google.com/rss/articles/CBMipwJBVV95cUxNRWFPYnB2Y0J2WFNlYzRGVjI5WTVXR2hSQ1pKVmU0QlI0OS13UW1BV3QyQUpZWjVjS09YSDdyZDR5QlJJbVBUelg1cF91S25OeFp6WHZicEZpMzR3MjZTUEpvb3V2cXM0YWg4UUE3RE5RSkh6TGJMNlpJQmlfR3EyLUtqa2FVaHBnNk1NODIyQlltaDVGYk1PNUw0dHZocDRqSnFUc2tWUWw0VXlhcHdhTEpXdVFscjY2MGdxeEpHaGh1b2h1ZDNxeGoyZlpXVGFqZjlveS1RMV9VVlRKbnI2bF9URko3VlNMaWppQlNRemJpLWZILTFWTzIzYUhvTkVhUW0wSmhMWUlUakZaTlZYMC1rY2RmdWt5Z1FEc2ZSOFpETmhOSEZn?oc=5"
                                             ],
                         "qnb_pdf_hashes":  {
-                                               "enfreeinstallment":  "2CCFE1FCF02FE7A1F68C33ED4907E082E22F161C32C3A126BACCC462ACE3E09D",
-                                               "envodaf":  "EBD7E4641FC540ABB67F0FB66FDC1CD3BC179A43854B7C9A36E079C66E79C407",
+                                               "enfreeinstallment":  "12426FFB9B70E952A0D02B62DE6D03600D429207BC5134F965F4F61020A91E13",
+                                               "envodaf":  "2C22851608C9BE1C94939E23578004478990CDFC4AA91682A29E4721176BD1E8",
                                                "endubaiphone":  "1C2E2971FAA0E61C4DEA3572E4ECB8D18CEB235AED2013DD465DE53638A219AF",
                                                "endream2000":  "F34A7E426811FEC1A1CD9AFDB99F1D4638812770A401266142EF07691EC15758",
                                                "en2B":  "7038D4CCF2E8304FAAB6EA095612E7EFA11E77D9E3F859EF320FB2AAC8A711AB",
                                                "enraya":  "B840B3D7443964AAE63FA5682FC95B163916C6D009ADCC9E3822B0AD7A2F6056",
                                                "enbtech":  "358F26806A97D15D03D9C90C94FD40A824B4825089C7E295B74B2C771851A82B",
                                                "enAmazon":  "E36030367C02C6428C4A8C980A961F7A0C41D792C5E3FE5ACA581C9C5F904199",
-                                               "encairosales":  "89F2F1E72916DCF3E06E2C610A27393F6B4D2AD38FB09D4DB18CAD0DAEFD0602",
-                                               "enSwitchPlus":  "47628193D147628D79A52C618F9719E0C9270B7F2660D2AD6D885CCB4789F38B",
+                                               "encairosales":  "1A8F809E35FE72D438AE39EE366E773FF1EC05247098B87DB9405C1F4DC4FC9C",
+                                               "enSwitchPlus":  "DC5CA4E18012A9F7DBB4228C443FA94B81E59DCBCCFD29340E3B860D256285E8",
                                                "enraneenn":  "D08056456AD798243041EBC992BA982A8781F1C3E250AB571D1BE77DD1EBA23A",
                                                "enpaymo":  "FF4E8467F1EC353F85E79BF6519A27F2488BB6FB5FE91E5989745508FE126706",
                                                "enabdelazizstores":  "8883D5ABAA3599598D151C6A7218F713EE28F50A867D5C9F09D8D04719D10DFF",
@@ -156,7 +156,7 @@
                        "amazon_eg":  {
                                          "model":  "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty: Buy Online at Best Price in Egypt - Souq is now Amazon.eg",
                                          "price_egp":  51000,
-                                         "url":  "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.u6LXucpmhTnIljKUodxFt54DI21HW14QFlWS1mFUB2I\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796180920\u0026sr=8-1",
+                                         "url":  "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.rWeYNCRywjLUGFZRrY2W375wctzZtyFiE0euAJ28_sU\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796184466\u0026sr=8-1",
                                          "lowest_seen_price_egp":  46959,
                                          "last_price_drop_alerted_egp":  null,
                                          "in_stock":  true,
@@ -255,13 +255,13 @@
                    },
     "consecutive_store_failures":  {
                                        "dubai_phone":  0,
-                                       "vodafone_egypt":  1,
+                                       "vodafone_egypt":  0,
                                        "2b_egypt":  0,
                                        "dream_2000":  0,
                                        "btech":  0,
                                        "raya":  0,
                                        "amazon_eg":  0,
-                                       "noon_eg":  0,
+                                       "noon_eg":  1,
                                        "cairo_sales":  0,
                                        "games2egypt":  0,
                                        "games_world_eg":  0,
@@ -278,7 +278,7 @@
                                        "dubai_phone":  "2026-12-01",
                                        "carrefour_eg":  "2026-12-01"
                                    },
-    "previous_check_timestamp":  "2026-12-02T02:16:28Z",
+    "previous_check_timestamp":  "2026-12-02T03:17:03Z",
     "nbe_enabled":  true,
     "last_changes":  [
 
@@ -286,28 +286,28 @@
     "has_changes_from_previous":  false,
     "last_audit":  {
                        "phase2_passed":  true,
-                       "audited_at_utc":  "2026-12-02T03:17:03Z",
+                       "audited_at_utc":  "2026-12-02T04:15:21Z",
                        "stores_rechecked":  [
                                                 "amazon_eg",
                                                 "btech",
-                                                "dubai_phone",
-                                                "noon_eg"
+                                                "dubai_phone"
                                             ],
                        "corrections_made":  [
-                                                "Noon Egypt: Phase 2 corrected price from 59999 to 48500"
+
                                             ],
                        "blocked_stores":  [
-                                              "vodafone_egypt"
+                                              "noon_eg"
                                           ],
                        "new_ads_found":  [
-                                             "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.u6LXucpmhTnIljKUodxFt54DI21HW14QFlWS1mFUB2I\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796180920\u0026sr=8-1",
-                                             "Noon Egypt: https://www.noon.com/egypt-en/playstation-5-slim-international-version-disc-dualsense-wireless-controller-double-pack/N70023291V/p/"
+                                             "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.rWeYNCRywjLUGFZRrY2W375wctzZtyFiE0euAJ28_sU\u0026dib_tag=se\u0026keywords=PlayStation+5+Slim+Disc+1TB\u0026qid=1796184466\u0026sr=8-1"
                                          ],
                        "verified_alerts_sent":  [
-                                                    "QNB Flyer Updated: Switch Plus"
+                                                    "QNB Flyer Updated: QNB Free Installment Summary",
+                                                    "QNB Flyer Updated: Switch Plus",
+                                                    "QNB Flyer Updated: Vodafone Egypt"
                                                 ]
                    },
-    "last_laptop_heartbeat":  "2026-12-02T03:17:03Z",
+    "last_laptop_heartbeat":  "2026-12-02T04:15:21Z",
     "last_run_source":  "laptop",
-    "last_run_timestamp":  "2026-12-02T03:17:03Z"
+    "last_run_timestamp":  "2026-12-02T04:15:21Z"
 }
