@@ -775,11 +775,11 @@ def main() -> None:
 
     print("[PASS] Case 24: British J.A.R.V.I.S. (Sir), Celsius, pre-search filler order & live web lookup")
 
-    # 25. V2.15 Charon Male British Voice, Telephony Clarity Filter, Price Badges, Mute & Extra Promos
+    # 25. V2.15/V2.16 Alnilam Male British Voice, Telephony Clarity Filter, Price Badges, Mute & Extra Promos
     py_src = Path("monitor.py").read_text(encoding="utf-8")
     cs_src = Path("jarvis_live_bridge.cs").read_text(encoding="utf-8")
-    assert '"voiceName": "Charon"' in py_src and "en-gb-concierge-1" not in py_src
-    assert '{ "voiceName", "Charon" }' in cs_src and "en-gb-concierge-1" not in cs_src
+    assert '"voiceName": "Alnilam"' in py_src and "en-gb-concierge-1" not in py_src
+    assert '{ "voiceName", "Alnilam" }' in cs_src and "en-gb-concierge-1" not in cs_src
 
     dc_pcm = b"".join(int(1000).to_bytes(2, "little", signed=True) for _ in range(16))
     dc_out, prev_dc = monitor.enhance_telephony_clarity_pcm16(dc_pcm, 0)
@@ -863,7 +863,60 @@ def main() -> None:
     assert '"/morning-briefing"' in wk_src and '"v2.15"' in wk_src
     print("[PASS] Case 26: Wake-up morning briefing workflow, live store/mute tools & Worker route")
 
-    print("ALL 26 V2.15 VERIFICATION CASES PASSED.")
+    # 27. V2.16 Anti-Interrupt VAD, Follow-Up Memory, Live Bank Check & Sports+Web Topic Dossier
+    assert "realtimeInputConfig" in py_src and "START_SENSITIVITY_LOW" in py_src and "320" in py_src
+    assert "realtimeInputConfig" in cs_src and "START_SENSITIVITY_LOW" in cs_src and "320" in cs_src
+    assert "check_bank_offers_live" in py_src and "check_bank_offers_live" in cs_src
+    assert "follow-up question on the SAME topic" in j_prompt
+    assert "AT MOST ONCE" in j_prompt
+
+    class _MockResp27:
+        def __init__(self, text="", json_data=None, ok=True):
+            self.text = text
+            self._json = json_data
+            self.ok = ok
+
+        def json(self):
+            return self._json
+
+    orig_get_27 = monitor.requests.get
+    try:
+        def _mock_get_27(url, **kwargs):
+            if "site.api.espn.com" in url:
+                return _MockResp27(
+                    json_data={
+                        "leagues": [{"abbreviation": "LALIGA"}],
+                        "events": [
+                            {
+                                "name": "Real Madrid at Real Sociedad",
+                                "date": "2026-12-02T18:00Z",
+                                "competitions": [
+                                    {
+                                        "venue": {"fullName": "Reale Arena", "address": {"city": "San Sebastian"}},
+                                        "status": {"type": {"shortDetail": "Scheduled"}},
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                )
+            if "html.duckduckgo.com" in url:
+                return _MockResp27(
+                    text='<a class="result__snippet" href="#">Real Madrid face Real Sociedad tonight in La Liga at Reale Arena.</a>'
+                )
+            return _MockResp27(ok=False)
+
+        monitor.requests.get = _mock_get_27
+        sports_dossier = monitor.lookup_web_info("Real Madrid match today")
+        assert "Real Madrid at Real Sociedad" in sports_dossier
+        assert "08:00 PM Cairo time" in sports_dossier
+        assert "Reale Arena, San Sebastian" in sports_dossier
+        assert "Web Search:" in sports_dossier
+    finally:
+        monitor.requests.get = orig_get_27
+    print("[PASS] Case 27: Anti-interrupt VAD, follow-up topic memory, bank live check & ESPN Cairo kickoff")
+
+    print("ALL 27 V2.16 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

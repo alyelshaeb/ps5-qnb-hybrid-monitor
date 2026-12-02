@@ -37,5 +37,5 @@
 3. **GitHub Secrets:** In your public GitHub repository, go to **Settings -> Secrets and variables -> Actions** and add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
 4. **Windows Scheduled Tasks** (run PowerShell as Administrator):
    ```powershell
-   powershell -ExecutionPolicy Bypass -File "C:\Users\cavo center\.gemini\antigravity\scratch\ps5-qnb-hybrid-monitor\setup_windows_tasks.ps1"
+   powershell -ExecutionPolicy Bypass -File "D:\My Files\Work\JARVIS\setup_windows_tasks.ps1"
    ```

@@ -354,6 +354,103 @@ public static class JarvisLiveBridge
         }
     }
 
+    private static List<string> LookupEspnSportsToday(string query, JavaScriptSerializer jss)
+    {
+        var results = new List<string>();
+        string qLow = (query ?? "").ToLowerInvariant();
+        if (!Regex.IsMatch(qLow, @"\b(match|game|kickoff|kick off|play|playing|versus|vs|stadium|score|league|madrid|barcelona|liverpool|arsenal|chelsea|city|united|tottenham|ahly|zamalek|bayern|psg|inter|milan|juventus|champions|premier|liga|serie|bundesliga|football|soccer|sociedad|atletico)\b"))
+        {
+            return results;
+        }
+        var leagues = new List<string> { "esp.1", "eng.1", "uefa.champions", "egy.1" };
+        if (qLow.Contains("madrid") || qLow.Contains("barcelona") || qLow.Contains("sociedad") || qLow.Contains("atletico") || qLow.Contains("liga"))
+            leagues = new List<string> { "esp.1", "uefa.champions" };
+        else if (qLow.Contains("liverpool") || qLow.Contains("arsenal") || qLow.Contains("chelsea") || qLow.Contains("premier"))
+            leagues = new List<string> { "eng.1", "uefa.champions" };
+        else if (qLow.Contains("ahly") || qLow.Contains("zamalek") || qLow.Contains("egypt"))
+            leagues = new List<string> { "egy.1", "caf.champions", "eng.1" };
+
+        string todayEspn = DateTimeOffset.UtcNow.AddHours(2).ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+        var qWords = new List<string>();
+        foreach (Match wm in Regex.Matches(qLow, "[a-z0-9]+"))
+        {
+            string w = wm.Value;
+            if (w.Length >= 3 && w != "the" && w != "and" && w != "today" && w != "tomorrow" && w != "match" && w != "game" && w != "time" && w != "what" && w != "when" && w != "where" && w != "kickoff" && w != "playing" && w != "stadium" && w != "play" && w != "real")
+                qWords.Add(w);
+        }
+        if (qLow.Contains("madrid")) qWords.Add("real madrid");
+
+        var allLines = new List<string>();
+        var matchedLines = new List<string>();
+        foreach (string lg in leagues)
+        {
+            try
+            {
+                string raw = HttpGetText("https://site.api.espn.com/apis/site/v2/sports/soccer/" + lg + "/scoreboard?dates=" + todayEspn, 4500);
+                if (string.IsNullOrEmpty(raw)) continue;
+                var obj = jss.Deserialize<Dictionary<string, object>>(raw);
+                if (obj == null || !obj.ContainsKey("events")) continue;
+                string lgAbbr = lg;
+                var lgsArr = obj.ContainsKey("leagues") ? obj["leagues"] as System.Collections.ArrayList : null;
+                if (lgsArr != null && lgsArr.Count > 0)
+                {
+                    var lgD = lgsArr[0] as Dictionary<string, object>;
+                    if (lgD != null && lgD.ContainsKey("abbreviation") && lgD["abbreviation"] != null) lgAbbr = lgD["abbreviation"].ToString();
+                }
+                var evArr = obj["events"] as System.Collections.ArrayList;
+                if (evArr == null) continue;
+                foreach (var eObj in evArr)
+                {
+                    var ev = eObj as Dictionary<string, object>;
+                    if (ev == null) continue;
+                    string evName = (ev.ContainsKey("name") && ev["name"] != null) ? ev["name"].ToString().Trim() : "";
+                    string rawDate = (ev.ContainsKey("date") && ev["date"] != null) ? ev["date"].ToString().Trim() : "";
+                    string cairoTimeStr = rawDate;
+                    if (!string.IsNullOrEmpty(rawDate))
+                    {
+                        DateTimeOffset dto;
+                        if (DateTimeOffset.TryParse(rawDate, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out dto))
+                        {
+                            var dtCairo = dto.ToOffset(TimeSpan.FromHours(2));
+                            cairoTimeStr = dtCairo.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture) + " Cairo time (" + dtCairo.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC+2 on " + dtCairo.ToString("MMM dd", System.Globalization.CultureInfo.InvariantCulture) + ")";
+                        }
+                    }
+                    string locStr = "";
+                    string statusDesc = "";
+                    var comps = ev.ContainsKey("competitions") ? ev["competitions"] as System.Collections.ArrayList : null;
+                    if (comps != null && comps.Count > 0)
+                    {
+                        var comp = comps[0] as Dictionary<string, object>;
+                        if (comp != null)
+                        {
+                            var venue = comp.ContainsKey("venue") ? comp["venue"] as Dictionary<string, object> : null;
+                            if (venue != null)
+                            {
+                                string vName = (venue.ContainsKey("fullName") && venue["fullName"] != null) ? venue["fullName"].ToString().Trim() : "";
+                                var addr = venue.ContainsKey("address") ? venue["address"] as Dictionary<string, object> : null;
+                                string cName = (addr != null && addr.ContainsKey("city") && addr["city"] != null) ? addr["city"].ToString().Trim() : "";
+                                locStr = (!string.IsNullOrEmpty(vName) && !string.IsNullOrEmpty(cName)) ? (vName + ", " + cName) : (!string.IsNullOrEmpty(vName) ? vName : cName);
+                            }
+                            var st = comp.ContainsKey("status") ? comp["status"] as Dictionary<string, object> : null;
+                            var stType = (st != null && st.ContainsKey("type")) ? st["type"] as Dictionary<string, object> : null;
+                            if (stType != null && stType.ContainsKey("shortDetail") && stType["shortDetail"] != null)
+                                statusDesc = stType["shortDetail"].ToString().Trim();
+                        }
+                    }
+                    string line = lgAbbr + ": " + evName + (!string.IsNullOrEmpty(cairoTimeStr) ? (" | Kickoff: " + cairoTimeStr) : "") + (!string.IsNullOrEmpty(locStr) ? (" | Venue: " + locStr) : "") + (!string.IsNullOrEmpty(statusDesc) ? (" | Status: " + statusDesc) : "");
+                    allLines.Add(line);
+                    string evLow = evName.ToLowerInvariant();
+                    foreach (string w in qWords)
+                    {
+                        if (evLow.Contains(w)) { matchedLines.Add(line); break; }
+                    }
+                }
+            }
+            catch { }
+        }
+        return (matchedLines.Count > 0) ? matchedLines : allLines;
+    }
+
     public static string LookupWebInfo(string query)
     {
         string cleanQ = Regex.Replace(query ?? "", @"\s+", " ").Trim();
@@ -361,6 +458,14 @@ public static class JarvisLiveBridge
         string qLow = cleanQ.ToLowerInvariant();
         var findings = new List<string>();
         var jss = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+
+        var sportsHits = LookupEspnSportsToday(cleanQ, jss);
+        if (sportsHits.Count > 0)
+        {
+            var topSports = new List<string>();
+            for (int i = 0; i < sportsHits.Count && i < 4; i++) topSports.Add(sportsHits[i]);
+            findings.Add("Live Fixtures Today: " + string.Join(" || ", topSports));
+        }
 
         if (Regex.IsMatch(qLow, @"\b(weather|temperature|forecast|rain|hot|cold|climate)\b"))
         {
@@ -424,6 +529,27 @@ public static class JarvisLiveBridge
             catch { }
         }
 
+        string ddgHtml = HttpGetText("https://html.duckduckgo.com/html/?q=" + Uri.EscapeDataString(cleanQ), 6000);
+        if (!string.IsNullOrEmpty(ddgHtml))
+        {
+            try
+            {
+                var snips = Regex.Matches(ddgHtml, "class=\"result__snippet\"[^>]*>(.*?)</a>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+                var cleanSnips = new List<string>();
+                for (int i = 0; i < snips.Count && cleanSnips.Count < 4; i++)
+                {
+                    string txt = WebUtility.HtmlDecode(Regex.Replace(snips[i].Groups[1].Value, "<[^>]+>", " "));
+                    txt = Regex.Replace(txt, @"\s+", " ").Trim();
+                    if (txt.Length > 20)
+                    {
+                        cleanSnips.Add(txt.Length > 240 ? txt.Substring(0, 240) : txt);
+                    }
+                }
+                if (cleanSnips.Count > 0) findings.Add("Web Search: " + string.Join(" | ", cleanSnips));
+            }
+            catch { }
+        }
+
         string wikiRaw = HttpGetText("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + Uri.EscapeDataString(cleanQ) + "&utf8=&format=json&srlimit=3", 6000);
         if (!string.IsNullOrEmpty(wikiRaw))
         {
@@ -483,7 +609,79 @@ public static class JarvisLiveBridge
             return "No live web results found; answer carefully from general knowledge in crisp British English and let Sir know if you are unsure.";
         }
         string combined = string.Join("\n", findings);
-        return (combined.Length > 1400) ? combined.Substring(0, 1400) : combined;
+        return (combined.Length > 2200) ? combined.Substring(0, 2200) : combined;
+    }
+
+    public static string CheckBankOffersLive(string bankQuery, string stateFilePath)
+    {
+        string bq = (bankQuery ?? "all").ToLowerInvariant();
+        bool wantQnb = bq.Contains("qnb") || (!bq.Contains("nbe") && !bq.Contains("ahly"));
+        bool wantNbe = bq.Contains("nbe") || bq.Contains("ahly") || bq.Contains("all") || bq.Contains("both") || !bq.Contains("qnb");
+        var parts = new List<string>();
+        var savedQ = new List<string>();
+        var savedN = new List<string>();
+        var extra = new List<string>();
+        bool nbeEnabledFlag = false;
+
+        if (!string.IsNullOrEmpty(stateFilePath) && File.Exists(stateFilePath))
+        {
+            try
+            {
+                var jss = new JavaScriptSerializer { MaxJsonLength = 8 * 1024 * 1024 };
+                var st = jss.Deserialize<Dictionary<string, object>>(File.ReadAllText(stateFilePath, Encoding.UTF8));
+                if (st != null)
+                {
+                    if (st.ContainsKey("nbe_enabled") && (st["nbe_enabled"] is bool)) nbeEnabledFlag = (bool)st["nbe_enabled"];
+                    var offers = st.ContainsKey("seen_offers") ? st["seen_offers"] as Dictionary<string, object> : null;
+                    if (offers != null)
+                    {
+                        var ql = offers.ContainsKey("qnb_dec_2026_18_24m") ? offers["qnb_dec_2026_18_24m"] as System.Collections.ArrayList : null;
+                        if (ql != null) foreach (var x in ql) if (x != null) savedQ.Add(x.ToString());
+                        var nl = offers.ContainsKey("nbe_dec_2026_18_24m") ? offers["nbe_dec_2026_18_24m"] as System.Collections.ArrayList : null;
+                        if (nl != null) foreach (var x in nl) if (x != null) savedN.Add(x.ToString());
+                        var el = offers.ContainsKey("extra_egypt_promos") ? offers["extra_egypt_promos"] as System.Collections.ArrayList : null;
+                        if (el != null)
+                        {
+                            foreach (var x in el)
+                            {
+                                var d = x as Dictionary<string, object>;
+                                if (d != null)
+                                {
+                                    string p = d.ContainsKey("provider") && d["provider"] != null ? d["provider"].ToString() : "Promo";
+                                    string t = d.ContainsKey("title") && d["title"] != null ? d["title"].ToString() : "";
+                                    if (!string.IsNullOrEmpty(t)) extra.Add(p + ": " + t);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        if (wantQnb)
+        {
+            string qPage = HttpGetText("https://www.qnb.com.eg/sites/qnb/qnbegypt/page/en/enfreeinstall.html", 8000);
+            string reachNote = !string.IsNullOrEmpty(qPage) ? "QNB main installment page is reachable live" : "QNB page slow/unreachable";
+            string savedNote = (savedQ.Count > 0) ? ("Confirmed December QNB 18/24M offers: " + string.Join(", ", savedQ)) : "Confirmed December QNB 18/24M electronics offers: none confirmed yet";
+            parts.Add("QNB Egypt: " + reachNote + " | " + savedNote);
+        }
+        if (wantNbe)
+        {
+            string nNewsRaw = HttpGetText("https://news.google.com/rss/search?q=%22National+Bank+of+Egypt%22+OR+NBE+installment+0%25+December+2026&hl=en-EG&gl=EG&ceid=EG:en", 6000);
+            string newsHint = "";
+            if (!string.IsNullOrEmpty(nNewsRaw))
+            {
+                var tm = Regex.Match(nNewsRaw, "<item>[\\s\\S]*?<title>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?<\\/title>");
+                if (tm.Success) newsHint = " | News check: " + WebUtility.HtmlDecode(tm.Groups[1].Value).Trim();
+            }
+            string savedNote = (savedN.Count > 0)
+                ? ("Saved NBE 18/24M offers: " + string.Join(", ", savedN))
+                : (nbeEnabledFlag ? "No confirmed December NBE 18/24M electronics offers yet" : "Full NBE portal monitoring is off in config, and no 18/24M PS5 merchant match is stored today (for live check call 19623)");
+            parts.Add("National Bank of Egypt (NBE): " + savedNote + newsHint);
+        }
+        if (extra.Count > 0) parts.Add("Other Egypt promos spotted: " + string.Join("; ", extra));
+        return string.Join("\n", parts);
     }
 
     private static bool SendTelegramHtml(string botToken, string chatId, string htmlText)
@@ -827,6 +1025,24 @@ public static class JarvisLiveBridge
                     }
                 }
             };
+            var checkBankDecl = new Dictionary<string, object>
+            {
+                { "name", "check_bank_offers_live" },
+                { "description", "Live-check QNB Egypt and NBE zero-interest installment offers right now when Sir asks. FIRST speak 'Right away, Sir, checking QNB and NBE now.' ONCE before calling." },
+                { "behavior", "NON_BLOCKING" },
+                {
+                    "parameters", new Dictionary<string, object>
+                    {
+                        { "type", "OBJECT" },
+                        {
+                            "properties", new Dictionary<string, object>
+                            {
+                                { "bank", new Dictionary<string, object> { { "type", "STRING" }, { "description", "qnb, nbe, or all" } } }
+                            }
+                        }
+                    }
+                }
+            };
             var checkStoreDecl = new Dictionary<string, object>
             {
                 { "name", "check_store_live" },
@@ -895,9 +1111,22 @@ public static class JarvisLiveBridge
                                         {
                                             "voiceConfig", new Dictionary<string, object>
                                             {
-                                                { "prebuiltVoiceConfig", new Dictionary<string, object> { { "voiceName", "Charon" } } }
+                                                { "prebuiltVoiceConfig", new Dictionary<string, object> { { "voiceName", "Alnilam" } } }
                                             }
                                         }
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "realtimeInputConfig", new Dictionary<string, object>
+                            {
+                                {
+                                    "automaticActivityDetection", new Dictionary<string, object>
+                                    {
+                                        { "startOfSpeechSensitivity", "START_SENSITIVITY_LOW" },
+                                        { "prefixPaddingMs", 320 },
+                                        { "silenceDurationMs", 700 }
                                     }
                                 }
                             }
@@ -911,7 +1140,7 @@ public static class JarvisLiveBridge
                         {
                             "tools", new object[]
                             {
-                                new Dictionary<string, object> { { "functionDeclarations", new object[] { lookupDecl, checkStoreDecl, muteAlertsDecl, sendTgDecl, endCallDecl } } }
+                                new Dictionary<string, object> { { "functionDeclarations", new object[] { lookupDecl, checkBankDecl, checkStoreDecl, muteAlertsDecl, sendTgDecl, endCallDecl } } }
                             }
                         },
                         {
@@ -1100,23 +1329,26 @@ public static class JarvisLiveBridge
                                 {
                                     byte[] chunk = pcm16kBuf.ToArray();
                                     pcm16kBuf.SetLength(0);
-                                    string b64In = Convert.ToBase64String(chunk);
-                                    var audioMsg = new Dictionary<string, object>
+                                    if (callSw.ElapsedMilliseconds >= 2200)
                                     {
+                                        string b64In = Convert.ToBase64String(chunk);
+                                        var audioMsg = new Dictionary<string, object>
                                         {
-                                            "realtimeInput", new Dictionary<string, object>
                                             {
+                                                "realtimeInput", new Dictionary<string, object>
                                                 {
-                                                    "audio", new Dictionary<string, object>
                                                     {
-                                                        { "data", b64In },
-                                                        { "mimeType", "audio/pcm;rate=16000" }
+                                                        "audio", new Dictionary<string, object>
+                                                        {
+                                                            { "data", b64In },
+                                                            { "mimeType", "audio/pcm;rate=16000" }
+                                                        }
                                                     }
                                                 }
                                             }
-                                        }
-                                    };
-                                    SendJsonAsync(ws, sendLock, jss, audioMsg, stopCts.Token).GetAwaiter().GetResult();
+                                        };
+                                        SendJsonAsync(ws, sendLock, jss, audioMsg, stopCts.Token).GetAwaiter().GetResult();
+                                    }
                                 }
                             }
                             catch (OperationCanceledException) { break; }
@@ -1242,6 +1474,18 @@ public static class JarvisLiveBridge
                                                     { "id", fid },
                                                     { "name", fname },
                                                     { "response", new Dictionary<string, object> { { "result", lookupRes }, { "scheduling", "WHEN_IDLE" } } }
+                                                };
+                                            }
+                                            else if (fname == "check_bank_offers_live")
+                                            {
+                                                string bq = (fargs != null && fargs.ContainsKey("bank") && fargs["bank"] != null) ? fargs["bank"].ToString().Trim() : "all";
+                                                string bankRes = CheckBankOffersLive(bq, stateFilePath);
+                                                WriteLog("[TOOL] check_bank_offers_live -> " + bankRes.Length + " chars");
+                                                respObj = new Dictionary<string, object>
+                                                {
+                                                    { "id", fid },
+                                                    { "name", fname },
+                                                    { "response", new Dictionary<string, object> { { "result", bankRes }, { "scheduling", "WHEN_IDLE" } } }
                                                 };
                                             }
                                             else if (fname == "check_store_live")

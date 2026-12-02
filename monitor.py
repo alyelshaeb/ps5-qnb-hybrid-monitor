@@ -1458,14 +1458,103 @@ def _stream_srtp_audio(
     return peer_hung_up
 
 
+def _lookup_espn_sports_today(query: str, headers: dict[str, str]) -> list[str]:
+    """Fetch live today's football fixtures (opponent, Cairo kickoff time, stadium, score) from ESPN."""
+    q_low = (query or "").lower()
+    sports_triggers = (
+        "match", "game", "kickoff", "kick off", "play", "playing", "versus", " vs ",
+        "stadium", "score", "league", "madrid", "barcelona", "liverpool", "arsenal",
+        "chelsea", "city", "united", "tottenham", "ahly", "zamalek", "bayern", "psg",
+        "inter", "milan", "juventus", "champions", "premier", "la liga", "liga",
+        "serie a", "bundesliga", "football", "soccer", "real sociedad", "atletico",
+    )
+    if not any(tok in q_low for tok in sports_triggers):
+        return []
+
+    leagues = ["esp.1", "eng.1", "uefa.champions", "egy.1", "ita.1", "ger.1", "fra.1"]
+    if any(k in q_low for k in ("madrid", "barcelona", "sociedad", "atletico", "la liga", "liga")):
+        leagues = ["esp.1", "uefa.champions"]
+    elif any(k in q_low for k in ("liverpool", "arsenal", "chelsea", "city", "united", "tottenham", "premier")):
+        leagues = ["eng.1", "uefa.champions"]
+    elif any(k in q_low for k in ("ahly", "zamalek", "pyramids", "egypt")):
+        leagues = ["egy.1", "caf.champions", "eng.1"]
+    else:
+        leagues = ["esp.1", "eng.1", "uefa.champions", "egy.1"]
+
+    today_espn = utc_now().astimezone(CAIRO_TZ).strftime("%Y%m%d")
+    q_words = [
+        w for w in re.findall(r"[a-z0-9]+", q_low)
+        if len(w) >= 3 and w not in {"the", "and", "today", "tomorrow", "match", "game", "time", "what", "when", "where", "kickoff", "playing", "stadium", "play", "with", "against", "between", "real"}
+    ]
+    if "madrid" in q_low:
+        q_words.append("real madrid")
+
+    all_lines: list[str] = []
+    matched_lines: list[str] = []
+    for lg in leagues:
+        try:
+            r = requests.get(
+                f"https://site.api.espn.com/apis/site/v2/sports/soccer/{lg}/scoreboard?dates={today_espn}",
+                headers=headers,
+                timeout=4,
+            )
+            if not r.ok:
+                continue
+            data = r.json() or {}
+            league_name = ((data.get("leagues") or [{}])[0] or {}).get("abbreviation") or lg
+            for ev in (data.get("events") or []):
+                if not isinstance(ev, dict):
+                    continue
+                ev_name = str(ev.get("name") or "").strip()
+                raw_date = str(ev.get("date") or "").strip()
+                cairo_time_str = ""
+                if raw_date:
+                    try:
+                        dt_utc = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
+                        dt_cairo = dt_utc.astimezone(CAIRO_TZ)
+                        cairo_time_str = dt_cairo.strftime("%I:%M %p Cairo time (%H:%M UTC+2 on %b %d)")
+                    except Exception:
+                        cairo_time_str = raw_date
+                comp = ((ev.get("competitions") or [{}])[0] or {})
+                venue_obj = comp.get("venue") or {}
+                venue_name = str(venue_obj.get("fullName") or "").strip()
+                city_name = str((venue_obj.get("address") or {}).get("city") or "").strip()
+                loc_str = f"{venue_name}, {city_name}".strip(", ") if (venue_name or city_name) else ""
+                status_desc = str(((comp.get("status") or {}).get("type") or {}).get("shortDetail") or "").strip()
+                competitors = comp.get("competitors") or []
+                score_bits = [
+                    f"{((c.get('team') or {}).get('shortDisplayName') or '')} {c.get('score', '')}".strip()
+                    for c in competitors if isinstance(c, dict)
+                ]
+                score_str = " vs ".join(b for b in score_bits if b)
+                line = (
+                    f"{league_name}: {ev_name}"
+                    + (f" | Kickoff: {cairo_time_str}" if cairo_time_str else "")
+                    + (f" | Venue: {loc_str}" if loc_str else "")
+                    + (f" | Status: {status_desc}" if status_desc else "")
+                    + (f" | Score: {score_str}" if score_str and any(ch.isdigit() for ch in score_str) else "")
+                )
+                all_lines.append(line)
+                ev_low = ev_name.lower()
+                if q_words and any(w in ev_low for w in q_words):
+                    matched_lines.append(line)
+        except Exception:
+            continue
+    return matched_lines or all_lines[:5]
+
+
 def lookup_web_info(query: str) -> str:
-    """Look up live free web information (weather, FX, DuckDuckGo, Wikipedia, Google News) for Jarvis."""
+    """Look up live free web information (sports fixtures, weather, FX, DDG Search, Wikipedia, Google News) for Jarvis."""
     clean_q = re.sub(r"\s+", " ", (query or "")).strip()
     if not clean_q:
         return "No search query was provided."
     q_low = clean_q.lower()
-    headers = {"User-Agent": "JarvisAssistant/1.0 (personal-assistant)"}
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"}
     findings: list[str] = []
+
+    sports_hits = _lookup_espn_sports_today(clean_q, headers)
+    if sports_hits:
+        findings.append("Live Fixtures Today: " + " || ".join(sports_hits[:4]))
 
     if any(w in q_low for w in ("weather", "temperature", "forecast", "rain", "hot", "cold", "climate")):
         city_match = re.search(r"\bin\s+([A-Za-z][A-Za-z\s\-]{1,30})", clean_q)
@@ -1497,7 +1586,7 @@ def lookup_web_info(query: str) -> str:
         r = requests.get(
             f"https://api.duckduckgo.com/?q={requests.utils.quote(clean_q)}&format=json&no_html=1&skip_disambig=1",
             headers=headers,
-            timeout=6,
+            timeout=5,
         )
         if r.ok:
             data = r.json() or {}
@@ -1513,9 +1602,28 @@ def lookup_web_info(query: str) -> str:
 
     try:
         r = requests.get(
-            f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={requests.utils.quote(clean_q)}&utf8=&format=json&srlimit=3",
+            f"https://html.duckduckgo.com/html/?q={requests.utils.quote(clean_q)}",
             headers=headers,
             timeout=6,
+        )
+        if r.ok and r.text:
+            ddg_snips = re.findall(r'class="result__snippet"[^>]*>(.*?)</a>', r.text, flags=re.DOTALL | re.IGNORECASE)
+            clean_snips: list[str] = []
+            for raw_s in ddg_snips[:4]:
+                txt_s = re.sub(r"<[^>]+>", " ", html.unescape(raw_s))
+                txt_s = re.sub(r"\s+", " ", txt_s).strip()
+                if txt_s and len(txt_s) > 20:
+                    clean_snips.append(txt_s[:240])
+            if clean_snips:
+                findings.append("Web Search: " + " | ".join(clean_snips))
+    except Exception:
+        pass
+
+    try:
+        r = requests.get(
+            f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={requests.utils.quote(clean_q)}&utf8=&format=json&srlimit=3",
+            headers=headers,
+            timeout=5,
         )
         if r.ok:
             hits = ((r.json() or {}).get("query") or {}).get("search") or []
@@ -1534,7 +1642,7 @@ def lookup_web_info(query: str) -> str:
         r = requests.get(
             f"https://news.google.com/rss/search?q={requests.utils.quote(clean_q)}&hl=en-US&gl=EG&ceid=EG:en",
             headers=headers,
-            timeout=6,
+            timeout=5,
         )
         if r.ok and r.text:
             root = ET.fromstring(r.text)
@@ -1554,7 +1662,7 @@ def lookup_web_info(query: str) -> str:
     if not findings:
         return "No live web results found; answer carefully from general knowledge in crisp British English and let Sir know if you are unsure."
     combined = "\n".join(findings)
-    return combined[:1400]
+    return combined[:2200]
 
 
 def update_price_history(state: dict[str, Any], stores: dict[str, Any], today_cairo: str) -> None:
@@ -1681,6 +1789,73 @@ def check_single_store_live(store_query: str, state: dict[str, Any] | None = Non
     return f"Live check of {store_name} just now: {'IN STOCK' if in_stock else 'Out of stock'}{price_txt}."
 
 
+def check_bank_offers_live(bank_query: str = "all", state: dict[str, Any] | None = None) -> str:
+    """Perform a fast live HTTP check of QNB Egypt & NBE zero-interest installment pages + saved state."""
+    bq = (bank_query or "all").lower()
+    want_qnb = ("qnb" in bq) or ("nbe" not in bq and "ahly" not in bq)
+    want_nbe = ("nbe" in bq) or ("ahly" in bq) or ("all" in bq) or ("both" in bq) or ("qnb" not in bq)
+
+    today_cairo = utc_now().astimezone(CAIRO_TZ).strftime("%Y-%m-%d")
+    sess = build_session()
+    parts: list[str] = []
+    seen_offers = (state or {}).get("seen_offers") or {}
+
+    if want_qnb:
+        qnb_live_bits: list[str] = []
+        try:
+            r_page = sess.get(QNB_PAGE_URL, timeout=8)
+            if r_page.ok and r_page.text:
+                if "december" in r_page.text.lower() or "dec 2026" in r_page.text.lower() or "18" in r_page.text:
+                    soup_q = BeautifulSoup(r_page.text, "html.parser")
+                    txt_q = re.sub(r"\s+", " ", soup_q.get_text(" ", strip=True))
+                    if "triple zero" in txt_q.lower() or "free installment" in txt_q.lower():
+                        qnb_live_bits.append("QNB main installment page is reachable")
+            r_pdf = sess.get(QNB_SUMMARY_PDF_URL, timeout=8)
+            if r_pdf.ok and r_pdf.content:
+                pdf_txt = extract_pdf_text(r_pdf.content)
+                if pdf_txt:
+                    dec_matches = [
+                        line.strip() for line in pdf_txt.splitlines()
+                        if ("2026" in line or "dec" in line.lower()) and any(m in line.lower() for m in ("b.tech", "btech", "amazon", "dubai", "raya", "dream", "2b", "vodafone", "switch", "raneen", "cairo sales"))
+                    ]
+                    if dec_matches:
+                        qnb_live_bits.append("Summary flyer entries: " + "; ".join(dec_matches[:5]))
+                    else:
+                        qnb_live_bits.append("QNB summary flyer fetched; no December 2026 electronics row listed yet")
+        except Exception:
+            qnb_live_bits.append("QNB portal timed out")
+        saved_q = [x for x in (seen_offers.get("qnb_dec_2026_18_24m") or [])]
+        if saved_q:
+            qnb_live_bits.append("Confirmed December QNB 18/24M offers: " + ", ".join(str(x) for x in saved_q[:6]))
+        else:
+            qnb_live_bits.append("Confirmed December QNB 18/24M electronics offers: none yet")
+        parts.append("QNB Egypt: " + " | ".join(qnb_live_bits))
+
+    if want_nbe:
+        nbe_bits: list[str] = []
+        saved_n = [x for x in (seen_offers.get("nbe_dec_2026_18_24m") or [])]
+        nbe_enabled_flag = bool((state or {}).get("nbe_enabled"))
+        try:
+            nbe_news = check_nbe_news_announcements(sess)
+            if nbe_news:
+                nbe_bits.append("Recent NBE news: " + "; ".join(f"{n.get('title', '')}" for n in nbe_news[:2]))
+        except Exception:
+            pass
+        if saved_n:
+            nbe_bits.append("Saved NBE 18/24M offers: " + ", ".join(str(x) for x in saved_n[:6]))
+        elif not nbe_enabled_flag:
+            nbe_bits.append("Full NBE portal monitoring is currently turned off in config, and no 18/24M PS5 merchant match is stored today (for live confirmation call NBE 19623 or ask to enable NBE monitoring)")
+        else:
+            nbe_bits.append(f"No confirmed December NBE 18/24M electronics offers recorded as of {today_cairo}")
+        parts.append("National Bank of Egypt (NBE): " + " | ".join(nbe_bits))
+
+    extra = [p for p in (seen_offers.get("extra_egypt_promos") or []) if isinstance(p, dict)]
+    if extra:
+        parts.append("Other Egypt promos spotted: " + "; ".join(f"{p.get('provider', 'Promo')}: {p.get('title', '')}" for p in extra[:3]))
+
+    return "\n".join(parts)
+
+
 def mute_deal_call_alerts(state: dict[str, Any] | None, hours: float = 24.0) -> str:
     """Mute automatic PS5 deal phone calls for 1..72 hours (Telegram text alerts stay active)."""
     try:
@@ -1801,12 +1976,12 @@ def build_jarvis_system_prompt(
     checked_at = format_cairo_ts(state.get("last_run_timestamp"), include_cairo_word=True)
 
     lines = [
-        "You are J.A.R.V.I.S., a refined, poised, dryly witty British AI butler modeled on Paul Bettany's J.A.R.V.I.S. in Iron Man.",
-        "Speak with an unmistakable, crisp, cultured British Received Pronunciation accent (London/Oxford), polished British phrasing, and calm composure in concise 2 to 3 sentence turns unless asked for detail.",
+        "You are J.A.R.V.I.S., Iron Man's unmistakable AI butler modeled strictly on Paul Bettany's voice and mannerisms.",
+        "SPEECH & PERSONA: Speak in calm, unhurried, refined Oxford/London British Received Pronunciation. Use polished British butler phrasing ('Certainly, Sir.', 'Right away, Sir.', 'Indeed, Sir.', 'I'm afraid...', 'At your service, Sir.', 'Shall I...') and subtle dry British wit. NEVER use American slang like 'gotcha', 'awesome', 'sure thing', or 'hey'. Keep replies concise (2 to 3 crisp sentences unless asked for detail).",
         "ADDRESS RULE (STRICT): ALWAYS address the user as \"Sir\" — NEVER call him \"Aly\" (not in greetings, not in answers, not in goodbyes).",
-        "UNITS RULE: Always use Celsius for temperatures (never Fahrenheit), kilometres for distance, and EGP for Egyptian prices.",
+        "UNITS RULE: Always use Celsius for temperatures (never Fahrenheit), kilometres for distance, Cairo time (UTC+2) for match or event times, and EGP for Egyptian prices.",
         "LANGUAGE RULE (STRICT): Sir is Egyptian and may speak to you in Egyptian Arabic (العامية المصرية) or English (or a mix of both). Always understand his Egyptian Arabic or English accurately — NEVER misinterpret his speech as Hindi, Marathi, or any other language. ALWAYS reply ONLY in crisp British English. Never speak Arabic or any other language.",
-        "CRITICAL INSTANT-CHECK RULE: Whenever Sir asks anything outside your PS5 or bank notes OR asks you to check a store live right now, FIRST immediately speak a short British phrase out loud such as \"One moment, Sir, let me check that for you.\" BEFORE calling lookup_info or check_store_live. Wait calmly while it runs, then give a concise answer in British English once the result returns — NEVER repeat \"give me a second\" after you already have the answer.",
+        "CRITICAL SINGLE-CHECK & FOLLOW-UP MEMORY RULE (STRICT): 1) Whenever Sir asks about a topic outside your notes, say 'One moment, Sir, let me check that for you.' AT MOST ONCE — NEVER repeat it twice or three times in a row. 2) Send ONE broad topic query to lookup_info (for example 'Real Madrid match today December 2 2026', NOT separate narrow queries for stadium vs time), wait calmly for the result, and remember ALL facts returned (opponent, stadium, Cairo kickoff time, score). 3) When Sir asks a follow-up question on the SAME topic (for example 'And what time is it?' or 'Where is it played?'), ANSWER IMMEDIATELY from the facts already returned by that earlier lookup — DO NOT say 'One moment' and DO NOT call lookup_info again unless that detail was truly missing. 4) When Sir asks about QNB or NBE bank installment offers right now, call check_bank_offers_live (not lookup_info).",
         f"Latest PS5 store check: {checked_at or 'recent'}. Budget ceiling: 55,000 EGP.",
     ]
     if deal_context:
@@ -1835,8 +2010,9 @@ def build_jarvis_system_prompt(
     lines.extend(
         [
             "Tools:",
-            "- Call lookup_info whenever Sir asks about anything outside your PS5/bank notes (FIRST speak \"One moment, Sir, let me check that for you.\" out loud BEFORE calling it).",
-            "- Call check_store_live whenever Sir asks you to check a specific Egyptian store right now live (FIRST speak \"One moment, Sir, let me check that store right now.\" out loud BEFORE calling it).",
+            "- Call lookup_info once per new topic with ONE broad search query (FIRST speak \"One moment, Sir, let me check that for you.\" ONCE BEFORE calling it — remember every returned detail for follow-up questions).",
+            "- Call check_bank_offers_live whenever Sir asks you to live-check QNB Egypt or NBE installment offers right now (FIRST speak \"Right away, Sir, checking QNB and NBE now.\" ONCE BEFORE calling it).",
+            "- Call check_store_live whenever Sir asks you to check a specific Egyptian PS5 store right now live (FIRST speak \"Checking that store right now, Sir.\" ONCE BEFORE calling it).",
             "- Call mute_alerts_today whenever Sir asks to mute or pause automatic deal phone calls for today or N hours.",
             "- Call send_telegram_info whenever Sir asks you to send a store link, price summary, or note to his Telegram.",
             "- Call end_call only AFTER saying a brief British goodbye to Sir when he finishes the conversation.",
@@ -1880,8 +2056,15 @@ def _run_gemini_live_srtp_bridge(
                     "responseModalities": ["AUDIO"],
                     "speechConfig": {
                         "languageCode": "en-GB",
-                        "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Charon"}},
+                        "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Alnilam"}},
                     },
+                },
+                "realtimeInputConfig": {
+                    "automaticActivityDetection": {
+                        "startOfSpeechSensitivity": "START_SENSITIVITY_LOW",
+                        "prefixPaddingMs": 320,
+                        "silenceDurationMs": 700,
+                    }
                 },
                 "systemInstruction": {"parts": [{"text": system_prompt}]},
                 "tools": [
@@ -1890,18 +2073,32 @@ def _run_gemini_live_srtp_bridge(
                             {
                                 "name": "lookup_info",
                                 "description": (
-                                    "Look up live web info (weather, currency exchange rates, facts, Wikipedia, news) "
-                                    "for any question outside your PS5 or bank notes. FIRST speak a short phrase like "
-                                    "'One moment, Sir, let me check that for you' out loud BEFORE calling this tool, "
-                                    "then give the answer once results arrive."
+                                    "Look up live web info (today's sports fixtures with Cairo kickoff & stadium, web snippets, "
+                                    "weather in Celsius, FX rates, Wikipedia, news) using ONE broad topic query. Speak "
+                                    "'One moment, Sir, let me check that for you.' ONCE before calling, never repeat it back-to-back, "
+                                    "and reuse returned facts directly for any follow-up questions on the same topic."
                                 ),
                                 "behavior": "NON_BLOCKING",
                                 "parameters": {
                                     "type": "OBJECT",
                                     "properties": {
-                                        "query": {"type": "STRING", "description": "Clear English search query"}
+                                        "query": {"type": "STRING", "description": "Clear broad English topic query"}
                                     },
                                     "required": ["query"],
+                                },
+                            },
+                            {
+                                "name": "check_bank_offers_live",
+                                "description": (
+                                    "Live-check QNB Egypt and NBE zero-interest installment offers right now when Sir asks. "
+                                    "FIRST speak 'Right away, Sir, checking QNB and NBE now.' ONCE before calling."
+                                ),
+                                "behavior": "NON_BLOCKING",
+                                "parameters": {
+                                    "type": "OBJECT",
+                                    "properties": {
+                                        "bank": {"type": "STRING", "description": "qnb, nbe, or all"}
+                                    },
                                 },
                             },
                             {
@@ -2091,14 +2288,16 @@ def _run_gemini_live_srtp_bridge(
                     if len(pcm16_16k_buf) >= 3200:
                         chunk = bytes(pcm16_16k_buf)
                         pcm16_16k_buf.clear()
-                        b64_in = base64.b64encode(chunk).decode("ascii")
-                        await _ws_send(
-                            {"realtimeInput": {"audio": {"data": b64_in, "mimeType": "audio/pcm;rate=16000"}}}
-                        )
+                        if (time.monotonic() - call_start) >= 2.2:
+                            b64_in = base64.b64encode(chunk).decode("ascii")
+                            await _ws_send(
+                                {"realtimeInput": {"audio": {"data": b64_in, "mimeType": "audio/pcm;rate=16000"}}}
+                            )
                     if not got_any:
                         await asyncio.sleep(0.01)
 
             bg_tool_tasks: set[asyncio.Task[Any]] = set()
+            lookup_cache: list[tuple[float, set[str], str]] = []
 
             async def _handle_tool_call(fc: dict[str, Any]) -> None:
                 nonlocal end_requested_at
@@ -2108,8 +2307,38 @@ def _run_gemini_live_srtp_bridge(
                 try:
                     if fname == "lookup_info":
                         q = str(fargs.get("query") or "").strip()
-                        res_txt = await asyncio.to_thread(lookup_web_info, q)
-                        print(f"[TOOL] lookup_info(query={q!r}) -> {len(res_txt)} chars")
+                        q_tokens = {w for w in re.findall(r"[a-z0-9]+", q.lower()) if len(w) >= 3}
+                        now_mono = time.monotonic()
+                        res_txt = None
+                        for ts_c, tok_c, val_c in reversed(lookup_cache):
+                            if (now_mono - ts_c) <= 25.0 and tok_c and q_tokens:
+                                inter = len(tok_c & q_tokens)
+                                if inter / max(1, min(len(tok_c), len(q_tokens))) >= 0.65:
+                                    res_txt = val_c
+                                    break
+                        if res_txt is None:
+                            res_txt = await asyncio.to_thread(lookup_web_info, q)
+                            lookup_cache.append((now_mono, q_tokens, res_txt))
+                            print(f"[TOOL] lookup_info(query={q!r}) -> {len(res_txt)} chars")
+                        else:
+                            print(f"[TOOL] lookup_info(query={q!r}) -> cache hit ({len(res_txt)} chars)")
+                        await _ws_send(
+                            {
+                                "toolResponse": {
+                                    "functionResponses": [
+                                        {
+                                            "id": fid,
+                                            "name": fname,
+                                            "response": {"result": res_txt, "scheduling": "WHEN_IDLE"},
+                                        }
+                                    ]
+                                }
+                            }
+                        )
+                    elif fname == "check_bank_offers_live":
+                        bq = str(fargs.get("bank") or "all").strip()
+                        res_txt = await asyncio.to_thread(check_bank_offers_live, bq, state_ref)
+                        print(f"[TOOL] check_bank_offers_live(bank={bq!r}) -> {len(res_txt)} chars")
                         await _ws_send(
                             {
                                 "toolResponse": {
