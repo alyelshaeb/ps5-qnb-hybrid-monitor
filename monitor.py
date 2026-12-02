@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
-from urllib.parse import unquote, urljoin, urlparse
+from urllib.parse import unquote, urlencode, urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -866,6 +866,38 @@ def send_telegram_photo(
         if len(caption) <= 1000:
             return send_telegram_message(caption, with_buttons=with_buttons)
         return True
+
+
+def build_callmebot_url(user: str, message: str) -> str:
+    """Build a CallMeBot voice-call URL with whitespace normalized and message <= 240 chars."""
+    clean = re.sub(r"\s+", " ", message or "").strip()
+    if len(clean) > 240:
+        clean = clean[:237].rstrip() + "..."
+    query = urlencode(
+        {
+            "user": user.strip(),
+            "text": clean,
+            "lang": "en-US-Standard-B",
+            "rpt": "2",
+            "cc": "no",
+        }
+    )
+    return f"https://api.callmebot.com/start.php?{query}"
+
+
+def send_callmebot_voice_alert(message: str) -> bool:
+    """Ring the user's Telegram via CallMeBot voice call (used ONLY on confirmed direct hits)."""
+    user = os.environ.get("CALLMEBOT_USER", "").strip()
+    if not user or not (message or "").strip():
+        return False
+    url = build_callmebot_url(user, message)
+    try:
+        resp = requests.get(url, timeout=15)
+        print(f"[INFO] CallMeBot voice call alert triggered (status={resp.status_code}).")
+        return bool(resp.ok)
+    except requests.RequestException as exc:
+        print(f"[WARN] CallMeBot voice call alert failed: {exc}")
+        return False
 
 
 def format_cairo_ts(iso_utc: str | None, include_cairo_word: bool = False) -> str:
@@ -3229,6 +3261,7 @@ def main() -> int:
     alerts_to_send: list[str] = []
     photo_alerts_to_send: list[dict[str, str]] = []
     alert_summaries: list[str] = []
+    perfect_deal_call_items: list[str] = []
     real_deal_alerted = False
 
     changed_flyers, new_partner_links, updated_pdf_hashes, updated_doc_links = detect_qnb_flyer_and_partner_changes(
@@ -3519,6 +3552,9 @@ def main() -> int:
                 alert_summaries.append(
                     f"{st['store_name']} (QNB) in stock at {st['price_egp']:,.0f} EGP ({monthly:,.2f} EGP/mo x {tenure}M)"
                 )
+                perfect_deal_call_items.append(
+                    f"{st['store_name']} at {int(st['price_egp'])} pounds with QNB {tenure} months zero fees, {round(monthly)} pounds per month"
+                )
                 real_deal_alerted = True
 
         if nbe_qualifying is not None:
@@ -3562,6 +3598,9 @@ def main() -> int:
                 )
                 alert_summaries.append(
                     f"{st['store_name']} (NBE) in stock at {st['price_egp']:,.0f} EGP ({nbe_monthly:,.2f} EGP/mo x {nbe_tenure}M)"
+                )
+                perfect_deal_call_items.append(
+                    f"{st['store_name']} at {int(st['price_egp'])} pounds with NBE {nbe_tenure} months zero fees, {round(nbe_monthly)} pounds per month"
                 )
                 real_deal_alerted = True
 
@@ -3687,6 +3726,14 @@ def main() -> int:
         print(f"[ALERT] Triggered {len(photo_alerts_to_send)} photo alert(s) (telegram_sent={photo_sent_any}).")
     else:
         print("[INFO] No new qualifying PS5 Slim Disc 1TB stock or December QNB Triple Zero offers found.")
+
+    if perfect_deal_call_items:
+        call_text = (
+            "Perfect PS5 deal found! "
+            + ". Also ".join(perfect_deal_call_items)
+            + ". Open your PS5 Telegram chat now."
+        )
+        send_callmebot_voice_alert(call_text)
 
     run_health_watchdog(state, stores, now)
 

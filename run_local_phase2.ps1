@@ -67,6 +67,38 @@ function Get-TelegramCreds {
     return @{ Token = $envMap["TELEGRAM_BOT_TOKEN"]; ChatId = $envMap["TELEGRAM_CHAT_ID"] }
 }
 
+function Get-CallMeBotUser {
+    if (-not (Test-Path $EnvFile)) { return $null }
+    $user = $null
+    Get-Content $EnvFile -Encoding UTF8 | ForEach-Object {
+        if ($_ -match '^CALLMEBOT_USER=(.*)$') { $user = $matches[1].Trim() }
+    }
+    if (-not $user) { return $null }
+    return $user
+}
+
+function Invoke-CallMeBotAlert {
+    param([string]$MessageText)
+    $user = Get-CallMeBotUser
+    if (-not $user -or (-not $MessageText)) { return $false }
+
+    $cleanMsg = ([regex]::Replace($MessageText, "\s+", " ")).Trim()
+    if (-not $cleanMsg) { return $false }
+    if ($cleanMsg.Length -gt 240) {
+        $cleanMsg = $cleanMsg.Substring(0, 237).TrimEnd() + "..."
+    }
+
+    $callUrl = "https://api.callmebot.com/start.php?user=$([uri]::EscapeDataString($user))&text=$([uri]::EscapeDataString($cleanMsg))&lang=en-US-Standard-B&rpt=2&cc=no"
+    try {
+        $resp = Invoke-WebRequest -Uri $callUrl -UseBasicParsing -TimeoutSec 15
+        Write-Host "CallMeBot voice call alert triggered (status=$($resp.StatusCode))."
+        return ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300)
+    } catch {
+        Write-Host "WARNING: CallMeBot voice call alert failed: $_"
+        return $false
+    }
+}
+
 function Send-VerifiedTelegram {
     param([string]$MessageHtml)
     $creds = Get-TelegramCreds
@@ -305,6 +337,7 @@ $newAdsFound = New-Object System.Collections.Generic.List[string]
 $verifiedAlertsSent = New-Object System.Collections.Generic.List[string]
 $alertsToSend = New-Object System.Collections.Generic.List[string]
 $photoAlertsToSend = New-Object System.Collections.Generic.List[object]
+$perfectDealCallItems = New-Object System.Collections.Generic.List[string]
 
 $QnbPdfFriendlyNames = [ordered]@{
     "enfreeinstallment" = "QNB Free Installment Summary"
@@ -708,6 +741,7 @@ foreach ($storeKey in $StoreDefaults.Keys) {
             )
             $photoAlertsToSend.Add(@{ StoreKey = $storeKey; StoreName = $cfg.Name; Url = $finalUrl; Caption = $fullCaption })
             $verifiedAlertsSent.Add("Full Match (QNB): $($cfg.Name) ($priceFmt EGP, $($matchedOffer.tenure)M)")
+            $perfectDealCallItems.Add("$($cfg.Name) at $([int]$finalPrice) pounds with QNB $($matchedOffer.tenure) months zero fees, $([Math]::Round($matchedOffer.monthly)) pounds per month")
         }
     }
 
@@ -740,6 +774,7 @@ foreach ($storeKey in $StoreDefaults.Keys) {
             )
             $photoAlertsToSend.Add(@{ StoreKey = $storeKey; StoreName = $cfg.Name; Url = $finalUrl; Caption = $nbeCaption })
             $verifiedAlertsSent.Add("Full Match (NBE): $($cfg.Name) ($priceFmt EGP, $($nbeMatchedOffer.tenure)M)")
+            $perfectDealCallItems.Add("$($cfg.Name) at $([int]$finalPrice) pounds with NBE $($nbeMatchedOffer.tenure) months zero fees, $([Math]::Round($nbeMatchedOffer.monthly)) pounds per month")
         }
     }
 
@@ -848,6 +883,11 @@ foreach ($pa in $photoAlertsToSend) {
 if ($alertsToSend.Count -gt 0) {
     $combined = ($alertsToSend -join "`n`n---`n`n")
     $null = Send-VerifiedTelegram -MessageHtml $combined
+}
+
+if ($perfectDealCallItems.Count -gt 0) {
+    $callText = "Perfect PS5 deal found! " + ($perfectDealCallItems -join ". Also ") + ". Open your PS5 Telegram chat now."
+    $null = Invoke-CallMeBotAlert -MessageText $callText
 }
 
 function New-SortedUniqueList {

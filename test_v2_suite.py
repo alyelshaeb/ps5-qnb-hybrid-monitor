@@ -1,9 +1,11 @@
-"""Verification suite for PS5, QNB & NBE V2.7 (all 18 cases)."""
+"""Verification suite for PS5, QNB & NBE V2.8 (all 19 cases)."""
 
 from __future__ import annotations
 
 import copy
+import os
 from datetime import datetime, timezone
+from urllib.parse import parse_qs, urlparse
 
 from bs4 import BeautifulSoup
 
@@ -554,7 +556,27 @@ def main() -> None:
     assert monitor.compute_state_changes(nbe_prev_off, nbe_state_off, "2026-12-01") == []
 
     print("[PASS] Case 18: NBE table parsing, Nov expiry pruning, Dubai Phone 18M fee guard & one-switch reversibility")
-    print("ALL 18 V2.7 VERIFICATION CASES PASSED.")
+
+    # Case 19: CallMeBot direct-hit voice alert URL builder, truncation & safe no-op when unconfigured
+    long_msg = "Perfect   PS5   deal! " + ("Dubai Phone at 51999 pounds with QNB 24 months zero fees. " * 10)
+    call_url = monitor.build_callmebot_url("@Aly_Elshaeb", long_msg)
+    assert call_url.startswith("https://api.callmebot.com/start.php?")
+    assert "user=%40Aly_Elshaeb" in call_url
+    assert "lang=en-US-Standard-B" in call_url
+    assert "rpt=2" in call_url
+    assert "cc=no" in call_url
+    parsed_qs = parse_qs(urlparse(call_url).query)
+    spoken_text = parsed_qs["text"][0]
+    assert len(spoken_text) <= 240 and spoken_text.endswith("...") and "   " not in spoken_text
+
+    prev_cmb = os.environ.pop("CALLMEBOT_USER", None)
+    try:
+        assert monitor.send_callmebot_voice_alert("test call") is False
+    finally:
+        if prev_cmb is not None:
+            os.environ["CALLMEBOT_USER"] = prev_cmb
+    print("[PASS] Case 19: CallMeBot voice call URL formatting, 240-char limit & safe unconfigured guard")
+    print("ALL 19 V2.8 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":
