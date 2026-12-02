@@ -281,21 +281,21 @@
     ]
   },
   "consecutive_store_failures": {
-    "dubai_phone": 15,
+    "dubai_phone": 16,
     "vodafone_egypt": 0,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
-    "amazon_eg": 1,
-    "noon_eg": 14,
+    "amazon_eg": 2,
+    "noon_eg": 15,
     "cairo_sales": 0,
     "games2egypt": 0,
-    "games_world_eg": 14,
+    "games_world_eg": 15,
     "elghazawy": 0,
     "raneen": 0,
     "miami_center": 0,
-    "carrefour_eg": 14
+    "carrefour_eg": 15
   },
   "store_failure_alerted_date": {
     "amazon_eg": "2026-11-30",
@@ -305,22 +305,22 @@
     "dubai_phone": "2026-12-02",
     "carrefour_eg": "2026-12-02"
   },
-  "previous_check_timestamp": "2026-12-02T12:50:51Z",
+  "previous_check_timestamp": "2026-12-02T13:20:58Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-02T13:28:10Z",
+    "audited_at_utc": "2026-12-02T13:58:51Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
       "dubai_phone",
-      "games2egypt"
+      "games2egypt",
+      "vodafone_egypt"
     ],
     "corrections_made": [
       "Dubai Phone: Phase 2 hit block during re-verify; kept previous verified status",
-      "Amazon Egypt: Phase 2 hit block during re-verify; kept previous verified status",
       "Noon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
@@ -334,5 +334,5 @@
   },
   "last_laptop_heartbeat": "2026-12-02T05:11:05Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-02T13:20:58Z"
+  "last_run_timestamp": "2026-12-02T13:50:49Z"
 }
