@@ -3,8 +3,8 @@
   "consecutive_degraded_runs": 0,
   "last_health_alert_date": null,
   "telegram_last_update_id": 976413512,
-  "pending_github_alert": false,
-  "last_github_alert_summary": null,
+  "pending_github_alert": true,
+  "last_github_alert_summary": "New Dec 2026 NBE offer at Dubai Phone (24M); Early stock at Noon Egypt (48,500 EGP, waiting for QNB/NBE 18/24M)",
   "seen_offers": {
     "qnb_dec_2026_18_24m": [],
     "qnb_nov_2026_18_24m": [],
@@ -69,10 +69,10 @@
       "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
       "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
     ],
-    "nbe_dec_2026_18_24m": [],
-    "nbe_dec_2026_non_qualifying": [
-      "dubai_phone:2026-12-31:6"
+    "nbe_dec_2026_18_24m": [
+      "dubai_phone:2026-12-31:24"
     ],
+    "nbe_dec_2026_non_qualifying": [],
     "nbe_news_alerts": [],
     "nbe_page_hashes": {}
   },
@@ -156,14 +156,14 @@
     },
     "noon_eg": {
       "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
-      "price_egp": 50999.0,
-      "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
+      "price_egp": 48500.0,
+      "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/",
       "lowest_seen_price_egp": 46882.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": true,
       "last_alerted_key": null,
       "nbe_last_alerted_key": null,
-      "early_stock_alerted_key": "noon_eg:50999"
+      "early_stock_alerted_key": "noon_eg:48500"
     },
     "cairo_sales": {
       "model": "No PS5 Slim Disc 1TB listed",
@@ -295,7 +295,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 6,
+    "vodafone_egypt": 7,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -318,13 +318,16 @@
     "dubai_phone": "2026-12-02",
     "carrefour_eg": "2026-12-02"
   },
-  "previous_check_timestamp": "2026-12-03T14:21:26Z",
+  "previous_check_timestamp": "2026-12-03T15:03:01Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "Noon Egypt: price changed from 50,999 EGP to 48,500 EGP",
+    "NBE 24M offer active at Dubai Phone (until Dec 31)"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-03T15:06:38Z",
+    "audited_at_utc": "2026-12-03T15:25:25Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
@@ -336,9 +339,11 @@
       "games_world_eg",
       "vodafone_egypt"
     ],
-    "new_ads_found": []
+    "new_ads_found": [
+      "Noon Egypt: https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/"
+    ]
   },
   "last_laptop_heartbeat": "2026-12-02T23:57:35Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-03T15:03:01Z"
+  "last_run_timestamp": "2026-12-03T15:21:09Z"
 }
