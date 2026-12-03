@@ -431,6 +431,13 @@ function Format-V2FullStatusHtml {
         "raneen"         = "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white"
         "miami_center"   = "https://miamicenters.com/product-category/gameconsoles/playstation/"
         "carrefour_eg"   = "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim"
+        "el_hoda_tel"    = "https://elhodatell.com/product/sony-playstation-5-cd-edition-%d8%af%d9%88%d9%84%d9%8a/"
+        "rizkalla"       = "https://riz.shop/en/search?q=playstation+5"
+        "sharaf_dg"      = "https://egypt.sharafdg.com/product/sony-playstation-5-slim-console-blu-ray-edition-1tp-white/"
+        "al_sheikh"      = "https://alsheikhstores.com/products/sony-playstation-5-storage-1tb-with-cd-slim-standard-edition"
+        "elaraby"        = "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016"
+        "cairo_cart"     = "https://cairocart.com/en/catalogsearch/result/?q=playstation+5"
+        "ehab_center"    = "https://ehabcenter.com/ar/product/%D8%B3%D9%88%D9%86%D9%8A-%D8%A8%D9%84%D8%A7%D9%8A%D8%B3%D8%AA%D9%8A%D8%B4%D9%86-5-%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-%D8%B3%D9%84%D9%8A%D9%85-%D9%85%D8%B9-%D8%B6%D9%85%D8%A7%D9%86-12-%D8%B4%D9%87%D8%B1-i/"
     }
     $storeOrder = [ordered]@{
         "btech"          = "B.TECH"
@@ -448,6 +455,13 @@ function Format-V2FullStatusHtml {
         "raneen"         = "Raneen"
         "miami_center"   = "Miami Center"
         "carrefour_eg"   = "Carrefour Egypt"
+        "el_hoda_tel"    = "El-Hoda Tel"
+        "rizkalla"       = "Rizkalla"
+        "sharaf_dg"      = "Sharaf DG Egypt"
+        "al_sheikh"      = "Al Sheikh Stores"
+        "elaraby"        = "El Araby Group"
+        "cairo_cart"     = "Cairo Cart"
+        "ehab_center"    = "Ehab Center"
     }
     $qnbOrder = [ordered]@{
         "dubai_phone"      = "Dubai Phone"
@@ -468,6 +482,13 @@ function Format-V2FullStatusHtml {
         "carrefour_eg"     = "Carrefour Egypt"
         "abdelaziz_stores" = "Abdelaziz Stores"
         "mobilaty"         = "Mobilaty"
+        "el_hoda_tel"      = "El-Hoda Tel"
+        "rizkalla"         = "Rizkalla"
+        "sharaf_dg"        = "Sharaf DG Egypt"
+        "al_sheikh"        = "Al Sheikh Stores"
+        "elaraby"          = "El Araby Group"
+        "cairo_cart"       = "Cairo Cart"
+        "ehab_center"      = "Ehab Center"
     }
 
     $nbeOn = $EnableNbe -or ($StateObj -and $StateObj.PSObject.Properties["nbe_enabled"] -and $StateObj.nbe_enabled -eq $true)
@@ -499,25 +520,11 @@ function Format-V2FullStatusHtml {
 
     $lines = New-Object System.Collections.Generic.List[string]
     if ($nbeOn) {
-        $lines.Add("<b>Current PS5 &amp; Bank Status (QNB + NBE)</b>")
+        $lines.Add("<b>Current PS5 &amp; Bank Status (NBE + QNB)</b>")
     } else {
         $lines.Add("<b>Current PS5 &amp; QNB Status</b>")
     }
     $lines.Add("<b>Last Checked:</b> $(Escape-HtmlText $lastTimeText) ($(Escape-HtmlText $sourceText))")
-    $lines.Add("")
-    $lines.Add("<b>Active QNB 18/24M Offers Today:</b>")
-
-    $activeCount = 0
-    foreach ($k in $qnbOrder.Keys) {
-        if (-not $qualMap.Contains($k)) { continue }
-        $activeCount += 1
-        $o = $qualMap[$k]
-        $tStr = ($o.Tenures -split ",") -join "/"
-        $expStr = Format-OfferExpiryShort $o.Expiry
-        $untilPart = if ($expStr -eq "Active") { "active" } else { "until $expStr" }
-        $lines.Add("$(Escape-HtmlText $qnbOrder[$k]) (${tStr}M $(Escape-HtmlText $untilPart))")
-    }
-    if ($activeCount -eq 0) { $lines.Add("None today") }
 
     if ($nbeOn) {
         $lines.Add("")
@@ -534,6 +541,21 @@ function Format-V2FullStatusHtml {
         }
         if ($nbeActiveCount -eq 0) { $lines.Add("None today") }
     }
+
+    $lines.Add("")
+    $lines.Add("<b>Active QNB 18/24M Offers Today:</b>")
+
+    $activeCount = 0
+    foreach ($k in $qnbOrder.Keys) {
+        if (-not $qualMap.Contains($k)) { continue }
+        $activeCount += 1
+        $o = $qualMap[$k]
+        $tStr = ($o.Tenures -split ",") -join "/"
+        $expStr = Format-OfferExpiryShort $o.Expiry
+        $untilPart = if ($expStr -eq "Active") { "active" } else { "until $expStr" }
+        $lines.Add("$(Escape-HtmlText $qnbOrder[$k]) (${tStr}M $(Escape-HtmlText $untilPart))")
+    }
+    if ($activeCount -eq 0) { $lines.Add("None today") }
 
     $lines.Add("")
     $lines.Add("<b>Hourly Check:</b>")
@@ -623,7 +645,7 @@ function Format-V2FullStatusHtml {
                 $tStr = ($nbeNqMap[$k].Tenures -split ",") -join "/"
                 $nbePart = "NBE: ${tStr}M only"
             }
-            $lines.Add("<i>($(Escape-HtmlText $qPart) | $(Escape-HtmlText $nbePart))</i>")
+            $lines.Add("<i>($(Escape-HtmlText $nbePart) | $(Escape-HtmlText $qPart))</i>")
         } else {
             $lines.Add("<i>($(Escape-HtmlText $qPart))</i>")
         }
@@ -674,7 +696,7 @@ function Format-V2FullStatusHtml {
         if ($blockedList.Count -gt 0) {
             $lines.Add("<i>Double-checked by Phase 2 (online blocked: $(Escape-HtmlText ($blockedList -join ', ')) — kept last confirmed status)</i>")
         } else {
-            $lines.Add("<i>Double-checked by Phase 2 (all 15 stores verified)</i>")
+            $lines.Add("<i>Double-checked by Phase 2 (all 22 stores verified)</i>")
         }
     }
     return ($lines -join "`n")
@@ -785,6 +807,13 @@ function Get-StateChanges {
         "raneen"         = "Raneen"
         "miami_center"   = "Miami Center"
         "carrefour_eg"   = "Carrefour Egypt"
+        "el_hoda_tel"    = "El-Hoda Tel"
+        "rizkalla"       = "Rizkalla"
+        "sharaf_dg"      = "Sharaf DG Egypt"
+        "al_sheikh"      = "Al Sheikh Stores"
+        "elaraby"        = "El Araby Group"
+        "cairo_cart"     = "Cairo Cart"
+        "ehab_center"    = "Ehab Center"
     }
 
     foreach ($k in $storeOrder.Keys) {
@@ -814,16 +843,16 @@ function Get-StateChanges {
     }
 
     $qnbOrder = [ordered]@{
-        "dubai_phone"    = "Dubai Phone"
-        "vodafone_egypt" = "Vodafone Egypt"
-        "2b_egypt"       = "2B Egypt"
-        "dream_2000"     = "Dream 2000"
-        "btech"          = "B.TECH"
-        "amazon_eg"      = "Amazon Egypt"
-        "noon_eg"        = "Noon Egypt"
-        "raya"           = "Raya Shop"
-        "cairo_sales"    = "Cairo Sales"
-        "games2egypt"    = "Games2Egypt"
+        "dubai_phone"      = "Dubai Phone"
+        "vodafone_egypt"   = "Vodafone Egypt"
+        "2b_egypt"         = "2B Egypt"
+        "dream_2000"       = "Dream 2000"
+        "btech"            = "B.TECH"
+        "amazon_eg"        = "Amazon Egypt"
+        "noon_eg"          = "Noon Egypt"
+        "raya"             = "Raya Shop"
+        "cairo_sales"      = "Cairo Sales"
+        "games2egypt"      = "Games2Egypt"
         "games_world_eg"   = "Games World Egypt"
         "elghazawy"        = "Elghazawy"
         "switch_plus"      = "Switch Plus"
@@ -832,6 +861,13 @@ function Get-StateChanges {
         "carrefour_eg"     = "Carrefour Egypt"
         "abdelaziz_stores" = "Abdelaziz Stores"
         "mobilaty"         = "Mobilaty"
+        "el_hoda_tel"      = "El-Hoda Tel"
+        "rizkalla"         = "Rizkalla"
+        "sharaf_dg"        = "Sharaf DG Egypt"
+        "al_sheikh"        = "Al Sheikh Stores"
+        "elaraby"          = "El Araby Group"
+        "cairo_cart"       = "Cairo Cart"
+        "ehab_center"      = "Ehab Center"
     }
     $prevQ = Get-ActiveQnbMap -StateObj $Prev -TodayCairo $TodayCairo
     $currQ = Get-ActiveQnbMap -StateObj $Curr -TodayCairo $TodayCairo
@@ -1011,7 +1047,7 @@ try {
             exit 1
         }
 
-        Write-Log "Step 2: Capturing live home-IP snapshot of QNB, store bank pages, and all 15 stores..."
+        Write-Log "Step 2: Capturing live home-IP snapshot of NBE, QNB, store bank pages, and all 22 stores..."
         $SnapshotScript = Join-Path $RepoRoot "fetch_local_snapshot.ps1"
         if (Test-Path $SnapshotScript) {
             $snapExit = Invoke-Native -FilePath "powershell.exe" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $SnapshotScript) -LogPrefix "snapshot"
@@ -1084,7 +1120,8 @@ try {
         $requiredStores = @(
             "btech", "amazon_eg", "noon_eg", "dubai_phone", "vodafone_egypt", "2b_egypt",
             "dream_2000", "raya", "cairo_sales", "games2egypt", "games_world_eg", "elghazawy",
-            "raneen", "miami_center", "carrefour_eg"
+            "raneen", "miami_center", "carrefour_eg", "el_hoda_tel", "rizkalla", "sharaf_dg",
+            "al_sheikh", "elaraby", "cairo_cart", "ehab_center"
         )
         $sanityOk = $true
         foreach ($rk in $requiredStores) {

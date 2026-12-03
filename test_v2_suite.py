@@ -375,7 +375,7 @@ def main() -> None:
     assert "<i>Double-checked by Phase 2 (online blocked: Amazon Egypt — kept last confirmed status)</i>" in full_12_blocked
     s12["last_audit"] = {"phase2_passed": True, "blocked_stores": []}
     full_12_clean = monitor.format_status_message(s12, force_full=True, now=nov30_utc)
-    assert "<i>Double-checked by Phase 2 (all 15 stores verified)</i>" in full_12_clean
+    assert "<i>Double-checked by Phase 2 (all 22 stores verified)</i>" in full_12_clean
     print("[PASS] Case 12: Phase 2 audit line in full message while preserving compact 3-line message")
 
     # Case 13: Games2Egypt 38699 footer trap & explicit OutOfStock + Notify me rejection vs real Alexandria pickup
@@ -542,7 +542,7 @@ def main() -> None:
     nbe_state_on["seen_stock"]["dubai_phone"]["in_stock"] = True
     nbe_state_on["seen_stock"]["dubai_phone"]["price_egp"] = 51999
     nbe_msg_on = monitor.format_status_message(nbe_state_on, force_full=True, now=datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc))
-    assert "Current PS5 &amp; Bank Status (QNB + NBE)" in nbe_msg_on
+    assert "Current PS5 &amp; Bank Status (NBE + QNB)" in nbe_msg_on
     assert "Active NBE 18/24M Offers Today:" in nbe_msg_on
     assert "Dubai Phone (18M until Dec 31)" in nbe_msg_on
     assert "2,889 EGP/mo (NBE, 18M)" in nbe_msg_on
@@ -1109,7 +1109,7 @@ def main() -> None:
 
     # Empty/non-matching NBE portal rows should return empty hash "" (never empty-string SHA256)
     _, _, empty_nbe_hash = monitor.parse_nbe_portal_table_html(
-        "<html><body><table><tr><td>Rizkalla</td><td>3% discount</td></tr></table></body></html>",
+        "<html><body><table><tr><td>Bose</td><td>3% discount</td></tr></table></body></html>",
         "https://www.nbe.com.eg/test",
         monitor.date(2026, 12, 2),
     )
@@ -1130,12 +1130,63 @@ def main() -> None:
     assert "run_marker.json" in retry_src_31 and "retry_state.json" in retry_src_31
     assert "local_check.lock" in retry_src_31 and "run_local_check.ps1" in retry_src_31
     assert "[STEP] Checking QNB bank flyers" in mon_src_31
-    assert "[STEP] Checking all 15 target stores" in mon_src_31
+    assert "[STEP] Checking all 22 target stores" in mon_src_31
     assert "[STEP] Running Phase 2 independent verification audit" in mon_src_31
     assert "_BLOCKED_ASSET_URL_RE" in mon_src_31 and "unroute_all" in mon_src_31
     print("[PASS] Case 31: 10m retry watchdog, streaming logs, step markers & native interrupt audit")
 
-    print("ALL 31 V3.1 VERIFICATION CASES PASSED.")
+    # Case 32: V3.2 Full NBE/QNB audit grid (22 stores), NBE Primary priority & under-3K fee-inclusive plan selector
+    assert len(monitor.TARGET_STORES) == 22, f"Expected 22 stores, got {len(monitor.TARGET_STORES)}"
+    assert len(monitor.STORE_DISPLAY_ORDER) == 22
+    assert monitor.PRIMARY_BANK == "NBE"
+    for new_k in ("el_hoda_tel", "rizkalla", "sharaf_dg", "al_sheikh", "elaraby", "cairo_cart", "ehab_center"):
+        assert new_k in monitor.TARGET_STORES, f"Missing audited store: {new_k}"
+        assert new_k in dict(monitor.QNB_DISPLAY_ORDER)
+    assert monitor.resolve_nbe_merchant_key("El-Hoda Tel") == "el_hoda_tel"
+    assert monitor.resolve_nbe_merchant_key("Rizkalla") == "rizkalla"
+    assert monitor.resolve_nbe_merchant_key("Sharaf DG") == "sharaf_dg"
+    assert monitor.resolve_nbe_merchant_key("El Araby Group") == "elaraby"
+    assert monitor.resolve_nbe_merchant_key("Ehab Group") is None  # headset/accessories only, no PS5 console
+    assert monitor.resolve_nbe_merchant_key("Ehab Center") == "ehab_center"
+    assert "enGeideaInstallments" in monitor.QNB_PDF_LABELS
+    assert "nbe_installments_dir" in monitor.NBE_PORTAL_PAGES
+
+    # Under 3,000 EGP/mo selector: standard fee plan under 3K succeeds when Triple Zero isn't available; Triple Zero wins if present
+    eff_noon_24 = monitor.calculate_effective_monthly(45490.0, 24, 0.22)
+    assert eff_noon_24 < 3000.0 and abs(eff_noon_24 - 2312.41) < 0.05
+    best_fee_plan = monitor.choose_under_3k_plan(
+        45490.0,
+        [
+            {"bank": "NBE", "tenure": 12, "fee_rate": 0.1495, "is_triple_zero": False},
+            {"bank": "NBE", "tenure": 24, "fee_rate": 0.2616, "is_triple_zero": False},
+            {"bank": "NBE", "tenure": 36, "fee_rate": 0.3540, "is_triple_zero": False},
+        ],
+    )
+    assert best_fee_plan is not None and best_fee_plan["tenure"] == 24 and best_fee_plan["monthly"] < 3000.0
+    tz_wins = monitor.choose_under_3k_plan(
+        45490.0,
+        [
+            {"bank": "NBE", "tenure": 24, "fee_rate": 0.2616, "is_triple_zero": False},
+            {"bank": "NBE", "tenure": 18, "fee_rate": 0.0, "is_triple_zero": True},
+        ],
+    )
+    assert tz_wins is not None and tz_wins["is_triple_zero"] is True and tz_wins["tenure"] == 18
+
+    # NBE appears BEFORE QNB in status output when nbe_enabled=True
+    nbe_idx = nbe_msg_on.index("Active NBE 18/24M Offers Today:")
+    qnb_idx = nbe_msg_on.index("Active QNB 18/24M Offers Today:")
+    assert nbe_idx < qnb_idx, "NBE (Primary) must appear before QNB (Secondary)"
+    assert "(NBE:" in nbe_msg_on and "| QNB:" in nbe_msg_on
+    assert "Under 3,000 EGP/mo Options (NBE Standard Installment):" in nbe_msg_on
+
+    wk_32 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    ps1_32 = (Path(monitor.__file__).resolve().parent / "run_local_check.ps1").read_text(encoding="utf-8")
+    assert "all 22 stores verified" in wk_32 and "all 22 stores and bank offers right now" in wk_32
+    assert "NBE + QNB" in wk_32 and "NBE_STANDARD_COMMISSION_RATES" in wk_32
+    assert "all 22 stores verified" in ps1_32 and '"ehab_center"' in ps1_32
+    print("[PASS] Case 32: 22-store audit grid, NBE primary priority, Geidea/Installments portal & under-3K fee selector")
+
+    print("ALL 32 V3.2 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

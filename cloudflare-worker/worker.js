@@ -14,6 +14,13 @@ const STORE_ORDER = [
   ["raneen", "Raneen"],
   ["miami_center", "Miami Center"],
   ["carrefour_eg", "Carrefour Egypt"],
+  ["el_hoda_tel", "El-Hoda Tel"],
+  ["rizkalla", "Rizkalla"],
+  ["sharaf_dg", "Sharaf DG Egypt"],
+  ["al_sheikh", "Al Sheikh Stores"],
+  ["elaraby", "El Araby Group"],
+  ["cairo_cart", "Cairo Cart"],
+  ["ehab_center", "Ehab Center"],
 ];
 
 const QNB_DISPLAY_ORDER = [
@@ -35,6 +42,13 @@ const QNB_DISPLAY_ORDER = [
   ["carrefour_eg", "Carrefour Egypt"],
   ["abdelaziz_stores", "Abdelaziz Stores"],
   ["mobilaty", "Mobilaty"],
+  ["el_hoda_tel", "El-Hoda Tel"],
+  ["rizkalla", "Rizkalla"],
+  ["sharaf_dg", "Sharaf DG Egypt"],
+  ["al_sheikh", "Al Sheikh Stores"],
+  ["elaraby", "El Araby Group"],
+  ["cairo_cart", "Cairo Cart"],
+  ["ehab_center", "Ehab Center"],
 ];
 
 const STORE_DEFAULT_URLS = {
@@ -53,7 +67,21 @@ const STORE_DEFAULT_URLS = {
   raneen: "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white",
   miami_center: "https://miamicenters.com/product-category/gameconsoles/playstation/",
   carrefour_eg: "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim",
+  el_hoda_tel: "https://elhodatell.com/product/sony-playstation-5-cd-edition-%d8%af%d9%88%d9%84%d9%8a/",
+  rizkalla: "https://riz.shop/en/search?q=playstation+5",
+  sharaf_dg: "https://egypt.sharafdg.com/product/sony-playstation-5-slim-console-blu-ray-edition-1tp-white/",
+  al_sheikh: "https://alsheikhstores.com/products/sony-playstation-5-storage-1tb-with-cd-slim-standard-edition",
+  elaraby: "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
+  cairo_cart: "https://cairocart.com/en/catalogsearch/result/?q=playstation+5",
+  ehab_center: "https://ehabcenter.com/ar/product/%D8%B3%D9%88%D9%86%D9%8A-%D8%A8%D9%84%D8%A7%D9%8A%D8%B3%D8%AA%D9%8A%D8%B4%D9%86-5-%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-%D8%B3%D9%84%D9%8A%D9%85-%D9%85%D8%B9-%D8%B6%D9%85%D8%A7%D9%86-12-%D8%B4%D9%87%D8%B1-i/",
 };
+
+const NBE_STANDARD_COMMISSION_RATES = [
+  [18, 0.2083],
+  [24, 0.2616],
+  [30, 0.31],
+  [36, 0.354],
+];
 
 const INLINE_BUTTONS = {
   inline_keyboard: [
@@ -250,7 +278,7 @@ function formatShortNoChangeHtml(state) {
   const lastTimeText = formatCairoTimestamp(state?.last_run_timestamp, false);
   const sourceText = state?.last_run_source === "laptop" ? "Laptop" : "Online Backup";
   const title = nbeEnabled
-    ? "<b>Current PS5 &amp; Bank Status (QNB + NBE)</b>"
+    ? "<b>Current PS5 &amp; Bank Status (NBE + QNB)</b>"
     : "<b>Current PS5 &amp; QNB Status</b>";
   return [
     title,
@@ -270,28 +298,12 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
     : { qualifying: new Map(), nonQualifying: new Map() };
 
   const lines = [
-    nbeEnabled ? "<b>Current PS5 &amp; Bank Status (QNB + NBE)</b>" : "<b>Current PS5 &amp; QNB Status</b>",
+    nbeEnabled ? "<b>Current PS5 &amp; Bank Status (NBE + QNB)</b>" : "<b>Current PS5 &amp; QNB Status</b>",
     `<b>Last Checked:</b> ${escapeHtml(lastTimeText)} (${escapeHtml(sourceText)})`,
     "",
-    "<b>Active QNB 18/24M Offers Today:</b>",
   ];
 
-  let activeCount = 0;
-  for (const [key, label] of QNB_DISPLAY_ORDER) {
-    const offer = qualifying.get(key);
-    if (!offer) continue;
-    activeCount += 1;
-    const tenuresStr = offer.tenures.join("/");
-    const expStr = formatExpiryShort(offer.expiry);
-    const untilPart = expStr === "Active" ? "active" : `until ${expStr}`;
-    lines.push(`${escapeHtml(label)} (${tenuresStr}M ${escapeHtml(untilPart)})`);
-  }
-  if (activeCount === 0) {
-    lines.push("None today");
-  }
-
   if (nbeEnabled) {
-    lines.push("");
     lines.push("<b>Active NBE 18/24M Offers Today:</b>");
     let nbeActiveCount = 0;
     for (const [key, label] of QNB_DISPLAY_ORDER) {
@@ -306,6 +318,22 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
     if (nbeActiveCount === 0) {
       lines.push("None today");
     }
+    lines.push("");
+  }
+
+  lines.push("<b>Active QNB 18/24M Offers Today:</b>");
+  let activeCount = 0;
+  for (const [key, label] of QNB_DISPLAY_ORDER) {
+    const offer = qualifying.get(key);
+    if (!offer) continue;
+    activeCount += 1;
+    const tenuresStr = offer.tenures.join("/");
+    const expStr = formatExpiryShort(offer.expiry);
+    const untilPart = expStr === "Active" ? "active" : `until ${expStr}`;
+    lines.push(`${escapeHtml(label)} (${tenuresStr}M ${escapeHtml(untilPart)})`);
+  }
+  if (activeCount === 0) {
+    lines.push("None today");
   }
 
   lines.push("");
@@ -313,6 +341,7 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
 
   const stock = state?.seen_stock || {};
   const matches = [];
+  const nbeStdUnder3k = [];
 
   for (const [key, label] of STORE_ORDER) {
     const entry = stock[key];
@@ -365,23 +394,6 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
       qPart = `QNB: ${nqOffer.tenures.join("/")}M only`;
     }
 
-    if (inStock && price !== null && price !== undefined && Number(price) >= 30000 && qOffer) {
-      const numericPrice = Number(price);
-      for (const tenure of [24, 18]) {
-        if (qOffer.tenures.includes(tenure) && numericPrice / tenure < 3000) {
-          const monthly = Math.round(numericPrice / tenure).toLocaleString("en-US");
-          const tag = nbeEnabled ? `QNB, ${tenure}M` : `${tenure}M`;
-          const matchText = `${escapeHtml(label)} — ${escapeHtml(monthly)} EGP/mo (${tag})`;
-          matches.push(
-            storeUrl
-              ? `<a href="${escapeHtml(storeUrl)}">${matchText}</a> ✅`
-              : `${matchText} ✅`
-          );
-          break;
-        }
-      }
-    }
-
     if (nbeEnabled) {
       const nOffer = nbeMaps.qualifying.get(key);
       const nNqOffer = nbeMaps.nonQualifying.get(key);
@@ -394,7 +406,7 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
       } else if (nNqOffer) {
         nPart = `NBE: ${nNqOffer.tenures.join("/")}M only`;
       }
-      lines.push(`<i>(${escapeHtml(qPart)} | ${escapeHtml(nPart)})</i>`);
+      lines.push(`<i>(${escapeHtml(nPart)} | ${escapeHtml(qPart)})</i>`);
 
       if (inStock && price !== null && price !== undefined && Number(price) >= 30000 && nOffer) {
         const numericPrice = Number(price);
@@ -411,8 +423,40 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
           }
         }
       }
+      if (inStock && price !== null && price !== undefined && Number(price) >= 30000) {
+        const numericPrice = Number(price);
+        for (const [tenure, feeRate] of NBE_STANDARD_COMMISSION_RATES) {
+          const eff = (numericPrice * (1 + feeRate)) / tenure;
+          if (eff < 3000) {
+            const monthlyStr = Math.round(eff).toLocaleString("en-US");
+            const stdTxt = `${escapeHtml(label)} — ~${escapeHtml(monthlyStr)} EGP/mo (NBE Standard ${tenure}M incl. fee)`;
+            nbeStdUnder3k.push([
+              eff,
+              storeUrl ? `<a href="${escapeHtml(storeUrl)}">${stdTxt}</a>` : stdTxt,
+            ]);
+            break;
+          }
+        }
+      }
     } else {
       lines.push(`<i>(${escapeHtml(qPart)})</i>`);
+    }
+
+    if (inStock && price !== null && price !== undefined && Number(price) >= 30000 && qOffer) {
+      const numericPrice = Number(price);
+      for (const tenure of [24, 18]) {
+        if (qOffer.tenures.includes(tenure) && numericPrice / tenure < 3000) {
+          const monthly = Math.round(numericPrice / tenure).toLocaleString("en-US");
+          const tag = nbeEnabled ? `QNB, ${tenure}M` : `${tenure}M`;
+          const matchText = `${escapeHtml(label)} — ${escapeHtml(monthly)} EGP/mo (${tag})`;
+          matches.push(
+            storeUrl
+              ? `<a href="${escapeHtml(storeUrl)}">${matchText}</a> ✅`
+              : `${matchText} ✅`
+          );
+          break;
+        }
+      }
     }
   }
 
@@ -441,6 +485,15 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
     lines.push("Not yet❌");
   }
 
+  if (nbeEnabled && nbeStdUnder3k.length > 0) {
+    nbeStdUnder3k.sort((a, b) => a[0] - b[0]);
+    lines.push("");
+    lines.push("<b>Under 3,000 EGP/mo Options (NBE Standard Installment):</b>");
+    for (const [, stdTxt] of nbeStdUnder3k.slice(0, 5)) {
+      lines.push(`- ${stdTxt}`);
+    }
+  }
+
   const extraPromos = Array.isArray(state?.seen_offers?.extra_egypt_promos)
     ? state.seen_offers.extra_egypt_promos
     : [];
@@ -466,7 +519,7 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
         `<i>Double-checked by Phase 2 (online blocked: ${escapeHtml(blockedNames.join(", "))} — kept last confirmed status)</i>`
       );
     } else {
-      lines.push("<i>Double-checked by Phase 2 (all 15 stores verified)</i>");
+      lines.push("<i>Double-checked by Phase 2 (all 22 stores verified)</i>");
     }
   }
 
@@ -512,7 +565,7 @@ async function handleTelegramCommand(env, cmd) {
   if (cmd === "check" || cmd === "/check") {
     await sendTelegram(
       env,
-      "Got it! Starting a fresh online check of all 15 stores and bank offers right now — I'll message you back as soon as it finishes (usually 2–4 minutes)."
+      "Got it! Starting a fresh online check of all 22 stores and bank offers right now — I'll message you back as soon as it finishes (usually 2–4 minutes)."
     );
     const res = await dispatchGitHubWorkflow(env, { force: true, notifyStatus: true });
     if (!res.ok) {

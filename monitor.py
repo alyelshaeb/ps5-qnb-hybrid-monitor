@@ -62,6 +62,16 @@ def is_nbe_enabled() -> bool:
 HEARTBEAT_MAX_AGE = timedelta(minutes=70)
 HEALTH_GAP_MAX = timedelta(hours=2)
 MAX_MONTHLY_EGP = 3000.0
+PRIMARY_BANK = "NBE"
+# Official NBE Credit Card Installment ("Loan on Phone" / Al Ahly Net 31% p.a.) total flat commission rates
+NBE_STANDARD_COMMISSION_RATES: dict[int, float] = {
+    6: 0.0845,
+    12: 0.1495,
+    18: 0.2083,
+    24: 0.2616,
+    30: 0.3100,
+    36: 0.3540,
+}
 EARLY_STOCK_MAX_EGP = 54000.0
 PRICE_DROP_THRESHOLD_EGP = 2000.0
 CAIRO_TZ = timezone(timedelta(hours=2))
@@ -147,10 +157,15 @@ QNB_MERCHANTS = {
         "name": "Mobilaty",
         "pdf_url": "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enMobilaty",
     },
+    "elaraby": {
+        "name": "El Araby Group",
+        "pdf_url": "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enelaraby",
+    },
 }
 
 QNB_PDF_LABELS = {
     "enfreeinstallment": "QNB Free Installment Summary",
+    "enGeideaInstallments": "QNB Geidea POS Installments",
     "envodaf": "Vodafone Egypt",
     "endubaiphone": "Dubai Phone",
     "endream2000": "Dream 2000",
@@ -162,6 +177,7 @@ QNB_PDF_LABELS = {
     "enSwitchPlus": "Switch Plus",
     "enraneenn": "Raneen",
     "enpaymo": "QNB & Paymob (Miami Center & Partners)",
+    "enelaraby": "El Araby Group",
     "enabdelazizstores": "Abdelaziz Stores",
     "enMobilaty": "Mobilaty",
 }
@@ -308,6 +324,69 @@ TARGET_STORES = {
         ],
         "slow_site": False,
     },
+    "el_hoda_tel": {
+        "name": "El-Hoda Tel",
+        "direct_url": "https://elhodatell.com/product/sony-playstation-5-cd-edition-%d8%af%d9%88%d9%84%d9%8a/",
+        "search_url": "https://elhodatell.com/?s=playstation+5&post_type=product",
+        "search_urls": [
+            "https://elhodatell.com/?s=playstation+5&post_type=product",
+        ],
+        "slow_site": False,
+    },
+    "rizkalla": {
+        "name": "Rizkalla",
+        "direct_url": None,
+        "search_url": "https://riz.shop/en/search?q=playstation+5",
+        "search_urls": [
+            "https://riz.shop/en/search?q=playstation+5",
+        ],
+        "slow_site": False,
+    },
+    "sharaf_dg": {
+        "name": "Sharaf DG Egypt",
+        "direct_url": "https://egypt.sharafdg.com/product/sony-playstation-5-slim-console-blu-ray-edition-1tp-white/",
+        "search_url": "https://egypt.sharafdg.com/?q=playstation%205&post_type=product",
+        "search_urls": [
+            "https://egypt.sharafdg.com/?q=playstation%205&post_type=product",
+        ],
+        "slow_site": False,
+    },
+    "al_sheikh": {
+        "name": "Al Sheikh Stores",
+        "direct_url": "https://alsheikhstores.com/products/sony-playstation-5-storage-1tb-with-cd-slim-standard-edition",
+        "search_url": "https://alsheikhstores.com/search?q=playstation+5",
+        "search_urls": [
+            "https://alsheikhstores.com/search?q=playstation+5",
+        ],
+        "slow_site": False,
+    },
+    "elaraby": {
+        "name": "El Araby Group",
+        "direct_url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
+        "search_url": "https://www.elarabygroup.com/en/gaming-and-entertainment/playstation/playstation5",
+        "search_urls": [
+            "https://www.elarabygroup.com/en/gaming-and-entertainment/playstation/playstation5",
+        ],
+        "slow_site": False,
+    },
+    "cairo_cart": {
+        "name": "Cairo Cart",
+        "direct_url": None,
+        "search_url": "https://cairocart.com/en/catalogsearch/result/?q=playstation+5",
+        "search_urls": [
+            "https://cairocart.com/en/catalogsearch/result/?q=playstation+5",
+        ],
+        "slow_site": False,
+    },
+    "ehab_center": {
+        "name": "Ehab Center",
+        "direct_url": "https://ehabcenter.com/ar/product/%D8%B3%D9%88%D9%86%D9%8A-%D8%A8%D9%84%D8%A7%D9%8A%D8%B3%D8%AA%D9%8A%D8%B4%D9%86-5-%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-%D8%B3%D9%84%D9%8A%D9%85-%D9%85%D8%B9-%D8%B6%D9%85%D8%A7%D9%86-12-%D8%B4%D9%87%D8%B1-i/",
+        "search_url": "https://ehabcenter.com/?s=playstation+5&post_type=product",
+        "search_urls": [
+            "https://ehabcenter.com/?s=playstation+5&post_type=product",
+        ],
+        "slow_site": False,
+    },
 }
 
 STORE_DEFAULT_URLS = {
@@ -326,6 +405,13 @@ STORE_DEFAULT_URLS = {
     "raneen": "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white",
     "miami_center": "https://miamicenters.com/product-category/gameconsoles/playstation/",
     "carrefour_eg": "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim",
+    "el_hoda_tel": "https://elhodatell.com/product/sony-playstation-5-cd-edition-%d8%af%d9%88%d9%84%d9%8a/",
+    "rizkalla": "https://riz.shop/en/search?q=playstation+5",
+    "sharaf_dg": "https://egypt.sharafdg.com/product/sony-playstation-5-slim-console-blu-ray-edition-1tp-white/",
+    "al_sheikh": "https://alsheikhstores.com/products/sony-playstation-5-storage-1tb-with-cd-slim-standard-edition",
+    "elaraby": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
+    "cairo_cart": "https://cairocart.com/en/catalogsearch/result/?q=playstation+5",
+    "ehab_center": "https://ehabcenter.com/ar/product/%D8%B3%D9%88%D9%86%D9%8A-%D8%A8%D9%84%D8%A7%D9%8A%D8%B3%D8%AA%D9%8A%D8%B4%D9%86-5-%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-%D8%B3%D9%84%D9%8A%D9%85-%D9%85%D8%B9-%D8%B6%D9%85%D8%A7%D9%86-12-%D8%B4%D9%87%D8%B1-i/",
 }
 
 STORE_QNB_OFFER_PAGES = {
@@ -367,6 +453,13 @@ STORE_DISPLAY_ORDER = [
     ("raneen", "Raneen"),
     ("miami_center", "Miami Center"),
     ("carrefour_eg", "Carrefour Egypt"),
+    ("el_hoda_tel", "El-Hoda Tel"),
+    ("rizkalla", "Rizkalla"),
+    ("sharaf_dg", "Sharaf DG Egypt"),
+    ("al_sheikh", "Al Sheikh Stores"),
+    ("elaraby", "El Araby Group"),
+    ("cairo_cart", "Cairo Cart"),
+    ("ehab_center", "Ehab Center"),
 ]
 
 QNB_DISPLAY_ORDER = [
@@ -388,12 +481,23 @@ QNB_DISPLAY_ORDER = [
     ("carrefour_eg", "Carrefour Egypt"),
     ("abdelaziz_stores", "Abdelaziz Stores"),
     ("mobilaty", "Mobilaty"),
+    ("el_hoda_tel", "El-Hoda Tel"),
+    ("rizkalla", "Rizkalla"),
+    ("sharaf_dg", "Sharaf DG Egypt"),
+    ("al_sheikh", "Al Sheikh Stores"),
+    ("elaraby", "El Araby Group"),
+    ("cairo_cart", "Cairo Cart"),
+    ("ehab_center", "Ehab Center"),
 ]
 
 NBE_PORTAL_PAGES = {
     "nbe_monthly": {
         "name": "NBE Monthly Offers",
         "url": "https://www.nbe.com.eg/NBE/E/#/EN/ProductCategory?inParams=%7B%22CategoryID%22%3A%22MonthlyOffers%22%7D",
+    },
+    "nbe_installments_dir": {
+        "name": "NBE Ahly Installments Directory",
+        "url": "https://www.nbe.com.eg/NBE/E/#/EN/ProductCategory?inParams=%7B%22CategoryID%22%3A%22installmentoffers%22%7D",
     },
 }
 
@@ -3582,7 +3686,7 @@ def format_status_message(
     ts_str = format_cairo_ts(state.get("last_run_timestamp"), include_cairo_word=False)
     source = "Laptop" if state.get("last_run_source") == "laptop" else "Online Backup"
     header_title = (
-        "<b>Current PS5 &amp; Bank Status (QNB + NBE)</b>"
+        "<b>Current PS5 &amp; Bank Status (NBE + QNB)</b>"
         if nbe_enabled
         else "<b>Current PS5 &amp; QNB Status</b>"
     )
@@ -3605,9 +3709,25 @@ def format_status_message(
         header_title,
         f"<b>Last Checked:</b> {html.escape(ts_str)} ({html.escape(source)})",
         "",
-        "<b>Active QNB 18/24M Offers Today:</b>",
     ]
 
+    if nbe_enabled:
+        lines.append("<b>Active NBE 18/24M Offers Today:</b>")
+        nbe_active_count = 0
+        for store_key, label in QNB_DISPLAY_ORDER:
+            offer = nbe_qual.get(store_key)
+            if not offer:
+                continue
+            nbe_active_count += 1
+            t_str = "/".join(map(str, offer["tenures"]))
+            exp_str = format_expiry_short(offer["expiry"])
+            until_part = "active" if exp_str == "Active" else f"until {exp_str}"
+            lines.append(f"{html.escape(label)} ({t_str}M {html.escape(until_part)})")
+        if nbe_active_count == 0:
+            lines.append("None today")
+        lines.append("")
+
+    lines.append("<b>Active QNB 18/24M Offers Today:</b>")
     active_count = 0
     for store_key, label in QNB_DISPLAY_ORDER:
         offer = qualifying.get(store_key)
@@ -3621,25 +3741,15 @@ def format_status_message(
     if active_count == 0:
         lines.append("None today")
 
-    if nbe_enabled:
-        lines.extend(["", "<b>Active NBE 18/24M Offers Today:</b>"])
-        nbe_active_count = 0
-        for store_key, label in QNB_DISPLAY_ORDER:
-            offer = nbe_qual.get(store_key)
-            if not offer:
-                continue
-            nbe_active_count += 1
-            t_str = "/".join(map(str, offer["tenures"]))
-            exp_str = format_expiry_short(offer["expiry"])
-            until_part = "active" if exp_str == "Active" else f"until {exp_str}"
-            lines.append(f"{html.escape(label)} ({t_str}M {html.escape(until_part)})")
-        if nbe_active_count == 0:
-            lines.append("None today")
-
     lines.extend(["", "<b>Hourly Check:</b>"])
 
     stock = state.get("seen_stock", {})
     matches: list[str] = []
+    nbe_std_under_3k: list[tuple[float, str]] = []
+    nbe_standard_plans = [
+        {"bank": PRIMARY_BANK, "tenure": t, "fee_rate": rate, "is_triple_zero": False}
+        for t, rate in NBE_STANDARD_COMMISSION_RATES.items()
+    ]
     for store_key, label in STORE_DISPLAY_ORDER:
         st = stock.get(store_key)
         in_stock = bool(st.get("in_stock")) if st else False
@@ -3668,17 +3778,6 @@ def format_status_message(
         else:
             q_part = "QNB: No offer"
 
-        if in_stock and price is not None and float(price) >= 30000 and q_offer:
-            hit = choose_qualifying_tenure(float(price), q_offer["tenures"])
-            if hit is not None:
-                tenure, monthly = hit
-                tag = f"QNB, {tenure}M" if nbe_enabled else f"{tenure}M"
-                match_text = f"{html.escape(label)} — {round(monthly):,} EGP/mo ({tag})"
-                if store_url:
-                    matches.append(f'<a href="{html.escape(store_url, quote=True)}">{match_text}</a> ✅')
-                else:
-                    matches.append(f"{match_text} ✅")
-
         if nbe_enabled:
             n_offer = nbe_qual.get(store_key)
             n_nq = nbe_non_qual.get(store_key)
@@ -3692,7 +3791,7 @@ def format_status_message(
                 n_part = f"NBE: {t_str}M only"
             else:
                 n_part = "NBE: No offer"
-            lines.append(f"<i>({html.escape(q_part)} | {html.escape(n_part)})</i>")
+            lines.append(f"<i>({html.escape(n_part)} | {html.escape(q_part)})</i>")
             if in_stock and price is not None and float(price) >= 30000 and n_offer:
                 hit_n = choose_qualifying_tenure(float(price), n_offer["tenures"])
                 if hit_n is not None:
@@ -3702,8 +3801,28 @@ def format_status_message(
                         matches.append(f'<a href="{html.escape(store_url, quote=True)}">{match_text}</a> ✅')
                     else:
                         matches.append(f"{match_text} ✅")
+            if in_stock and price is not None and float(price) >= 30000:
+                std_hit = choose_under_3k_plan(float(price), nbe_standard_plans)
+                if std_hit is not None:
+                    std_m = round(std_hit["monthly"])
+                    std_t = std_hit["tenure"]
+                    std_txt = f"{html.escape(label)} — ~{std_m:,} EGP/mo (NBE Standard {std_t}M incl. fee)"
+                    if store_url:
+                        std_txt = f'<a href="{html.escape(store_url, quote=True)}">{std_txt}</a>'
+                    nbe_std_under_3k.append((float(std_hit["monthly"]), std_txt))
         else:
             lines.append(f"<i>({html.escape(q_part)})</i>")
+
+        if in_stock and price is not None and float(price) >= 30000 and q_offer:
+            hit = choose_qualifying_tenure(float(price), q_offer["tenures"])
+            if hit is not None:
+                tenure, monthly = hit
+                tag = f"QNB, {tenure}M" if nbe_enabled else f"{tenure}M"
+                match_text = f"{html.escape(label)} — {round(monthly):,} EGP/mo ({tag})"
+                if store_url:
+                    matches.append(f'<a href="{html.escape(store_url, quote=True)}">{match_text}</a> ✅')
+                else:
+                    matches.append(f"{match_text} ✅")
 
     lines.extend(["", "<b>Changes Since Previous Check</b>"])
     if state.get("previous_check_timestamp"):
@@ -3723,6 +3842,12 @@ def format_status_message(
             lines.append(m)
     else:
         lines.append("Not yet❌")
+
+    if nbe_enabled and nbe_std_under_3k:
+        nbe_std_under_3k.sort(key=lambda pair: pair[0])
+        lines.extend(["", "<b>Under 3,000 EGP/mo Options (NBE Standard Installment):</b>"])
+        for _, std_txt in nbe_std_under_3k[:5]:
+            lines.append(f"- {std_txt}")
 
     extra_promos = (state.get("seen_offers") or {}).get("extra_egypt_promos") or []
     if extra_promos:
@@ -3746,7 +3871,7 @@ def format_status_message(
                 ]
             )
         else:
-            lines.extend(["", "<i>Double-checked by Phase 2 (all 15 stores verified)</i>"])
+            lines.extend(["", "<i>Double-checked by Phase 2 (all 22 stores verified)</i>"])
 
     return "\n".join(lines)
 
@@ -3844,6 +3969,9 @@ def parse_qnb_offer_text(text: str, merchant_key: str, merchant_name: str, url: 
     has_non_zero_fee = bool(
         re.search(r"(?:[1-9]\d*(?:\.\d+)?%)\s*admin(?:istrative)?\s*fees?", lower)
     )
+    fee_pct_match = re.search(r"([1-9]\d*(?:\.\d+)?)\s*%\s*admin(?:istrative)?\s*fees?", lower)
+    fee_rate = (float(fee_pct_match.group(1)) / 100.0) if fee_pct_match else 0.0
+    fee_tenures = [t for t in (18, 24, 30, 36) if has_tenure_mention(lower, t)]
     has_zero_down = (
         "0% down payment" in lower
         or "without down payment" in lower
@@ -3885,12 +4013,15 @@ def parse_qnb_offer_text(text: str, merchant_key: str, merchant_name: str, url: 
         "url": url,
         "tenures": sorted(set(tenures)),
         "all_tenures": sorted(set(all_tenures)),
+        "fee_tenures": sorted(set(fee_tenures)),
+        "fee_rate": fee_rate,
         "strict_triple_zero": strict_triple_zero,
         "is_dec_2026": is_dec_2026,
         "is_nov_2026": is_nov_2026,
         "expiry": expiry,
         "activation": activation,
         "qualifies_18_24": bool(tenures) and strict_triple_zero,
+        "qualifies_under_3k_candidate": bool(tenures or fee_tenures),
     }
 
 
@@ -3929,7 +4060,11 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
     all_doc_links: list[str] = []
     seen_doc_links: set[str] = set()
 
-    checked_urls: set[str] = set()
+    checked_urls: set[str] = {
+        QNB_SUMMARY_PDF_URL,
+        QNB_PAYMOB_PDF_URL,
+        "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enGeideaInstallments",
+    }
     candidates = dict(QNB_MERCHANTS)
 
     _, soup = fetch_document(session, browser, QNB_PAGE_URL)
@@ -3968,6 +4103,7 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
                         "paymo",
                         "miami",
                         "carrefour",
+                        "geidea",
                     )
                 ):
                     slug = re.sub(r"[^a-z0-9]+", "_", lower_href.rsplit("/", 1)[-1]).strip("_")
@@ -3979,6 +4115,12 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
     pdf_tasks: list[tuple[str, str, str, str]] = [
         ("enfreeinstallment", "enfreeinstallment", "Summary", QNB_SUMMARY_PDF_URL),
         ("enpaymo", "enpaymo", "Paymob", QNB_PAYMOB_PDF_URL),
+        (
+            "enGeideaInstallments",
+            "enGeideaInstallments",
+            "Geidea",
+            "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enGeideaInstallments",
+        ),
     ]
     for key, info in candidates.items():
         url = info["pdf_url"]
@@ -4025,6 +4167,11 @@ def check_qnb_offers(session: requests.Session, browser: BrowserFetcher, now: da
             if text:
                 qnb_fetched_any = True
                 print(f"[INFO] Fetched QNB Paymob document ({len(text)} chars).")
+            continue
+        if key == "enGeideaInstallments":
+            if text:
+                qnb_fetched_any = True
+                print(f"[INFO] Fetched QNB Geidea document ({len(text)} chars).")
             continue
 
         if not text:
@@ -4282,6 +4429,20 @@ def resolve_nbe_merchant_key(raw_name: str) -> str | None:
         return "abdelaziz_stores"
     if "mobilaty" in norm:
         return "mobilaty"
+    if "el hoda" in norm or "el-hoda" in norm or "elhoda" in norm or "elhodatell" in norm:
+        return "el_hoda_tel"
+    if "rizkalla" in norm:
+        return "rizkalla"
+    if "sharaf dg" in norm:
+        return "sharaf_dg"
+    if "al sheikh" in norm or "alsheikh" in norm or "el shaer" in norm or "elshaer" in norm:
+        return "al_sheikh"
+    if "el araby" in norm or "elaraby" in norm:
+        return "elaraby"
+    if "cairo cart" in norm or "cairocart" in norm:
+        return "cairo_cart"
+    if "ehab center" in norm and "ehab group" not in norm:
+        return "ehab_center"
     return None
 
 
@@ -4390,6 +4551,9 @@ def parse_nbe_offer_text(
             lower,
         )
     )
+    fee_pct_match = re.search(r"([1-9]\d*(?:\.\d+)?)\s*%\s*admin(?:istrative)?\s*fees?", lower)
+    fee_rate = (float(fee_pct_match.group(1)) / 100.0) if fee_pct_match else 0.0
+    fee_tenures = [t for t in (18, 24, 30, 36) if has_tenure_mention(lower, t)]
 
     has_split_6m_only = False
     split_match = re.search(r"(?:or\s+pay\s+in\s+installments\s+for\s+)?up\s+to\s+(?:18|24)\s+months?(.*)$", lower)
@@ -4431,10 +4595,13 @@ def parse_nbe_offer_text(
         "tenures": sorted(set(tenures)),
         "all_tenures": sorted(set(all_tenures)),
         "non_qualifying_tenures": sorted(set(non_qual_tenures)),
+        "fee_tenures": sorted(set(fee_tenures)),
+        "fee_rate": fee_rate,
         "strict_triple_zero": strict_triple_zero,
         "expiry": expiry,
         "activation": "NBE Ahly Installments (Call 19623 to confirm if needed)",
         "qualifies_18_24": qualifies,
+        "qualifies_under_3k_candidate": bool(tenures or (credit_card_ok and fee_tenures)),
     }
 
 
@@ -4944,6 +5111,9 @@ def detect_in_stock(store_key: str, soup: BeautifulSoup, page_text: str, product
         "sold out",
         "notify when available",
         "notify me",
+        "نفدت الكمية",
+        "نفد من المخزون",
+        "غير متوفر حاليا",
     )
     if any(phrase in lower for phrase in fallback_oos_phrases):
         if store_key == "2b_egypt" and "alexandria" in lower and "portsaid" not in lower:
@@ -5730,6 +5900,49 @@ def choose_qualifying_tenure(price_egp: float | None, tenures: list[int]) -> tup
     return None
 
 
+def calculate_effective_monthly(
+    price_egp: float, tenure_months: int, total_fee_rate: float = 0.0
+) -> float:
+    """Return monthly installment including any bank commission or admin fee."""
+    return round(
+        (float(price_egp) * (1.0 + max(0.0, float(total_fee_rate)))) / float(tenure_months),
+        2,
+    )
+
+
+def choose_under_3k_plan(
+    price_egp: float | None, plans: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """Pick best plan strictly under MAX_MONTHLY_EGP (3,000 EGP/mo); Triple Zero preferred as bonus."""
+    if price_egp is None or float(price_egp) <= 0:
+        return None
+    valid: list[dict[str, Any]] = []
+    for plan in plans:
+        try:
+            tenure = int(plan["tenure"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if tenure <= 0:
+            continue
+        fee_rate = float(plan.get("fee_rate", 0.0) or 0.0)
+        monthly = calculate_effective_monthly(float(price_egp), tenure, fee_rate)
+        if monthly < MAX_MONTHLY_EGP:
+            valid.append(
+                {
+                    "bank": str(plan.get("bank") or PRIMARY_BANK),
+                    "tenure": tenure,
+                    "fee_rate": fee_rate,
+                    "monthly": monthly,
+                    "is_triple_zero": bool(plan.get("is_triple_zero")),
+                    "label": str(plan.get("label") or ""),
+                }
+            )
+    if not valid:
+        return None
+    valid.sort(key=lambda p: (0 if p["is_triple_zero"] else 1, p["tenure"], p["monthly"]))
+    return valid[0]
+
+
 def build_daily_checkin_message(state: dict[str, Any], now: datetime) -> str:
     """Build the 9:00 AM Cairo morning check-in using the full V2 status layout."""
     return "<b>Good Morning — Daily 9:00 AM Check-In</b>\n\n" + format_status_message(
@@ -6042,7 +6255,7 @@ def main() -> int:
             nbe_data = check_nbe_offers(session, browser, now)
             store_nbe = check_store_nbe_pages(session, browser, now)
             nbe_news = check_nbe_news_announcements(session)
-        print("[STEP] Checking all 15 target stores...")
+        print("[STEP] Checking all 22 target stores...")
         stores = check_stores(session, browser, prev_stock=prev_state.get("seen_stock"))
     finally:
         browser.close()
@@ -6313,15 +6526,66 @@ def main() -> int:
         last_drop_alerted = prev_entry.get("last_price_drop_alerted_egp")
         channel = st.get("stock_channel") or "Online / Alexandria Delivery"
 
+        nbe_offer = nbe_active_by_store.get(store_key) if nbe_enabled else None
+        nbe_qualifying = None
+        if nbe_enabled and st["valid_model"] and st["in_stock"] and nbe_offer:
+            nbe_qualifying = choose_qualifying_tenure(st["price_egp"], nbe_offer["tenures"])
+
         offer = active_by_store.get(store_key)
         qualifying = None
         if st["valid_model"] and st["in_stock"] and offer:
             qualifying = choose_qualifying_tenure(st["price_egp"], offer["tenures"])
 
-        nbe_offer = nbe_active_by_store.get(store_key) if nbe_enabled else None
-        nbe_qualifying = None
-        if nbe_enabled and st["valid_model"] and st["in_stock"] and nbe_offer:
-            nbe_qualifying = choose_qualifying_tenure(st["price_egp"], nbe_offer["tenures"])
+        if nbe_qualifying is not None:
+            nbe_tenure, nbe_monthly = nbe_qualifying
+            nbe_alert_key = f"nbe:{store_key}:{int(st['price_egp'])}:{nbe_tenure}"
+            if nbe_alert_key != nbe_last_alerted_key:
+                nbe_last_alerted_key = nbe_alert_key
+                nbe_chan = str(nbe_offer.get("channel") or "")
+                nbe_branch_note = (
+                    ["4. Branch reminder: NBE lists this offer for branches only — call the store to confirm Alexandria branch stock first."]
+                    if ("branch" in nbe_chan.lower() and "online" not in nbe_chan.lower())
+                    else []
+                )
+                nbe_caption = "\n".join(
+                    [
+                        "<b>PS5 SLIM DISC 1TB IN STOCK + NBE TRIPLE ZERO (PRIMARY)</b>",
+                        f"<b>Store:</b> {html.escape(st['store_name'])}",
+                        f"<b>Availability:</b> {html.escape(channel)}",
+                        f"<b>Model:</b> {html.escape(st['model'])}",
+                        f"<b>Price:</b> {st['price_egp']:,.0f} EGP",
+                        f"<b>NBE Tenure:</b> {nbe_tenure} months (0% Interest, 0% Admin Fee, 0% Down)",
+                        f"<b>Monthly Payment:</b> {nbe_monthly:,.2f} EGP/month",
+                        f"<b>Offer Expiry:</b> {nbe_offer['expiry']} ({html.escape(nbe_offer['activation'])})",
+                        f"<b>Product URL:</b> {st['url']}",
+                        f"<b>NBE Offer URL:</b> {nbe_offer['url']}",
+                        "",
+                        "<b>Quick Buy Checklist:</b>",
+                        "1. Confirm the box says brand-new PS5 Slim Disc (CD) 1TB (not Digital or 825GB).",
+                        "2. Pay with an eligible National Bank of Egypt (NBE) credit card.",
+                        "3. Ask for NBE Ahly Installments (0% interest &amp; 0% admin fee) before paying (or verify via 19623).",
+                        *nbe_branch_note,
+                    ]
+                )
+                photo_alerts_to_send.append(
+                    {
+                        "store_key": store_key,
+                        "store_name": st["store_name"],
+                        "url": st.get("url") or "",
+                        "caption": nbe_caption,
+                    }
+                )
+                alert_summaries.append(
+                    f"{st['store_name']} (NBE) in stock at {st['price_egp']:,.0f} EGP ({nbe_monthly:,.2f} EGP/mo x {nbe_tenure}M)"
+                )
+                perfect_deal_call_items.append(
+                    f"{st['store_name']} at {int(st['price_egp'])} pounds with NBE {nbe_tenure} months zero fees, {round(nbe_monthly)} pounds per month"
+                )
+                if not perfect_deal_call_store:
+                    perfect_deal_call_store = st["store_name"]
+                if not perfect_deal_caller_id:
+                    perfect_deal_caller_id = format_sip_deal_caller_id(st["store_name"], st["price_egp"], "NBE", nbe_tenure)
+                real_deal_alerted = True
 
         if qualifying is not None:
             tenure, monthly = qualifying
@@ -6330,7 +6594,7 @@ def main() -> int:
                 last_alerted_key = alert_key
                 full_caption = "\n".join(
                     [
-                        "<b>PS5 SLIM DISC 1TB IN STOCK + QNB TRIPLE ZERO</b>",
+                        "<b>PS5 SLIM DISC 1TB IN STOCK + QNB TRIPLE ZERO (SECONDARY)</b>",
                         f"<b>Store:</b> {html.escape(st['store_name'])}",
                         f"<b>Availability:</b> {html.escape(channel)}",
                         f"<b>Model:</b> {html.escape(st['model'])}",
@@ -6378,57 +6642,6 @@ def main() -> int:
                     perfect_deal_call_store = st["store_name"]
                 if not perfect_deal_caller_id:
                     perfect_deal_caller_id = format_sip_deal_caller_id(st["store_name"], st["price_egp"], "QNB", tenure)
-                real_deal_alerted = True
-
-        if nbe_qualifying is not None:
-            nbe_tenure, nbe_monthly = nbe_qualifying
-            nbe_alert_key = f"nbe:{store_key}:{int(st['price_egp'])}:{nbe_tenure}"
-            if nbe_alert_key != nbe_last_alerted_key:
-                nbe_last_alerted_key = nbe_alert_key
-                nbe_chan = str(nbe_offer.get("channel") or "")
-                nbe_branch_note = (
-                    ["4. Branch reminder: NBE lists this offer for branches only — call the store to confirm Alexandria branch stock first."]
-                    if ("branch" in nbe_chan.lower() and "online" not in nbe_chan.lower())
-                    else []
-                )
-                nbe_caption = "\n".join(
-                    [
-                        "<b>PS5 SLIM DISC 1TB IN STOCK + NBE TRIPLE ZERO</b>",
-                        f"<b>Store:</b> {html.escape(st['store_name'])}",
-                        f"<b>Availability:</b> {html.escape(channel)}",
-                        f"<b>Model:</b> {html.escape(st['model'])}",
-                        f"<b>Price:</b> {st['price_egp']:,.0f} EGP",
-                        f"<b>NBE Tenure:</b> {nbe_tenure} months (0% Interest, 0% Admin Fee, 0% Down)",
-                        f"<b>Monthly Payment:</b> {nbe_monthly:,.2f} EGP/month",
-                        f"<b>Offer Expiry:</b> {nbe_offer['expiry']} ({html.escape(nbe_offer['activation'])})",
-                        f"<b>Product URL:</b> {st['url']}",
-                        f"<b>NBE Offer URL:</b> {nbe_offer['url']}",
-                        "",
-                        "<b>Quick Buy Checklist:</b>",
-                        "1. Confirm the box says brand-new PS5 Slim Disc (CD) 1TB (not Digital or 825GB).",
-                        "2. Pay with an eligible National Bank of Egypt (NBE) credit card.",
-                        "3. Ask for NBE Ahly Installments (0% interest &amp; 0% admin fee) before paying (or verify via 19623).",
-                        *nbe_branch_note,
-                    ]
-                )
-                photo_alerts_to_send.append(
-                    {
-                        "store_key": store_key,
-                        "store_name": st["store_name"],
-                        "url": st.get("url") or "",
-                        "caption": nbe_caption,
-                    }
-                )
-                alert_summaries.append(
-                    f"{st['store_name']} (NBE) in stock at {st['price_egp']:,.0f} EGP ({nbe_monthly:,.2f} EGP/mo x {nbe_tenure}M)"
-                )
-                perfect_deal_call_items.append(
-                    f"{st['store_name']} at {int(st['price_egp'])} pounds with NBE {nbe_tenure} months zero fees, {round(nbe_monthly)} pounds per month"
-                )
-                if not perfect_deal_call_store:
-                    perfect_deal_call_store = st["store_name"]
-                if not perfect_deal_caller_id:
-                    perfect_deal_caller_id = format_sip_deal_caller_id(st["store_name"], st["price_egp"], "NBE", nbe_tenure)
                 real_deal_alerted = True
 
         if (
