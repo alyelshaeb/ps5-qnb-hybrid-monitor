@@ -155,7 +155,7 @@
       "early_stock_alerted_key": "amazon_eg:51000"
     },
     "noon_eg": {
-      "model": "Sony PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023 | Best Price Egypt | Cairo, Giza",
+      "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
       "price_egp": 50999.0,
       "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
       "lowest_seen_price_egp": 46882.0,
@@ -318,13 +318,13 @@
     "dubai_phone": "2026-12-02",
     "carrefour_eg": "2026-12-02"
   },
-  "previous_check_timestamp": "2026-12-03T07:50:49Z",
+  "previous_check_timestamp": "2026-12-03T08:20:56Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-03T08:24:02Z",
+    "audited_at_utc": "2026-12-03T08:53:56Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
@@ -339,5 +339,5 @@
   },
   "last_laptop_heartbeat": "2026-12-02T23:57:35Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-03T08:20:56Z"
+  "last_run_timestamp": "2026-12-03T08:50:49Z"
 }
