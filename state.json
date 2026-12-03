@@ -295,7 +295,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 2,
+    "vodafone_egypt": 3,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -318,13 +318,13 @@
     "dubai_phone": "2026-12-02",
     "carrefour_eg": "2026-12-02"
   },
-  "previous_check_timestamp": "2026-12-03T12:21:02Z",
+  "previous_check_timestamp": "2026-12-03T12:50:48Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-03T12:53:46Z",
+    "audited_at_utc": "2026-12-03T13:24:13Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
@@ -333,6 +333,7 @@
     ],
     "corrections_made": [],
     "blocked_stores": [
+      "amazon_eg",
       "games_world_eg",
       "vodafone_egypt"
     ],
@@ -340,5 +341,5 @@
   },
   "last_laptop_heartbeat": "2026-12-02T23:57:35Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-03T12:50:48Z"
+  "last_run_timestamp": "2026-12-03T13:20:58Z"
 }
