@@ -1225,7 +1225,44 @@ def main() -> None:
     assert "ALEXANDRIA_BRANCH_STORES" in wk_33 and "NO_ONLINE_NO_ALEX_STORES" in wk_33
     print("[PASS] Case 33: Disc-only digital rejection, Alexandria offer guard & Amazon buybox isolation")
 
-    print("ALL 33 V3.3 VERIFICATION CASES PASSED.")
+    # Case 34: V3.4 NBE Month-1 upfront fee breakdown, credit limits, search PNG/Digital filter & Jarvis strategy rules
+    bd = monitor.calculate_nbe_standard_breakdown(49510.0, 24)
+    assert bd["monthly_installment_egp"] == 2063
+    assert bd["upfront_fee_egp"] == 12952
+    assert bd["min_limit_egp"] == 49510
+    assert bd["comfortable_limit_egp"] == 62462
+    assert bd["effective_avg_monthly_egp"] < 3000.0
+
+    ok_png, _ = monitor._score_search_candidate(
+        "Sony PlayStation 5 CD Edition",
+        "https://elhodatell.com/wp-content/uploads/2025/09/Sony-PlayStation-5.png",
+    )
+    assert ok_png is False
+    ok_dig_url, _ = monitor._score_search_candidate(
+        "Sony PlayStation 5 Slim Digital Version",
+        "https://example.com/ps5-slim-digital-version",
+    )
+    assert ok_dig_url is False
+
+    nbe_state_34 = copy.deepcopy(nbe_state_on)
+    nbe_state_34["seen_stock"]["el_hoda_tel"] = {"price_egp": 44500.0, "in_stock": True}
+    msg_34 = monitor.format_status_message(
+        nbe_state_34, force_full=True, now=datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc)
+    )
+    assert "Month-1 fee" in msg_34
+    std_section = msg_34.split("Under 3,000 EGP/mo Options", 1)[1]
+    assert "El-Hoda Tel" not in std_section
+
+    j_prompt_34 = monitor.build_jarvis_system_prompt(nbe_state_34)
+    assert "El-Hoda Tel" not in j_prompt_34
+    assert "Month-1 bill" in j_prompt_34 and "WAITING" in j_prompt_34
+    assert "NO Digital editions" in j_prompt_34
+
+    wk_34 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    assert "Month-1 fee" in wk_34
+    print("[PASS] Case 34: NBE Month-1 upfront fee breakdown, credit limit rules, PNG/Digital search filter & wait strategy")
+
+    print("ALL 34 V3.4 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

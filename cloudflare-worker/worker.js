@@ -454,8 +454,10 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
         for (const [tenure, feeRate] of NBE_STANDARD_COMMISSION_RATES) {
           const eff = (numericPrice * (1 + feeRate)) / tenure;
           if (eff < 3000) {
-            const monthlyStr = Math.round(eff).toLocaleString("en-US");
-            const stdTxt = `${escapeHtml(label)} — ~${escapeHtml(monthlyStr)} EGP/mo (NBE Standard ${tenure}M incl. fee, ${alexTag})`;
+            const monthlyInstStr = Math.round(numericPrice / tenure).toLocaleString("en-US");
+            const upfrontFeeStr = Math.round(numericPrice * feeRate).toLocaleString("en-US");
+            const avgMonthlyStr = Math.round(eff).toLocaleString("en-US");
+            const stdTxt = `${escapeHtml(label)} — ${escapeHtml(monthlyInstStr)}/mo x ${tenure}M + ${escapeHtml(upfrontFeeStr)} EGP Month-1 fee (~${escapeHtml(avgMonthlyStr)}/mo avg, ${alexTag})`;
             nbeStdUnder3k.push([
               eff,
               storeUrl ? `<a href="${escapeHtml(storeUrl)}">${stdTxt}</a>` : stdTxt,
