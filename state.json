@@ -76,7 +76,8 @@
     "nbe_news_alerts": [],
     "nbe_page_hashes": {
       "nbe_monthly": "591E26960667121E1FAFE1F17DE18DFD6F6127B3C3047D7B66DDD405281F9A35"
-    }
+    },
+    "fee_offer_alerted_keys": []
   },
   "seen_stock": {
     "dubai_phone": {
@@ -402,31 +403,26 @@
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-03T17:26:02Z",
+  "previous_check_timestamp": "2026-12-03T17:57:38Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "Games2Egypt: changed from IN STOCK to Out of stock (52,899 EGP)"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-03T18:03:30Z",
+    "audited_at_utc": "2026-12-03T19:04:35Z",
     "stores_rechecked": [
       "btech",
       "el_hoda_tel",
-      "games2egypt",
       "noon_eg",
       "vodafone_egypt"
     ],
-    "corrections_made": [
-      "Games2Egypt: Phase 2 corrected stock from IN STOCK to Out of stock"
-    ],
+    "corrections_made": [],
     "blocked_stores": [],
     "new_ads_found": []
   },
-  "last_laptop_heartbeat": "2026-12-03T17:57:38Z",
+  "last_laptop_heartbeat": "2026-12-03T18:57:41Z",
   "last_run_source": "laptop",
-  "last_run_timestamp": "2026-12-03T17:57:38Z",
+  "last_run_timestamp": "2026-12-03T18:57:41Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
