@@ -1186,7 +1186,46 @@ def main() -> None:
     assert "all 22 stores verified" in ps1_32 and '"ehab_center"' in ps1_32
     print("[PASS] Case 32: 22-store audit grid, NBE primary priority, Geidea/Installments portal & under-3K fee selector")
 
-    print("ALL 32 V3.2 VERIFICATION CASES PASSED.")
+    # Case 33: V3.3 Disc-only enforcement, Alexandria store/channel guard & Amazon buybox isolation
+    for bad_dig in (
+        "PlayStation 5 (UAE Version) Console Digital Version",
+        "PS5 Slim Digital 1TB",
+        "بلايستيشن 5 بدون أقراص",
+    ):
+        assert monitor.is_valid_ps5_slim_disc_1tb(bad_dig) is False
+        assert monitor.is_valid_ps5_slim_disc_1tb(bad_dig, is_verified_direct=True) is False
+    assert monitor.is_valid_ps5_slim_disc_1tb("Sony PlayStation 5 Slim Disc 1TB (NO DIGITAL GAME CODE)") is True
+
+    assert set(monitor.STORE_ALEXANDRIA_INFO.keys()) == set(monitor.TARGET_STORES.keys())
+    for alex_k in ("btech", "games2egypt", "ehab_center"):
+        assert monitor.is_offer_accessible_in_alexandria(alex_k, "Branches") is True
+    for cairo_online_k in ("sharaf_dg", "al_sheikh", "games_world_eg"):
+        assert monitor.is_offer_accessible_in_alexandria(cairo_online_k, "Branches") is False
+        assert monitor.is_offer_accessible_in_alexandria(cairo_online_k, "Online") is True
+    assert monitor.is_offer_accessible_in_alexandria("el_hoda_tel", "Branches") is False
+    assert monitor.is_offer_accessible_in_alexandria("el_hoda_tel", "Online") is False
+
+    amz_trap_html = """
+    <html><head><title>Sony PlayStation 5 Slim Console Disc, 1 TB</title></head>
+    <body>
+      <h1>Sony PlayStation 5 Slim Console Disc, 1 TB</h1>
+      <div id="desktop_buybox">Delivering to Alexandria - See All Buying Options</div>
+      <div id="sponsoredProductsCarousel">
+        <span>Tornado Air Conditioner 2.25 HP</span>
+        <span>EGP 45,300.00</span>
+        <button>Add to Cart</button>
+      </div>
+    </body></html>
+    """
+    amz_soup = BeautifulSoup(amz_trap_html, "html.parser")
+    amz_txt = amz_soup.get_text(" ", strip=True)
+    assert monitor.extract_price_egp(amz_soup, amz_txt, [], store_key="amazon_eg") is None
+    assert monitor.detect_in_stock("amazon_eg", amz_soup, amz_txt, []) is False
+    wk_33 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    assert "ALEXANDRIA_BRANCH_STORES" in wk_33 and "NO_ONLINE_NO_ALEX_STORES" in wk_33
+    print("[PASS] Case 33: Disc-only digital rejection, Alexandria offer guard & Amazon buybox isolation")
+
+    print("ALL 33 V3.3 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

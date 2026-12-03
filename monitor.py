@@ -462,6 +462,133 @@ STORE_DISPLAY_ORDER = [
     ("ehab_center", "Ehab Center"),
 ]
 
+STORE_ALEXANDRIA_INFO: dict[str, dict[str, Any]] = {
+    "btech": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "note": "Alexandria branches: Smouha, Sidi Gaber, Loran, El Seyouf, Attarin, Agami",
+    },
+    "amazon_eg": {
+        "has_alexandria_branch": False,
+        "online_card_checkout": True,
+        "note": "Online delivery to Alexandria",
+    },
+    "noon_eg": {
+        "has_alexandria_branch": False,
+        "online_card_checkout": True,
+        "note": "Online delivery to Alexandria",
+    },
+    "dubai_phone": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "note": "Alexandria branches: Smouha, Sidi Beshr, Agami",
+    },
+    "vodafone_egypt": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "note": "Alexandria branches citywide",
+    },
+    "2b_egypt": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "note": "Alexandria branches: City Centre Gate 4, Smouha",
+    },
+    "dream_2000": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "note": "Alexandria branches: Smouha, San Stefano Mall",
+    },
+    "raya": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "note": "Alexandria branches: Smouha, San Stefano/Gleem",
+    },
+    "cairo_sales": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "note": "Alexandria branch: City Centre Gate 5",
+    },
+    "games2egypt": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "note": "Alexandria branch: City Centre Gate 4",
+    },
+    "games_world_eg": {
+        "has_alexandria_branch": False,
+        "online_card_checkout": True,
+        "note": "Online delivery to Alexandria — Cairo branches only",
+    },
+    "elghazawy": {
+        "has_alexandria_branch": False,
+        "online_card_checkout": True,
+        "note": "Online delivery to Alexandria — Zagazig/Cairo branches only",
+    },
+    "raneen": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "note": "Alexandria branches: Mansheya, Karmouz, El Hadara, Agami",
+    },
+    "miami_center": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "note": "Alexandria branches: City Centre, Smouha, San Stefano, Miami, El Betash",
+    },
+    "carrefour_eg": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "note": "Alexandria branches: City Centre & branches",
+    },
+    "el_hoda_tel": {
+        "has_alexandria_branch": False,
+        "online_card_checkout": False,
+        "note": "Cairo branch only — no Alexandria branch and no online card checkout",
+    },
+    "rizkalla": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "note": "Alexandria branch: City Centre Alexandria",
+    },
+    "sharaf_dg": {
+        "has_alexandria_branch": False,
+        "online_card_checkout": True,
+        "note": "Online delivery to Alexandria — Cairo branches only",
+    },
+    "al_sheikh": {
+        "has_alexandria_branch": False,
+        "online_card_checkout": True,
+        "note": "Online delivery to Alexandria — Cairo/Giza branches only",
+    },
+    "elaraby": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "note": "Alexandria branches: City Centre Gate 2, Attarin",
+    },
+    "cairo_cart": {
+        "has_alexandria_branch": False,
+        "online_card_checkout": True,
+        "note": "Online delivery to Alexandria",
+    },
+    "ehab_center": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "note": "Alexandria branches: Sporting, Mandara, New Smouha Sky Line",
+    },
+}
+
+
+def is_offer_accessible_in_alexandria(store_key: str, channel: str = "") -> bool:
+    """Return True if an offer/stock item can actually be bought in or delivered to Alexandria."""
+    info = STORE_ALEXANDRIA_INFO.get(
+        store_key, {"has_alexandria_branch": False, "online_card_checkout": True}
+    )
+    ch = (channel or "").lower()
+    is_branch_only = any(
+        w in ch for w in ("branch", "in store", "in-store", "فروع")
+    ) and not any(w in ch for w in ("online", "اونلاين", "أونلاين"))
+    if is_branch_only:
+        return bool(info["has_alexandria_branch"])
+    return bool(info["has_alexandria_branch"] or info["online_card_checkout"])
+
 QNB_DISPLAY_ORDER = [
     ("dubai_phone", "Dubai Phone"),
     ("vodafone_egypt", "Vodafone Egypt"),
@@ -3792,7 +3919,13 @@ def format_status_message(
             else:
                 n_part = "NBE: No offer"
             lines.append(f"<i>({html.escape(n_part)} | {html.escape(q_part)})</i>")
-            if in_stock and price is not None and float(price) >= 30000 and n_offer:
+            if (
+                in_stock
+                and price is not None
+                and float(price) >= 30000
+                and n_offer
+                and is_offer_accessible_in_alexandria(store_key, str(n_offer.get("channel") or ""))
+            ):
                 hit_n = choose_qualifying_tenure(float(price), n_offer["tenures"])
                 if hit_n is not None:
                     tenure, monthly = hit_n
@@ -3801,19 +3934,35 @@ def format_status_message(
                         matches.append(f'<a href="{html.escape(store_url, quote=True)}">{match_text}</a> ✅')
                     else:
                         matches.append(f"{match_text} ✅")
-            if in_stock and price is not None and float(price) >= 30000:
+            if (
+                in_stock
+                and price is not None
+                and float(price) >= 30000
+                and is_offer_accessible_in_alexandria(store_key, "online")
+            ):
                 std_hit = choose_under_3k_plan(float(price), nbe_standard_plans)
                 if std_hit is not None:
                     std_m = round(std_hit["monthly"])
                     std_t = std_hit["tenure"]
-                    std_txt = f"{html.escape(label)} — ~{std_m:,} EGP/mo (NBE Standard {std_t}M incl. fee)"
+                    alex_tag = (
+                        "Alexandria"
+                        if STORE_ALEXANDRIA_INFO.get(store_key, {}).get("has_alexandria_branch")
+                        else "Online to Alex"
+                    )
+                    std_txt = f"{html.escape(label)} — ~{std_m:,} EGP/mo (NBE Standard {std_t}M incl. fee, {alex_tag})"
                     if store_url:
                         std_txt = f'<a href="{html.escape(store_url, quote=True)}">{std_txt}</a>'
                     nbe_std_under_3k.append((float(std_hit["monthly"]), std_txt))
         else:
             lines.append(f"<i>({html.escape(q_part)})</i>")
 
-        if in_stock and price is not None and float(price) >= 30000 and q_offer:
+        if (
+            in_stock
+            and price is not None
+            and float(price) >= 30000
+            and q_offer
+            and is_offer_accessible_in_alexandria(store_key, str(q_offer.get("channel") or ""))
+        ):
             hit = choose_qualifying_tenure(float(price), q_offer["tenures"])
             if hit is not None:
                 tenure, monthly = hit
@@ -3998,6 +4147,11 @@ def parse_qnb_offer_text(text: str, merchant_key: str, merchant_name: str, url: 
 
     expiry = "2026-12-31" if is_dec_2026 else ("2026-11-30" if is_nov_2026 else "unknown")
     activation = "SMS to 1177" if "1177" in lower else "POS / Online checkout"
+    q_channel = (
+        "Branches"
+        if ("in store" in lower or "in-store" in lower or "branches only" in lower) and "online" not in lower
+        else "Online / Branches"
+    )
 
     strict_triple_zero = (
         has_zero_interest
@@ -4011,6 +4165,7 @@ def parse_qnb_offer_text(text: str, merchant_key: str, merchant_name: str, url: 
         "merchant_key": merchant_key,
         "merchant_name": merchant_name,
         "url": url,
+        "channel": q_channel,
         "tenures": sorted(set(tenures)),
         "all_tenures": sorted(set(all_tenures)),
         "fee_tenures": sorted(set(fee_tenures)),
@@ -4896,6 +5051,12 @@ def is_valid_ps5_slim_disc_1tb(
 
     rejected_terms = (
         "digital edition",
+        "digital version",
+        "slim digital",
+        "ps5 digital",
+        "playstation 5 digital",
+        "بدون اقراص",
+        "بدون أقراص",
         "825gb",
         "825 gb",
         "refurbished",
@@ -5021,7 +5182,7 @@ def extract_json_ld_itemlist_urls(soup: BeautifulSoup, base_url: str) -> list[tu
 
 
 def extract_price_sources(
-    soup: BeautifulSoup, page_text: str, products: list[dict[str, Any]]
+    soup: BeautifulSoup, page_text: str, products: list[dict[str, Any]], store_key: str = ""
 ) -> dict[str, float | None]:
     """Extract realistic EGP price independently from JSON-LD, meta tags, and visible DOM text."""
     json_ld_price: float | None = None
@@ -5054,9 +5215,25 @@ def extract_price_sources(
                 pass
 
     dom_price: float | None = None
+    if store_key == "amazon_eg":
+        dom_chunks: list[str] = []
+        for sel in (
+            "#apex_desktop",
+            "#corePriceDisplay_desktop_feature_div",
+            "#corePrice_feature_div",
+            "#desktop_buybox",
+            "#price_inside_buybox",
+            "#newBuyBoxPrice",
+        ):
+            el = soup.select_one(sel)
+            if el:
+                dom_chunks.append(el.get_text(" ", strip=True))
+        dom_text_target = " ".join(dom_chunks)
+    else:
+        dom_text_target = page_text
     matches = re.findall(
         r"(?:egp|le)\s*([0-9]{2},[0-9]{3}(?:\.[0-9]{1,2})?)|([0-9]{2},[0-9]{3}(?:\.[0-9]{1,2})?)\s*(?:egp|le)",
-        page_text,
+        dom_text_target,
         flags=re.IGNORECASE,
     )
     for m1, m2 in matches:
@@ -5072,9 +5249,11 @@ def extract_price_sources(
     return {"json_ld": json_ld_price, "meta": meta_price, "dom": dom_price}
 
 
-def extract_price_egp(soup: BeautifulSoup, page_text: str, products: list[dict[str, Any]]) -> float | None:
+def extract_price_egp(
+    soup: BeautifulSoup, page_text: str, products: list[dict[str, Any]], store_key: str = ""
+) -> float | None:
     """Extract realistic EGP price for a PS5 console from JSON-LD, meta tags, or text."""
-    sources = extract_price_sources(soup, page_text, products)
+    sources = extract_price_sources(soup, page_text, products, store_key=store_key)
     for key in ("json_ld", "meta", "dom"):
         if sources[key] is not None:
             return sources[key]
@@ -5083,6 +5262,15 @@ def extract_price_egp(soup: BeautifulSoup, page_text: str, products: list[dict[s
 
 def detect_in_stock(store_key: str, soup: BeautifulSoup, page_text: str, products: list[dict[str, Any]]) -> bool:
     """Determine if a product page indicates live online or Alexandria stock."""
+    if store_key == "amazon_eg":
+        buybox_el = soup.select_one("#buybox") or soup.select_one("#desktop_buybox")
+        if soup.select_one("#add-to-cart-button") or soup.select_one("#buy-now-button"):
+            return True
+        if buybox_el is not None:
+            bb_lower = buybox_el.get_text(" ", strip=True).lower()
+            if "see all buying options" in bb_lower or "currently unavailable" in bb_lower:
+                return False
+
     lower = page_text.lower()
     strict_oos_phrases = (
         "quantity not available",
@@ -5252,8 +5440,8 @@ def inspect_product_url(
     model_label = h1_text or title or store_name
 
     products = extract_json_ld_products(soup)
-    price_sources = extract_price_sources(soup, page_text, products)
-    price_egp = extract_price_egp(soup, page_text, products)
+    price_sources = extract_price_sources(soup, page_text, products, store_key=store_key)
+    price_egp = extract_price_egp(soup, page_text, products, store_key=store_key)
     # Only render again in Chromium if price was missing on a plain-HTTP hit (don't double-render pages already rendered by BrowserFetcher).
     if price_egp is None and (http_cache is None or (url in http_cache and http_cache[url][2] == "ok")):
         html_doc = browser.fetch_html(url, slow_site=slow_site)
@@ -5280,8 +5468,8 @@ def inspect_product_url(
             h1_text = h1.get_text(" ", strip=True) if h1 else h1_text
             model_label = h1_text or title or store_name
             products = extract_json_ld_products(soup)
-            price_sources = extract_price_sources(soup, page_text, products)
-            price_egp = extract_price_egp(soup, page_text, products)
+            price_sources = extract_price_sources(soup, page_text, products, store_key=store_key)
+            price_egp = extract_price_egp(soup, page_text, products, store_key=store_key)
 
     ld_names = " ".join(str(p.get("name", "")) for p in products)
     identity_blob = f"{title} {h1_text} {ld_names}".strip() or page_text[:1500]
@@ -6528,12 +6716,23 @@ def main() -> int:
 
         nbe_offer = nbe_active_by_store.get(store_key) if nbe_enabled else None
         nbe_qualifying = None
-        if nbe_enabled and st["valid_model"] and st["in_stock"] and nbe_offer:
+        if (
+            nbe_enabled
+            and st["valid_model"]
+            and st["in_stock"]
+            and nbe_offer
+            and is_offer_accessible_in_alexandria(store_key, str(nbe_offer.get("channel") or ""))
+        ):
             nbe_qualifying = choose_qualifying_tenure(st["price_egp"], nbe_offer["tenures"])
 
         offer = active_by_store.get(store_key)
         qualifying = None
-        if st["valid_model"] and st["in_stock"] and offer:
+        if (
+            st["valid_model"]
+            and st["in_stock"]
+            and offer
+            and is_offer_accessible_in_alexandria(store_key, str(offer.get("channel") or ""))
+        ):
             qualifying = choose_qualifying_tenure(st["price_egp"], offer["tenures"])
 
         if nbe_qualifying is not None:
@@ -6651,6 +6850,7 @@ def main() -> int:
             and st["in_stock"]
             and st["price_egp"] is not None
             and st["price_egp"] < EARLY_STOCK_MAX_EGP
+            and is_offer_accessible_in_alexandria(store_key, "online")
         ):
             early_key = f"{store_key}:{int(st['price_egp'])}"
             if early_key != early_alerted_key:

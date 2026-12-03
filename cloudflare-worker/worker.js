@@ -83,6 +83,25 @@ const NBE_STANDARD_COMMISSION_RATES = [
   [36, 0.354],
 ];
 
+const ALEXANDRIA_BRANCH_STORES = new Set([
+  "btech",
+  "dubai_phone",
+  "vodafone_egypt",
+  "2b_egypt",
+  "dream_2000",
+  "raya",
+  "cairo_sales",
+  "games2egypt",
+  "raneen",
+  "miami_center",
+  "carrefour_eg",
+  "rizkalla",
+  "elaraby",
+  "ehab_center",
+]);
+
+const NO_ONLINE_NO_ALEX_STORES = new Set(["el_hoda_tel"]);
+
 const INLINE_BUTTONS = {
   inline_keyboard: [
     [
@@ -423,13 +442,20 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
           }
         }
       }
-      if (inStock && price !== null && price !== undefined && Number(price) >= 30000) {
+      if (
+        inStock &&
+        price !== null &&
+        price !== undefined &&
+        Number(price) >= 30000 &&
+        !NO_ONLINE_NO_ALEX_STORES.has(key)
+      ) {
         const numericPrice = Number(price);
+        const alexTag = ALEXANDRIA_BRANCH_STORES.has(key) ? "Alexandria" : "Online to Alex";
         for (const [tenure, feeRate] of NBE_STANDARD_COMMISSION_RATES) {
           const eff = (numericPrice * (1 + feeRate)) / tenure;
           if (eff < 3000) {
             const monthlyStr = Math.round(eff).toLocaleString("en-US");
-            const stdTxt = `${escapeHtml(label)} — ~${escapeHtml(monthlyStr)} EGP/mo (NBE Standard ${tenure}M incl. fee)`;
+            const stdTxt = `${escapeHtml(label)} — ~${escapeHtml(monthlyStr)} EGP/mo (NBE Standard ${tenure}M incl. fee, ${alexTag})`;
             nbeStdUnder3k.push([
               eff,
               storeUrl ? `<a href="${escapeHtml(storeUrl)}">${stdTxt}</a>` : stdTxt,
