@@ -155,7 +155,7 @@
       "early_stock_alerted_key": "amazon_eg:51000"
     },
     "noon_eg": {
-      "model": "Sony PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023 | Best Price Egypt | Cairo, Giza",
+      "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
       "price_egp": 50999.0,
       "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
       "lowest_seen_price_egp": 46882.0,
@@ -295,7 +295,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 6,
+    "vodafone_egypt": 7,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -318,23 +318,21 @@
     "dubai_phone": "2026-12-02",
     "carrefour_eg": "2026-12-02"
   },
-  "previous_check_timestamp": "2026-12-03T03:21:24Z",
+  "previous_check_timestamp": "2026-12-03T03:50:55Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-03T03:54:00Z",
+    "audited_at_utc": "2026-12-03T04:24:24Z",
     "stores_rechecked": [
+      "amazon_eg",
       "btech",
       "games2egypt",
       "noon_eg"
     ],
-    "corrections_made": [
-      "Amazon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
-    ],
+    "corrections_made": [],
     "blocked_stores": [
-      "amazon_eg",
       "games_world_eg",
       "vodafone_egypt"
     ],
@@ -342,5 +340,5 @@
   },
   "last_laptop_heartbeat": "2026-12-02T23:57:35Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-03T03:50:55Z"
+  "last_run_timestamp": "2026-12-03T04:20:59Z"
 }
