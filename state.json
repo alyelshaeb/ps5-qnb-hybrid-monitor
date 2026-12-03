@@ -295,7 +295,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 1,
+    "vodafone_egypt": 2,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -318,15 +318,13 @@
     "dubai_phone": "2026-12-02",
     "carrefour_eg": "2026-12-02"
   },
-  "previous_check_timestamp": "2026-12-03T11:50:53Z",
+  "previous_check_timestamp": "2026-12-03T12:21:02Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "Noon Egypt: price changed from 48,500 EGP to 50,999 EGP"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-03T12:24:11Z",
+    "audited_at_utc": "2026-12-03T12:53:46Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
@@ -342,5 +340,5 @@
   },
   "last_laptop_heartbeat": "2026-12-02T23:57:35Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-03T12:21:02Z"
+  "last_run_timestamp": "2026-12-03T12:50:48Z"
 }
