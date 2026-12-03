@@ -295,10 +295,10 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 0,
-    "2b_egypt": 0,
+    "vodafone_egypt": 1,
+    "2b_egypt": 1,
     "dream_2000": 0,
-    "btech": 0,
+    "btech": 1,
     "raya": 0,
     "amazon_eg": 0,
     "noon_eg": 0,
@@ -306,7 +306,7 @@
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
-    "raneen": 0,
+    "raneen": 1,
     "miami_center": 0,
     "carrefour_eg": 0
   },
@@ -318,26 +318,31 @@
     "dubai_phone": "2026-12-02",
     "carrefour_eg": "2026-12-02"
   },
-  "previous_check_timestamp": "2026-12-03T10:20:54Z",
+  "previous_check_timestamp": "2026-12-03T10:51:25Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-03T10:54:27Z",
+    "audited_at_utc": "2026-12-03T11:24:46Z",
     "stores_rechecked": [
       "amazon_eg",
-      "btech",
       "games2egypt",
       "noon_eg"
     ],
-    "corrections_made": [],
+    "corrections_made": [
+      "B.TECH: prevented false flip on blocked/failed fetch (kept IN STOCK)"
+    ],
     "blocked_stores": [
-      "games_world_eg"
+      "2b_egypt",
+      "btech",
+      "games_world_eg",
+      "raneen",
+      "vodafone_egypt"
     ],
     "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-02T23:57:35Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-03T10:51:25Z"
+  "last_run_timestamp": "2026-12-03T11:21:12Z"
 }
