@@ -149,9 +149,9 @@
       "early_stock_alerted_key": null
     },
     "amazon_eg": {
-      "model": "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty",
+      "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
       "price_egp": 45300.0,
-      "url": "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_1?dib=eyJ2IjoiMSJ9.yecr_MomBW5oRdmDgPz0LEHtDYbU10sEL1MFXi7Gsj_UXs7dnoqqVGFGZlw4-w4w.1DoL6w-9JCxvfSjWj1LER0DpkIgI32z45hnJqLq3u78&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1796386904&sr=8-1",
+      "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
       "lowest_seen_price_egp": 45300.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": false,
@@ -399,7 +399,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 1,
+    "vodafone_egypt": 2,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -415,19 +415,19 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 18,
+    "sharaf_dg": 19,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-04T12:20:59Z",
+  "previous_check_timestamp": "2026-12-04T12:50:49Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-04T12:54:54Z",
+    "audited_at_utc": "2026-12-04T13:24:34Z",
     "stores_rechecked": [
       "btech",
       "el_hoda_tel",
@@ -436,7 +436,6 @@
     ],
     "corrections_made": [],
     "blocked_stores": [
-      "amazon_eg",
       "games_world_eg",
       "sharaf_dg",
       "vodafone_egypt"
@@ -445,7 +444,7 @@
   },
   "last_laptop_heartbeat": "2026-12-04T02:57:35Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-04T12:50:49Z",
+  "last_run_timestamp": "2026-12-04T13:20:54Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
