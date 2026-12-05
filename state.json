@@ -150,7 +150,7 @@
     },
     "amazon_eg": {
       "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
-      "price_egp": 47999.0,
+      "price_egp": 54000.0,
       "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
       "lowest_seen_price_egp": 45300.0,
       "last_price_drop_alerted_egp": null,
@@ -423,7 +423,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 4,
+    "vodafone_egypt": 5,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -439,33 +439,31 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 22,
+    "sharaf_dg": 23,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-05T14:50:51Z",
+  "previous_check_timestamp": "2026-12-05T15:20:52Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "Amazon Egypt: price changed from 47,999 EGP to 54,000 EGP"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-05T15:23:49Z",
+    "audited_at_utc": "2026-12-05T15:54:15Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
       "el_hoda_tel",
-      "games2egypt"
+      "games2egypt",
+      "noon_eg"
     ],
-    "corrections_made": [
-      "Amazon Egypt: Phase 2 hit block during re-verify; kept previous verified status",
-      "Noon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
-    ],
+    "corrections_made": [],
     "blocked_stores": [
-      "amazon_eg",
       "games_world_eg",
-      "noon_eg",
       "sharaf_dg",
       "vodafone_egypt"
     ],
@@ -473,7 +471,7 @@
   },
   "last_laptop_heartbeat": "2026-12-05T03:57:39Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-05T15:20:52Z",
+  "last_run_timestamp": "2026-12-05T15:50:47Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
