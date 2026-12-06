@@ -34,7 +34,7 @@
       "enabdelazizstores": "8883D5ABAA3599598D151C6A7218F713EE28F50A867D5C9F09D8D04719D10DFF",
       "enMobilaty": "22E82A738CAA3EC1C51EEBA59DF7E9B1AF345620CE9E03E7FB85F93AEBE76A18",
       "enelaraby": "FC6E591E8B73EAD3A1A10145005AAEDDC177B84DD74D3F80DC77F0BE9334FF14",
-      "enGeideaInstallments": "24CEBD83F69668EFEBE453BD9A99493043B25747C7C4E2F4D6310A779AA6B431"
+      "enGeideaInstallments": "A08F765312F28009050334CB3439167B5BF1CFED6A71654A0E217605B6BD8ACE"
     },
     "qnb_known_doc_links": [
       "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/en2B",
@@ -71,9 +71,7 @@
       "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
       "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
     ],
-    "nbe_dec_2026_18_24m": [
-      "dubai_phone:2026-12-31:24"
-    ],
+    "nbe_dec_2026_18_24m": [],
     "nbe_dec_2026_non_qualifying": [],
     "nbe_news_alerts": [],
     "nbe_page_hashes": {
@@ -459,19 +457,21 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 29,
+    "sharaf_dg": 0,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-06T16:20:53Z",
+  "previous_check_timestamp": "2026-12-06T16:50:51Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "NBE 18/24M offer ended at Dubai Phone"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-06T16:54:12Z",
+    "audited_at_utc": "2026-12-06T17:09:27Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
@@ -480,16 +480,12 @@
       "noon_eg"
     ],
     "corrections_made": [],
-    "blocked_stores": [
-      "games_world_eg",
-      "noon_eg",
-      "sharaf_dg"
-    ],
+    "blocked_stores": [],
     "new_ads_found": []
   },
-  "last_laptop_heartbeat": "2026-12-06T01:57:36Z",
-  "last_run_source": "github",
-  "last_run_timestamp": "2026-12-06T16:50:51Z",
+  "last_laptop_heartbeat": "2026-12-06T17:04:17Z",
+  "last_run_source": "laptop",
+  "last_run_timestamp": "2026-12-06T17:04:17Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
