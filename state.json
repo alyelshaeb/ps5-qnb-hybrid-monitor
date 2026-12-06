@@ -443,11 +443,11 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 1,
+    "vodafone_egypt": 2,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
-    "raya": 0,
+    "raya": 1,
     "amazon_eg": 0,
     "noon_eg": 0,
     "cairo_sales": 0,
@@ -459,21 +459,19 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 1,
+    "sharaf_dg": 2,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-06T01:57:36Z",
+  "previous_check_timestamp": "2026-12-06T03:20:48Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "NBE 24M offer active at Dubai Phone (until Dec 31)"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-06T03:24:09Z",
+    "audited_at_utc": "2026-12-06T03:55:42Z",
     "stores_rechecked": [
       "btech",
       "el_hoda_tel",
@@ -486,6 +484,7 @@
     "blocked_stores": [
       "amazon_eg",
       "games_world_eg",
+      "raya",
       "sharaf_dg",
       "vodafone_egypt"
     ],
@@ -493,7 +492,7 @@
   },
   "last_laptop_heartbeat": "2026-12-06T01:57:36Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-06T03:20:48Z",
+  "last_run_timestamp": "2026-12-06T03:50:46Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
