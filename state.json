@@ -463,7 +463,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 6,
+    "vodafone_egypt": 7,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -479,23 +479,20 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 8,
+    "sharaf_dg": 9,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-07T08:20:52Z",
+  "previous_check_timestamp": "2026-12-07T08:50:54Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "Amazon Egypt: changed from IN STOCK to Out of stock (54,000 EGP)"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-07T08:54:25Z",
+    "audited_at_utc": "2026-12-07T09:09:55Z",
     "stores_rechecked": [
-      "amazon_eg",
       "btech",
       "el_hoda_tel",
       "games2egypt",
@@ -503,17 +500,16 @@
     ],
     "corrections_made": [],
     "blocked_stores": [
+      "amazon_eg",
       "games_world_eg",
       "sharaf_dg",
       "vodafone_egypt"
     ],
-    "new_ads_found": [
-      "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.Wopl82AK6DybL6DVAn6bKGhJV4Eg1R_0V5q2oVre9mU&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1796633578&sr=8-2"
-    ]
+    "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-07T03:57:37Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-07T08:50:54Z",
+  "last_run_timestamp": "2026-12-07T09:06:26Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
