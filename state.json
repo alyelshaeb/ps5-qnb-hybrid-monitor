@@ -463,7 +463,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 7,
+    "vodafone_egypt": 8,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -479,40 +479,39 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 18,
+    "sharaf_dg": 19,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-07T12:50:51Z",
+  "previous_check_timestamp": "2026-12-07T13:20:47Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-07T13:25:14Z",
+    "audited_at_utc": "2026-12-07T13:54:25Z",
     "stores_rechecked": [
-      "amazon_eg",
       "btech",
       "el_hoda_tel",
       "games2egypt",
       "noon_eg"
     ],
-    "corrections_made": [],
+    "corrections_made": [
+      "Amazon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
+    ],
     "blocked_stores": [
       "amazon_eg",
       "games_world_eg",
       "sharaf_dg",
       "vodafone_egypt"
     ],
-    "new_ads_found": [
-      "Noon Egypt: https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/"
-    ]
+    "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-07T03:57:37Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-07T13:20:47Z",
+  "last_run_timestamp": "2026-12-07T13:50:44Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
