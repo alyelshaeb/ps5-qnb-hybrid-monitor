@@ -1260,7 +1260,23 @@ def main() -> None:
 
     wk_34 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     assert "Month-1 fee" in wk_34
-    print("[PASS] Case 34: NBE Month-1 upfront fee breakdown, credit limit rules, PNG/Digital search filter & wait strategy")
+
+    dp_long_page = (
+        "Home NBE Installments with Ahly Bank Card, No Interest - Dubai Phone "
+        + ("Navigation Menu Links Terms Support " * 12)
+        + "Pay in 6 months with Triple Zero - 0% interest, 0% down payment, and 0% fees. "
+        + "Or pay over up to 24 months with 0% interest and 0% down payment. Period The offer is valid until December 31. "
+        + ("Spacer words for long page layout checking " * 12)
+        + "Important note One price for cash and installments. Administrative fees are applied and distributed across the monthly online installments."
+    )
+    dp_ctx = monitor.extract_nbe_context(dp_long_page)
+    dp_ctx_parsed = monitor.parse_nbe_offer_text(
+        dp_ctx, "dubai_phone", "Dubai Phone", "https://www.dubaiphone.net/en/nbe"
+    )
+    assert dp_ctx_parsed["qualifies_18_24"] is False
+    assert dp_ctx_parsed["expiry"] == "2026-12-31"
+    assert 6 in dp_ctx_parsed["non_qualifying_tenures"]
+    print("[PASS] Case 34: NBE Month-1 upfront fee breakdown, credit limit rules, PNG/Digital search filter, long NBE context & wait strategy")
 
     print("ALL 34 V3.4 VERIFICATION CASES PASSED.")
 

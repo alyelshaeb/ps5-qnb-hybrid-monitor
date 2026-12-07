@@ -4767,7 +4767,7 @@ def parse_nbe_offer_text(
     }
 
 
-def extract_nbe_context(page_text: str, window_chars: int = 450) -> str:
+def extract_nbe_context(page_text: str, window_chars: int = 1600) -> str:
     """Return text snippets around NBE / البنك الأهلي mentions so QNB/other banks don't leak in."""
     if not page_text:
         return ""
