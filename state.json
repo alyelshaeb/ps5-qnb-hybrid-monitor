@@ -472,7 +472,7 @@
     "noon_eg": 0,
     "cairo_sales": 0,
     "games2egypt": 0,
-    "games_world_eg": 1,
+    "games_world_eg": 0,
     "elghazawy": 0,
     "raneen": 0,
     "miami_center": 0,
@@ -485,13 +485,13 @@
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-07T17:54:16Z",
+  "previous_check_timestamp": "2026-12-07T18:57:39Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-07T19:02:39Z",
+    "audited_at_utc": "2026-12-07T20:03:29Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
@@ -500,18 +500,13 @@
       "noon_eg",
       "vodafone_egypt"
     ],
-    "corrections_made": [
-      "Games2Egypt: Phase 2 corrected stock from Out of stock to IN STOCK",
-      "Games2Egypt: Phase 2 corrected price from None to 52899.0"
-    ],
-    "blocked_stores": [
-      "games_world_eg"
-    ],
+    "corrections_made": [],
+    "blocked_stores": [],
     "new_ads_found": []
   },
-  "last_laptop_heartbeat": "2026-12-07T18:57:39Z",
+  "last_laptop_heartbeat": "2026-12-07T19:57:41Z",
   "last_run_source": "laptop",
-  "last_run_timestamp": "2026-12-07T18:57:39Z",
+  "last_run_timestamp": "2026-12-07T19:57:41Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
