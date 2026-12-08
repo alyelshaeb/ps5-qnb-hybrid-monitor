@@ -160,7 +160,7 @@
       "early_stock_alerted_key": "amazon_eg:47999"
     },
     "noon_eg": {
-      "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
+      "model": "Sony PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023 | Best Price Egypt | Cairo, Giza",
       "price_egp": 53000.0,
       "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
       "lowest_seen_price_egp": 46882.0,
@@ -483,7 +483,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 1,
+    "vodafone_egypt": 2,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -499,30 +499,28 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 14,
+    "sharaf_dg": 15,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-08T08:50:53Z",
+  "previous_check_timestamp": "2026-12-08T09:20:51Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-08T09:24:15Z",
+    "audited_at_utc": "2026-12-08T09:54:35Z",
     "stores_rechecked": [
+      "amazon_eg",
       "btech",
       "el_hoda_tel",
       "games2egypt",
       "noon_eg"
     ],
-    "corrections_made": [
-      "Amazon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
-    ],
+    "corrections_made": [],
     "blocked_stores": [
-      "amazon_eg",
       "games_world_eg",
       "sharaf_dg",
       "vodafone_egypt"
@@ -531,7 +529,7 @@
   },
   "last_laptop_heartbeat": "2026-12-08T01:57:38Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-08T09:20:51Z",
+  "last_run_timestamp": "2026-12-08T09:50:58Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
