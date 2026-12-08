@@ -127,9 +127,9 @@
       "early_stock_alerted_key": null
     },
     "btech": {
-      "model": "Sony Playstation 5 Disc Slim 1 TB ,1 Controllers ,White - CFI-2116",
-      "price_egp": 61999.0,
-      "url": "https://btech.com/en/p/sony-ps-5-disc-slim-uae-1tb-ssd-wireless-controller?offering_id=2c858276-e6fb-4bef-a19c-1bf1a7c056a7",
+      "model": "Sony Playstation 5 Slim 1 TB ,1 Controllers ,White - with DualSense Wireless Controller",
+      "price_egp": 55444.0,
+      "url": "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
       "lowest_seen_price_egp": 49510.0,
       "last_price_drop_alerted_egp": 49510,
       "in_stock": true,
@@ -489,7 +489,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 1,
+    "vodafone_egypt": 2,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -505,21 +505,21 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 30,
+    "sharaf_dg": 31,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-08T16:51:11Z",
+  "previous_check_timestamp": "2026-12-08T17:20:58Z",
   "nbe_enabled": true,
   "last_changes": [
-    "B.TECH: price changed from 49,510 EGP to 61,999 EGP"
+    "B.TECH: price changed from 61,999 EGP to 55,444 EGP"
   ],
   "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-08T17:24:10Z",
+    "audited_at_utc": "2026-12-08T17:53:58Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
@@ -528,11 +528,9 @@
       "raneen"
     ],
     "corrections_made": [
-      "B.TECH: Phase 2 corrected price from 49510.0 to 61999.0",
       "Noon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
-      "amazon_eg",
       "games_world_eg",
       "noon_eg",
       "sharaf_dg",
@@ -542,7 +540,7 @@
   },
   "last_laptop_heartbeat": "2026-12-08T01:57:38Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-08T17:20:58Z",
+  "last_run_timestamp": "2026-12-08T17:50:51Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
