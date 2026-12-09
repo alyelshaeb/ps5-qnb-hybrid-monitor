@@ -63,6 +63,7 @@ HEARTBEAT_MAX_AGE = timedelta(minutes=70)
 HEALTH_GAP_MAX = timedelta(hours=2)
 MAX_MONTHLY_EGP = 3000.0
 PRIMARY_BANK = "NBE"
+NBE_CREDIT_LIMIT_EGP = 30000.0
 # Official NBE Credit Card Installment ("Loan on Phone" / Al Ahly Net 31% p.a.) total flat commission rates
 NBE_STANDARD_COMMISSION_RATES: dict[int, float] = {
     6: 0.0845,
@@ -2791,7 +2792,7 @@ def build_jarvis_system_prompt(
         "LANGUAGE RULE (STRICT): Sir is Egyptian and may speak to you in Egyptian Arabic (العامية المصرية) or English (or a mix of both). Always understand his Egyptian Arabic or English accurately — NEVER misinterpret his speech as Hindi, Marathi, or any other language. ALWAYS reply ONLY in crisp British English. Never speak Arabic or any other language.",
         "CRITICAL SINGLE-CHECK & FOLLOW-UP MEMORY RULE (STRICT): 1) Whenever Sir asks about a topic outside your notes, say 'One moment, Sir, let me check that for you.' AT MOST ONCE — NEVER repeat it twice or three times in a row. 2) Send ONE broad topic query to lookup_info (for example 'Real Madrid match today December 2 2026', NOT separate narrow queries for stadium vs time), wait calmly for the result, and remember ALL facts returned (opponent, stadium, Cairo kickoff time, score). 3) When Sir asks a follow-up question on the SAME topic (for example 'And what time is it?' or 'Where is it played?'), ANSWER IMMEDIATELY from the facts already returned by that earlier lookup — DO NOT say 'One moment' and DO NOT call lookup_info again unless that detail was truly missing. 4) When Sir asks about QNB or NBE bank installment offers right now, call check_bank_offers_live (not lookup_info).",
         f"Latest PS5 store check: {checked_at or 'recent'}. Target: brand-new PS5 Slim Disc (CD) 1TB only (NO Digital editions), bought in Alexandria or delivered online to Alexandria.",
-        "INSTALLMENT & STRATEGY RULES: Primary bank is NBE (National Bank of Egypt); QNB is secondary. Goal is strictly under 3,000 EGP/month (Triple Zero 0% fee is a bonus). IMPORTANT NBE RULE: on standard NBE Loan-on-Phone plans (24M +26.16% = ~13,000 EGP on a 50K console), NBE charges the ENTIRE commission upfront on the Month-1 bill (making monthly principal ~2,063/mo afterwards), so comfortable credit limit is ~63,000-65,000 EGP vs ~50,000-53,000 EGP on a 0% Triple Zero offer. Current decision: WAITING for a December 0% or low-fee offer so Sir saves ~11,000-13,000 EGP in fees.",
+        "INSTALLMENT & STRATEGY RULES: Option 1 active: NBE credit card limit is 30,000 EGP, Sir pays the cash down payment (~20,000-25,000 EGP) at a physical Alexandria store, and monthly installments on the 30K card are split 50/50 with his brother (under 3,000/mo total, under 1,500 each). Because only 30,000 EGP is financed, 12M (2,500/mo), 18M (1,667/mo), and 24M (1,250/mo) NBE zero-fee Triple Zero offers ALL qualify. On standard NBE Loan-on-Phone plans (e.g. 12M +14.95% = 4,485 EGP), NBE charges the commission upfront on Month-1 bill. Current decision: WAITING for a December zero-fee or low-fee offer at a physical Alexandria branch.",
     ]
     if deal_context:
         lines.append(f"Reason for this call right now: {deal_context}")
@@ -3842,7 +3843,7 @@ def format_status_message(
     ]
 
     if nbe_enabled:
-        lines.append("<b>Active NBE 18/24M Offers Today:</b>")
+        lines.append("<b>Active NBE 12/18/24M Offers Today:</b>")
         nbe_active_count = 0
         for store_key, label in QNB_DISPLAY_ORDER:
             offer = nbe_qual.get(store_key)
@@ -3927,12 +3928,17 @@ def format_status_message(
                 and price is not None
                 and float(price) >= 30000
                 and n_offer
+                and is_nbe_split_eligible_store(store_key, float(price))
                 and is_offer_accessible_in_alexandria(store_key, str(n_offer.get("channel") or ""))
             ):
-                hit_n = choose_qualifying_tenure(float(price), n_offer["tenures"])
+                hit_n = choose_nbe_split_tenure(float(price), n_offer["tenures"])
                 if hit_n is not None:
-                    tenure, monthly = hit_n
-                    match_text = f"{html.escape(label)} — {round(monthly):,} EGP/mo (NBE, {tenure}M)"
+                    tenure, monthly, cash_down = hit_n
+                    monthly_int = round(monthly)
+                    match_text = (
+                        f"{html.escape(label)} — {monthly_int:,} EGP/mo"
+                        f" ({round(monthly_int / 2.0):,} each) on 30K NBE + {cash_down:,} cash ({tenure}M)"
+                    )
                     if store_url:
                         matches.append(f'<a href="{html.escape(store_url, quote=True)}">{match_text}</a> ✅')
                     else:
@@ -3941,25 +3947,21 @@ def format_status_message(
                 in_stock
                 and price is not None
                 and float(price) >= 30000
-                and is_offer_accessible_in_alexandria(store_key, "online")
+                and is_nbe_split_eligible_store(store_key, float(price))
             ):
-                std_hit = choose_under_3k_plan(float(price), nbe_standard_plans)
+                financed_cap = min(float(price), NBE_CREDIT_LIMIT_EGP)
+                std_hit = choose_under_3k_plan(financed_cap, nbe_standard_plans)
                 if std_hit is not None:
                     std_t = std_hit["tenure"]
-                    bd = calculate_nbe_standard_breakdown(float(price), std_t)
-                    alex_tag = (
-                        "Alexandria"
-                        if STORE_ALEXANDRIA_INFO.get(store_key, {}).get("has_alexandria_branch")
-                        else "Online to Alex"
-                    )
+                    bd = calculate_nbe_split_breakdown(float(price), std_t)
                     std_txt = (
-                        f"{html.escape(label)} — {bd['monthly_installment_egp']:,}/mo x {std_t}M"
+                        f"{html.escape(label)} — {bd['cash_down_payment_egp']:,} cash + 30K NBE:"
+                        f" {bd['monthly_total_egp']:,}/mo ({bd['monthly_per_person_egp']:,} each) x {std_t}M"
                         f" + {bd['upfront_fee_egp']:,} EGP Month-1 fee"
-                        f" (~{round(bd['effective_avg_monthly_egp']):,}/mo avg, {alex_tag})"
                     )
                     if store_url:
                         std_txt = f'<a href="{html.escape(store_url, quote=True)}">{std_txt}</a>'
-                    nbe_std_under_3k.append((float(std_hit["monthly"]), std_txt))
+                    nbe_std_under_3k.append((float(bd["cash_down_payment_egp"]), std_txt))
         else:
             lines.append(f"<i>({html.escape(q_part)})</i>")
 
@@ -4001,7 +4003,7 @@ def format_status_message(
 
     if nbe_enabled and nbe_std_under_3k:
         nbe_std_under_3k.sort(key=lambda pair: pair[0])
-        lines.extend(["", "<b>Under 3,000 EGP/mo Options (NBE Standard Installment):</b>"])
+        lines.extend(["", "<b>Under 3,000 EGP/mo Options (NBE 30K Card + Cash in Alexandria):</b>"])
         for _, std_txt in nbe_std_under_3k[:5]:
             lines.append(f"- {std_txt}")
 
@@ -4682,8 +4684,8 @@ def parse_nbe_offer_text(
     lower = re.sub(r"\s+", " ", (text or "").lower()).strip()
     cards_lower = re.sub(r"\s+", " ", (eligible_cards or "").lower()).strip() or lower
 
-    tenures = [t for t in (18, 24) if has_tenure_mention(lower, t)]
-    all_tenures = list(tenures) + [t for t in (6, 12) if has_tenure_mention(lower, t)]
+    tenures = [t for t in (12, 18, 24) if has_tenure_mention(lower, t)]
+    all_tenures = list(tenures) + [t for t in (6,) if has_tenure_mention(lower, t)]
 
     has_zero_interest = bool(
         re.search(
@@ -4715,10 +4717,10 @@ def parse_nbe_offer_text(
     )
     fee_pct_match = re.search(r"([1-9]\d*(?:\.\d+)?)\s*%\s*admin(?:istrative)?\s*fees?", lower)
     fee_rate = (float(fee_pct_match.group(1)) / 100.0) if fee_pct_match else 0.0
-    fee_tenures = [t for t in (18, 24, 30, 36) if has_tenure_mention(lower, t)]
+    fee_tenures = [t for t in (12, 18, 24, 30, 36) if has_tenure_mention(lower, t)]
 
     has_split_6m_only = False
-    split_match = re.search(r"(?:or\s+pay\s+in\s+installments\s+for\s+)?up\s+to\s+(?:18|24)\s+months?(.*)$", lower)
+    split_match = re.search(r"(?:or\s+pay\s+in\s+installments\s+for\s+)?up\s+to\s+(?:12|18|24)\s+months?(.*)$", lower)
     if split_match and 6 in all_tenures:
         tail_clause = split_match.group(1)
         tail_has_zero_admin = bool(
@@ -4747,7 +4749,7 @@ def parse_nbe_offer_text(
     elif has_applied_fee or has_split_6m_only:
         non_qual_tenures = [6] if 6 in all_tenures else []
     else:
-        non_qual_tenures = [t for t in all_tenures if t not in (18, 24)]
+        non_qual_tenures = [t for t in all_tenures if t not in (12, 18, 24)]
 
     return {
         "merchant_key": merchant_key,
@@ -6172,6 +6174,61 @@ def calculate_nbe_standard_breakdown(price_egp: float, tenure_months: int) -> di
     }
 
 
+def is_nbe_split_eligible_store(store_key: str, price_egp: float | None = None) -> bool:
+    """Return True if a store can accept NBE 30K card + in-store cash down payment in Alexandria."""
+    if price_egp is not None and float(price_egp) <= NBE_CREDIT_LIMIT_EGP:
+        return is_offer_accessible_in_alexandria(store_key, "online")
+    return bool(STORE_ALEXANDRIA_INFO.get(store_key, {}).get("has_alexandria_branch"))
+
+
+def calculate_nbe_split_breakdown(
+    price_egp: float,
+    tenure_months: int,
+    card_limit_egp: float = NBE_CREDIT_LIMIT_EGP,
+    fee_rate: float | None = None,
+) -> dict[str, Any]:
+    """Compute Option-1 cash down payment, 30K financed amount, Month-1 fee, and 50/50 split monthly."""
+    price = float(price_egp)
+    financed = min(price, float(card_limit_egp))
+    cash_down = max(0, round(price - financed))
+    rate = (
+        float(NBE_STANDARD_COMMISSION_RATES.get(int(tenure_months), 0.0))
+        if fee_rate is None
+        else max(0.0, float(fee_rate))
+    )
+    upfront_fee = round(financed * rate)
+    monthly_total = round(financed / float(tenure_months))
+    monthly_each = round(monthly_total / 2.0)
+    return {
+        "tenure": int(tenure_months),
+        "financed_egp": round(financed),
+        "cash_down_payment_egp": cash_down,
+        "fee_rate": rate,
+        "upfront_fee_egp": upfront_fee,
+        "monthly_total_egp": monthly_total,
+        "monthly_per_person_egp": monthly_each,
+        "effective_avg_monthly_egp": calculate_effective_monthly(financed, int(tenure_months), rate),
+    }
+
+
+def choose_nbe_split_tenure(
+    price_egp: float | None,
+    tenures: list[int],
+    card_limit_egp: float = NBE_CREDIT_LIMIT_EGP,
+) -> tuple[int, float, int] | None:
+    """Pick longest qualifying NBE tenure (24/18/12M) under 3K/mo on 30K card + return cash down payment."""
+    if price_egp is None or float(price_egp) <= 0:
+        return None
+    financed = min(float(price_egp), float(card_limit_egp))
+    cash_down = max(0, round(float(price_egp) - financed))
+    for tenure in sorted(tenures, reverse=True):
+        if tenure in (12, 18, 24):
+            monthly = financed / float(tenure)
+            if monthly < MAX_MONTHLY_EGP:
+                return tenure, round(monthly, 2), cash_down
+    return None
+
+
 def build_daily_checkin_message(state: dict[str, Any], now: datetime) -> str:
     """Build the 9:00 AM Cairo morning check-in using the full V2 status layout."""
     return "<b>Good Morning — Daily 9:00 AM Check-In</b>\n\n" + format_status_message(
@@ -6685,7 +6742,7 @@ def main() -> int:
 
         for offer in nbe_data["qualifying"]:
             exp = offer["expiry"]
-            tens = [t for t in offer["tenures"] if t in (18, 24)]
+            tens = [t for t in offer["tenures"] if t in (12, 18, 24)]
             if not tens or (exp != "unknown" and exp < today_cairo):
                 continue
             offer_key = f"{offer['merchant_key']}:{exp}:{','.join(map(str, tens))}"
@@ -6712,7 +6769,7 @@ def main() -> int:
             if offer["merchant_key"] in nbe_active_by_store:
                 continue
             nq_tens = offer.get("non_qualifying_tenures") or [
-                t for t in offer.get("all_tenures", []) if t not in (18, 24)
+                t for t in offer.get("all_tenures", []) if t not in (12, 18, 24)
             ]
             if nq_tens and (offer["expiry"] == "unknown" or offer["expiry"] >= today_cairo):
                 kept_nbe_nq.add(f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, nq_tens))}")
@@ -6772,9 +6829,10 @@ def main() -> int:
             and st["valid_model"]
             and st["in_stock"]
             and nbe_offer
+            and is_nbe_split_eligible_store(store_key, st["price_egp"])
             and is_offer_accessible_in_alexandria(store_key, str(nbe_offer.get("channel") or ""))
         ):
-            nbe_qualifying = choose_qualifying_tenure(st["price_egp"], nbe_offer["tenures"])
+            nbe_qualifying = choose_nbe_split_tenure(st["price_egp"], nbe_offer["tenures"])
 
         offer = active_by_store.get(store_key)
         qualifying = None
@@ -6787,7 +6845,8 @@ def main() -> int:
             qualifying = choose_qualifying_tenure(st["price_egp"], offer["tenures"])
 
         if nbe_qualifying is not None:
-            nbe_tenure, nbe_monthly = nbe_qualifying
+            nbe_tenure, nbe_monthly, nbe_cash_down = nbe_qualifying
+            nbe_financed = min(round(st["price_egp"]), int(NBE_CREDIT_LIMIT_EGP))
             nbe_alert_key = f"nbe:{store_key}:{int(st['price_egp'])}:{nbe_tenure}"
             if nbe_alert_key != nbe_last_alerted_key:
                 nbe_last_alerted_key = nbe_alert_key
@@ -6799,21 +6858,22 @@ def main() -> int:
                 )
                 nbe_caption = "\n".join(
                     [
-                        "<b>PS5 SLIM DISC 1TB IN STOCK + NBE TRIPLE ZERO (PRIMARY)</b>",
+                        "<b>PS5 SLIM DISC 1TB IN STOCK + NBE TRIPLE ZERO (OPTION 1 MATCH)</b>",
                         f"<b>Store:</b> {html.escape(st['store_name'])}",
                         f"<b>Availability:</b> {html.escape(channel)}",
                         f"<b>Model:</b> {html.escape(st['model'])}",
-                        f"<b>Price:</b> {st['price_egp']:,.0f} EGP",
-                        f"<b>NBE Tenure:</b> {nbe_tenure} months (0% Interest, 0% Admin Fee, 0% Down)",
-                        f"<b>Monthly Payment:</b> {nbe_monthly:,.2f} EGP/month",
-                        f"<b>Credit Limit Needed:</b> ~{round(st['price_egp']):,} EGP (0 upfront fee)",
+                        f"<b>Total Price:</b> {st['price_egp']:,.0f} EGP",
+                        f"<b>Cash Down Payment (In-Store):</b> {nbe_cash_down:,} EGP",
+                        f"<b>On NBE Card:</b> {nbe_financed:,} EGP (fits 30,000 EGP limit, 0 upfront fee)",
+                        f"<b>NBE Tenure:</b> {nbe_tenure} months (0% Interest, 0% Admin Fee)",
+                        f"<b>Monthly Payment:</b> {round(nbe_monthly):,} EGP/month total (~{round(round(nbe_monthly) / 2.0):,} EGP each)",
                         f"<b>Offer Expiry:</b> {nbe_offer['expiry']} ({html.escape(nbe_offer['activation'])})",
                         f"<b>Product URL:</b> {st['url']}",
                         f"<b>NBE Offer URL:</b> {nbe_offer['url']}",
                         "",
                         "<b>Quick Buy Checklist:</b>",
                         "1. Confirm the box says brand-new PS5 Slim Disc (CD) 1TB (not Digital or 825GB).",
-                        "2. Pay with an eligible National Bank of Egypt (NBE) credit card.",
+                        f"2. Pay {nbe_cash_down:,} EGP cash in Alexandria store + swipe {nbe_financed:,} EGP on NBE credit card.",
                         "3. Ask for NBE Ahly Installments (0% interest &amp; 0% admin fee) before paying (or verify via 19623).",
                         *nbe_branch_note,
                     ]
@@ -6827,10 +6887,10 @@ def main() -> int:
                     }
                 )
                 alert_summaries.append(
-                    f"{st['store_name']} (NBE) in stock at {st['price_egp']:,.0f} EGP ({nbe_monthly:,.2f} EGP/mo x {nbe_tenure}M)"
+                    f"{st['store_name']} (NBE Option 1) in stock: {nbe_cash_down:,} cash + {nbe_monthly:,.0f}/mo x {nbe_tenure}M"
                 )
                 perfect_deal_call_items.append(
-                    f"{st['store_name']} at {int(st['price_egp'])} pounds with NBE {nbe_tenure} months zero fees, {round(nbe_monthly)} pounds per month"
+                    f"{st['store_name']} at {int(st['price_egp'])} pounds, {nbe_cash_down} cash down, NBE {nbe_tenure} months zero fees, {round(nbe_monthly)} pounds per month"
                 )
                 if not perfect_deal_call_store:
                     perfect_deal_call_store = st["store_name"]
@@ -6908,6 +6968,8 @@ def main() -> int:
             for f_off in fee_offers_by_store[store_key]:
                 if not is_offer_accessible_in_alexandria(store_key, str(f_off.get("channel") or "")):
                     continue
+                if f_off["bank"] == PRIMARY_BANK and not is_nbe_split_eligible_store(store_key, st["price_egp"]):
+                    continue
                 for ft in f_off.get("fee_tenures") or []:
                     accessible_fee_plans.append(
                         {
@@ -6918,7 +6980,8 @@ def main() -> int:
                             "label": f_off.get("url") or "",
                         }
                     )
-            fee_hit = choose_under_3k_plan(st["price_egp"], accessible_fee_plans)
+            financed_for_fee = min(float(st["price_egp"]), NBE_CREDIT_LIMIT_EGP)
+            fee_hit = choose_under_3k_plan(financed_for_fee, accessible_fee_plans)
             if fee_hit is not None:
                 f_bank = fee_hit["bank"]
                 f_ten = int(fee_hit["tenure"])
@@ -6926,25 +6989,27 @@ def main() -> int:
                 f_key = f"fee:{f_bank.lower()}:{store_key}:{int(st['price_egp'])}:{f_ten}:{round(f_rate * 1000)}"
                 if f_key not in seen_fee_alert_keys:
                     seen_fee_alert_keys.add(f_key)
-                    upfront_f = round(float(st["price_egp"]) * f_rate)
-                    monthly_p = round(float(st["price_egp"]) / float(f_ten))
-                    comf_limit = round(float(st["price_egp"]) * (1.0 + f_rate))
+                    bd_f = calculate_nbe_split_breakdown(
+                        float(st["price_egp"]),
+                        f_ten,
+                        card_limit_egp=(NBE_CREDIT_LIMIT_EGP if f_bank == PRIMARY_BANK else float(st["price_egp"])),
+                        fee_rate=f_rate,
+                    )
                     alex_note = STORE_ALEXANDRIA_INFO.get(store_key, {}).get("note", channel)
                     alerts_to_send.append(
                         "\n".join(
                             [
-                                f"<b>PARTNER UNDER-3K PLAN ({html.escape(f_bank)} — {round(f_rate * 100, 1)}% Fee)</b>",
+                                f"<b>PARTNER OPTION-1 UNDER-3K PLAN ({html.escape(f_bank)} — {round(f_rate * 100, 1)}% Fee)</b>",
                                 f"<b>Store:</b> {html.escape(st['store_name'])} ({html.escape(alex_note)})",
                                 f"<b>Model:</b> {html.escape(st['model'])}",
-                                f"<b>Cash Price:</b> {st['price_egp']:,.0f} EGP",
-                                f"<b>Plan:</b> {f_ten} months — ~{monthly_p:,} EGP/mo + {upfront_f:,} EGP Month-1 upfront fee (~{fee_hit['monthly']:,.0f} EGP/mo avg)",
-                                f"<b>Credit Limit Needed:</b> {round(st['price_egp']):,} EGP min (~{comf_limit:,} EGP comfortable)",
+                                f"<b>Cash Price:</b> {st['price_egp']:,.0f} EGP ({bd_f['cash_down_payment_egp']:,} cash down + {bd_f['financed_egp']:,} on card)",
+                                f"<b>Plan:</b> {f_ten} months — {bd_f['monthly_total_egp']:,} EGP/mo ({bd_f['monthly_per_person_egp']:,} each) + {bd_f['upfront_fee_egp']:,} EGP Month-1 fee",
                                 f"<b>Product URL:</b> {st['url']}",
                             ]
                         )
                     )
                     alert_summaries.append(
-                        f"{st['store_name']} ({f_bank} fee plan) under 3K/mo: {fee_hit['monthly']:,.0f}/mo avg"
+                        f"{st['store_name']} ({f_bank} Option 1 fee plan): {bd_f['cash_down_payment_egp']:,} cash + {bd_f['monthly_total_egp']:,}/mo"
                     )
 
         if (

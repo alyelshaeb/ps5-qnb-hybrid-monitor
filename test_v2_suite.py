@@ -543,9 +543,9 @@ def main() -> None:
     nbe_state_on["seen_stock"]["dubai_phone"]["price_egp"] = 51999
     nbe_msg_on = monitor.format_status_message(nbe_state_on, force_full=True, now=datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc))
     assert "Current PS5 &amp; Bank Status (NBE + QNB)" in nbe_msg_on
-    assert "Active NBE 18/24M Offers Today:" in nbe_msg_on
+    assert "Active NBE 12/18/24M Offers Today:" in nbe_msg_on
     assert "Dubai Phone (18M until Dec 31)" in nbe_msg_on
-    assert "2,889 EGP/mo (NBE, 18M)" in nbe_msg_on
+    assert "1,667 EGP/mo (834 each) on 30K NBE + 21,999 cash (18M)" in nbe_msg_on
 
     nbe_state_off = copy.deepcopy(nbe_state_on)
     nbe_state_off["nbe_enabled"] = False
@@ -1173,11 +1173,11 @@ def main() -> None:
     assert tz_wins is not None and tz_wins["is_triple_zero"] is True and tz_wins["tenure"] == 18
 
     # NBE appears BEFORE QNB in status output when nbe_enabled=True
-    nbe_idx = nbe_msg_on.index("Active NBE 18/24M Offers Today:")
+    nbe_idx = nbe_msg_on.index("Active NBE 12/18/24M Offers Today:")
     qnb_idx = nbe_msg_on.index("Active QNB 18/24M Offers Today:")
     assert nbe_idx < qnb_idx, "NBE (Primary) must appear before QNB (Secondary)"
     assert "(NBE:" in nbe_msg_on and "| QNB:" in nbe_msg_on
-    assert "Under 3,000 EGP/mo Options (NBE Standard Installment):" in nbe_msg_on
+    assert "Under 3,000 EGP/mo Options (NBE 30K Card + Cash in Alexandria):" in nbe_msg_on
 
     wk_32 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     ps1_32 = (Path(monitor.__file__).resolve().parent / "run_local_check.ps1").read_text(encoding="utf-8")
@@ -1278,7 +1278,57 @@ def main() -> None:
     assert 6 in dp_ctx_parsed["non_qualifying_tenures"]
     print("[PASS] Case 34: NBE Month-1 upfront fee breakdown, credit limit rules, PNG/Digital search filter, long NBE context & wait strategy")
 
-    print("ALL 34 V3.4 VERIFICATION CASES PASSED.")
+    # Case 35: V3.6 Option-1 split (30K NBE limit + cash down payment in Alexandria, 50/50 brother split, 12M NBE unlocked)
+    assert monitor.NBE_CREDIT_LIMIT_EGP == 30000.0
+    nbe_12_ok = monitor.parse_nbe_offer_text(
+        "2B 12 months installment with 0% interest, 0% admin fees, 0% down payment Credit Cards valid until end of December 2026",
+        "2b_egypt",
+        "2B Egypt",
+        "https://2b.com.eg/en/bank-installment",
+    )
+    assert nbe_12_ok["tenures"] == [12] and nbe_12_ok["qualifies_18_24"] is True
+    nbe_6_only = monitor.parse_nbe_offer_text(
+        "Dubai Phone 6 months installment Triple Zero 0% interest 0% admin fees 0% down payment valid until end of December 2026",
+        "dubai_phone",
+        "Dubai Phone",
+        "https://www.dubaiphone.net/en/nbe",
+    )
+    assert nbe_6_only["qualifies_18_24"] is False and 6 in nbe_6_only["non_qualifying_tenures"]
+
+    assert monitor.is_nbe_split_eligible_store("games2egypt", 52899.0) is True
+    assert monitor.is_nbe_split_eligible_store("btech", 55444.0) is True
+    assert monitor.is_nbe_split_eligible_store("noon_eg", 53000.0) is False
+    assert monitor.is_nbe_split_eligible_store("amazon_eg", 54000.0) is False
+    assert monitor.is_nbe_split_eligible_store("sharaf_dg", 50000.0) is False
+    assert monitor.is_nbe_split_eligible_store("el_hoda_tel", 44500.0) is False
+
+    split_bd = monitor.calculate_nbe_split_breakdown(52899.0, 12)
+    assert split_bd["cash_down_payment_egp"] == 22899
+    assert split_bd["financed_egp"] == 30000
+    assert split_bd["monthly_total_egp"] == 2500
+    assert split_bd["monthly_per_person_egp"] == 1250
+    assert split_bd["upfront_fee_egp"] == 4485
+    assert split_bd["effective_avg_monthly_egp"] < 3000.0
+
+    assert monitor.choose_nbe_split_tenure(52899.0, [12]) == (12, 2500.0, 22899)
+
+    nbe_state_35 = copy.deepcopy(nbe_state_on)
+    nbe_state_35["seen_stock"]["games2egypt"] = {"price_egp": 52899.0, "in_stock": True}
+    nbe_state_35["seen_stock"]["noon_eg"] = {"price_egp": 53000.0, "in_stock": True}
+    nbe_state_35["seen_stock"]["amazon_eg"] = {"price_egp": 54000.0, "in_stock": True}
+    msg_35 = monitor.format_status_message(
+        nbe_state_35, force_full=True, now=datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc)
+    )
+    assert "cash + 30K NBE" in msg_35
+    std_35 = msg_35.split("Under 3,000 EGP/mo Options", 1)[1]
+    assert "Games2Egypt" in std_35
+    assert "Amazon Egypt" not in std_35 and "Noon Egypt" not in std_35
+
+    wk_35 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    assert "NBE_CREDIT_LIMIT_EGP" in wk_35 and "Active NBE 12/18/24M Offers Today:" in wk_35
+    print("[PASS] Case 35: Option-1 30K NBE limit, cash down payment in Alexandria, 50/50 split & 12M NBE unlocked")
+
+    print("ALL 35 V3.6 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

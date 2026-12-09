@@ -528,7 +528,7 @@ function Format-V2FullStatusHtml {
 
     if ($nbeOn) {
         $lines.Add("")
-        $lines.Add("<b>Active NBE 18/24M Offers Today:</b>")
+        $lines.Add("<b>Active NBE 12/18/24M Offers Today:</b>")
         $nbeActiveCount = 0
         foreach ($k in $qnbOrder.Keys) {
             if (-not $nbeQualMap.Contains($k)) { continue }
@@ -627,11 +627,16 @@ function Format-V2FullStatusHtml {
                 $nbeNote = if ($expStr -eq "Active") { "${tStr}M active" } else { "${tStr}M active until $expStr" }
                 $nbePart = "NBE: $nbeNote"
                 if ($inStock -and $null -ne $price -and $price -ge 30000) {
+                    $financed = [Math]::Min($price, 30000.0)
+                    $cashDown = [Math]::Max(0, [int][Math]::Round($price - $financed))
                     $offered = @($nb.Tenures -split "," | ForEach-Object { [int]$_.Trim() })
-                    foreach ($tenure in @(24, 18)) {
-                        if ($offered -contains $tenure -and ($price / $tenure) -lt 3000.0) {
-                            $monthly = [Math]::Round($price / $tenure).ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
-                            $mText = "$(Escape-HtmlText $label) — $(Escape-HtmlText $monthly) EGP/mo (NBE, ${tenure}M)"
+                    foreach ($tenure in @(24, 18, 12)) {
+                        if ($offered -contains $tenure -and ($financed / $tenure) -lt 3000.0) {
+                            $mNum = [Math]::Round($financed / $tenure)
+                            $monthly = $mNum.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
+                            $eachStr = ([Math]::Round($mNum / 2.0)).ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
+                            $cashStr = $cashDown.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
+                            $mText = "$(Escape-HtmlText $label) — $(Escape-HtmlText $monthly) EGP/mo ($(Escape-HtmlText $eachStr) each) on 30K NBE + $(Escape-HtmlText $cashStr) cash (${tenure}M)"
                             if ($storeUrl) {
                                 $matches.Add("<a href=`"$(Escape-HtmlText $storeUrl)`">$mText</a> ✅")
                             } else {

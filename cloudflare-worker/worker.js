@@ -76,7 +76,10 @@ const STORE_DEFAULT_URLS = {
   ehab_center: "https://ehabcenter.com/ar/product/%D8%B3%D9%88%D9%86%D9%8A-%D8%A8%D9%84%D8%A7%D9%8A%D8%B3%D8%AA%D9%8A%D8%B4%D9%86-5-%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-%D8%B3%D9%84%D9%8A%D9%85-%D9%85%D8%B9-%D8%B6%D9%85%D8%A7%D9%86-12-%D8%B4%D9%87%D8%B1-i/",
 };
 
+const NBE_CREDIT_LIMIT_EGP = 30000;
+
 const NBE_STANDARD_COMMISSION_RATES = [
+  [12, 0.1495],
   [18, 0.2083],
   [24, 0.2616],
   [30, 0.31],
@@ -323,7 +326,7 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
   ];
 
   if (nbeEnabled) {
-    lines.push("<b>Active NBE 18/24M Offers Today:</b>");
+    lines.push("<b>Active NBE 12/18/24M Offers Today:</b>");
     let nbeActiveCount = 0;
     for (const [key, label] of QNB_DISPLAY_ORDER) {
       const offer = nbeMaps.qualifying.get(key);
@@ -427,12 +430,24 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
       }
       lines.push(`<i>(${escapeHtml(nPart)} | ${escapeHtml(qPart)})</i>`);
 
-      if (inStock && price !== null && price !== undefined && Number(price) >= 30000 && nOffer) {
+      if (
+        inStock &&
+        price !== null &&
+        price !== undefined &&
+        Number(price) >= 30000 &&
+        nOffer &&
+        (Number(price) <= NBE_CREDIT_LIMIT_EGP || ALEXANDRIA_BRANCH_STORES.has(key))
+      ) {
         const numericPrice = Number(price);
-        for (const tenure of [24, 18]) {
-          if (nOffer.tenures.includes(tenure) && numericPrice / tenure < 3000) {
-            const monthly = Math.round(numericPrice / tenure).toLocaleString("en-US");
-            const matchText = `${escapeHtml(label)} — ${escapeHtml(monthly)} EGP/mo (NBE, ${tenure}M)`;
+        const financed = Math.min(numericPrice, NBE_CREDIT_LIMIT_EGP);
+        const cashDown = Math.max(0, Math.round(numericPrice - financed));
+        for (const tenure of [24, 18, 12]) {
+          if (nOffer.tenures.includes(tenure) && financed / tenure < 3000) {
+            const monthlyNum = Math.round(financed / tenure);
+            const monthly = monthlyNum.toLocaleString("en-US");
+            const eachStr = Math.round(monthlyNum / 2).toLocaleString("en-US");
+            const cashStr = cashDown.toLocaleString("en-US");
+            const matchText = `${escapeHtml(label)} — ${escapeHtml(monthly)} EGP/mo (${escapeHtml(eachStr)} each) on 30K NBE + ${escapeHtml(cashStr)} cash (${tenure}M)`;
             matches.push(
               storeUrl
                 ? `<a href="${escapeHtml(storeUrl)}">${matchText}</a> ✅`
@@ -447,19 +462,22 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
         price !== null &&
         price !== undefined &&
         Number(price) >= 30000 &&
-        !NO_ONLINE_NO_ALEX_STORES.has(key)
+        (Number(price) <= NBE_CREDIT_LIMIT_EGP || ALEXANDRIA_BRANCH_STORES.has(key))
       ) {
         const numericPrice = Number(price);
-        const alexTag = ALEXANDRIA_BRANCH_STORES.has(key) ? "Alexandria" : "Online to Alex";
+        const financed = Math.min(numericPrice, NBE_CREDIT_LIMIT_EGP);
+        const cashDown = Math.max(0, Math.round(numericPrice - financed));
+        const cashStr = cashDown.toLocaleString("en-US");
         for (const [tenure, feeRate] of NBE_STANDARD_COMMISSION_RATES) {
-          const eff = (numericPrice * (1 + feeRate)) / tenure;
+          const eff = (financed * (1 + feeRate)) / tenure;
           if (eff < 3000) {
-            const monthlyInstStr = Math.round(numericPrice / tenure).toLocaleString("en-US");
-            const upfrontFeeStr = Math.round(numericPrice * feeRate).toLocaleString("en-US");
-            const avgMonthlyStr = Math.round(eff).toLocaleString("en-US");
-            const stdTxt = `${escapeHtml(label)} — ${escapeHtml(monthlyInstStr)}/mo x ${tenure}M + ${escapeHtml(upfrontFeeStr)} EGP Month-1 fee (~${escapeHtml(avgMonthlyStr)}/mo avg, ${alexTag})`;
+            const monthlyNum = Math.round(financed / tenure);
+            const monthlyInstStr = monthlyNum.toLocaleString("en-US");
+            const eachStr = Math.round(monthlyNum / 2).toLocaleString("en-US");
+            const upfrontFeeStr = Math.round(financed * feeRate).toLocaleString("en-US");
+            const stdTxt = `${escapeHtml(label)} — ${escapeHtml(cashStr)} cash + 30K NBE: ${escapeHtml(monthlyInstStr)}/mo (${escapeHtml(eachStr)} each) x ${tenure}M + ${escapeHtml(upfrontFeeStr)} EGP Month-1 fee`;
             nbeStdUnder3k.push([
-              eff,
+              cashDown,
               storeUrl ? `<a href="${escapeHtml(storeUrl)}">${stdTxt}</a>` : stdTxt,
             ]);
             break;
@@ -516,7 +534,7 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
   if (nbeEnabled && nbeStdUnder3k.length > 0) {
     nbeStdUnder3k.sort((a, b) => a[0] - b[0]);
     lines.push("");
-    lines.push("<b>Under 3,000 EGP/mo Options (NBE Standard Installment):</b>");
+    lines.push("<b>Under 3,000 EGP/mo Options (NBE 30K Card + Cash in Alexandria):</b>");
     for (const [, stdTxt] of nbeStdUnder3k.slice(0, 5)) {
       lines.push(`- ${stdTxt}`);
     }
