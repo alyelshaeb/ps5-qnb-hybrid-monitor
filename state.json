@@ -160,7 +160,7 @@
       "early_stock_alerted_key": "amazon_eg:47999"
     },
     "noon_eg": {
-      "model": "Sony PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023 | Best Price Egypt | Cairo, Giza",
+      "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
       "price_egp": 53000.0,
       "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
       "lowest_seen_price_egp": 46882.0,
@@ -513,7 +513,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 1,
+    "vodafone_egypt": 2,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -529,28 +529,25 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 2,
+    "sharaf_dg": 3,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-09T08:21:14Z",
+  "previous_check_timestamp": "2026-12-09T08:51:03Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "Raneen: changed from IN STOCK to Out of stock (55,014 EGP)"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-09T08:54:46Z",
+    "audited_at_utc": "2026-12-09T09:24:12Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
       "el_hoda_tel",
       "games2egypt",
-      "noon_eg",
-      "raneen"
+      "noon_eg"
     ],
     "corrections_made": [],
     "blocked_stores": [
@@ -562,7 +559,7 @@
   },
   "last_laptop_heartbeat": "2026-12-09T06:57:43Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-09T08:51:03Z",
+  "last_run_timestamp": "2026-12-09T09:20:49Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
