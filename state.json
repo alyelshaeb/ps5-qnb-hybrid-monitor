@@ -1,5 +1,5 @@
 {
-  "last_daily_ping_date": "2026-12-09",
+  "last_daily_ping_date": "2026-12-10",
   "consecutive_degraded_runs": 0,
   "last_health_alert_date": null,
   "telegram_last_update_id": 976413512,
@@ -160,7 +160,7 @@
       "early_stock_alerted_key": "amazon_eg:47999"
     },
     "noon_eg": {
-      "model": "Sony PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023 | Best Price Egypt | Cairo, Giza",
+      "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
       "price_egp": 53000.0,
       "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
       "lowest_seen_price_egp": 46882.0,
@@ -533,8 +533,8 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 2,
-    "2b_egypt": 0,
+    "vodafone_egypt": 3,
+    "2b_egypt": 1,
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
@@ -544,24 +544,24 @@
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
-    "raneen": 0,
+    "raneen": 1,
     "miami_center": 0,
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 14,
+    "sharaf_dg": 15,
     "al_sheikh": 0,
     "elaraby": 0,
-    "cairo_cart": 0,
+    "cairo_cart": 1,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-10T06:20:49Z",
+  "previous_check_timestamp": "2026-12-10T06:50:53Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-10T06:54:22Z",
+    "audited_at_utc": "2026-12-10T07:25:32Z",
     "stores_rechecked": [
       "amazon_eg",
       "btech",
@@ -571,7 +571,10 @@
     ],
     "corrections_made": [],
     "blocked_stores": [
+      "2b_egypt",
+      "cairo_cart",
       "games_world_eg",
+      "raneen",
       "sharaf_dg",
       "vodafone_egypt"
     ],
@@ -579,7 +582,7 @@
   },
   "last_laptop_heartbeat": "2026-12-09T22:57:36Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-10T06:50:53Z",
+  "last_run_timestamp": "2026-12-10T07:21:20Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
