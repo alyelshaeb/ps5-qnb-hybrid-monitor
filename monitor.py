@@ -82,9 +82,12 @@ PRIMARY_BANK = "NBE"
 NBE_CREDIT_LIMIT_EGP = 50000.0
 PRIMARY_PS5_EDITION = "slim_digital_825gb"
 DISC_STEAL_MAX_DIFF_EGP = 2000.0
+BUNDLE_STEAL_MAX_EXTRA_EGP = 3500.0
 EDITION_LABELS: dict[str, str] = {
     "slim_disc_1tb": "Slim Disc 1TB",
     "slim_digital_825gb": "Slim Digital 825GB",
+    "slim_digital_825gb_2c": "Slim Digital 825GB + 2 Controllers",
+    "slim_disc_1tb_2c": "Slim Disc 1TB + 2 Controllers",
 }
 # Official NBE Credit Card Installment ("Loan on Phone" / Al Ahly Net 31% p.a.) total flat commission rates
 NBE_STANDARD_COMMISSION_RATES: dict[int, float] = {
@@ -719,6 +722,56 @@ def get_best_eligible_digital_price(seen_stock: dict[str, Any]) -> float | None:
             if p >= 30000 and classify_nbe_buy_direction(store_key, p) is not None:
                 prices.append(p)
     return min(prices) if prices else None
+
+
+TWO_CONTROLLER_RE = re.compile(
+    r"(?:"
+    r"\b(?:2|two|dual|double)\s*(?:x\s*)?(?:wireless\s*)?(?:dualsense\s*)?(?:wireless\s*)?controllers?\b|"
+    r"\b(?:2|two)\s*(?:x\s*)?dualsense\b|"
+    r"\b(?:extra|additional|second|2nd|\+)\s*(?:wireless\s*)?(?:dualsense\s*)?(?:wireless\s*)?controller\b|"
+    r"\bdouble\s*pack\b|"
+    r"2\s*(?:ذراع|دراع|يد\s*تحكم)|٢\s*(?:ذراع|دراع|يد\s*تحكم)|ذراعين|دراعين|يدين\s*تحكم|(?:ذراع|دراع)\s*(?:إضافي|اضافي)"
+    r")",
+    re.I,
+)
+TWO_CONTROLLER_TRAP_RE = re.compile(
+    r"(?:charging\s*(?:station|dock)|dual\s*charg|for\s*2\s*controllers|ps4\s*controller)",
+    re.I,
+)
+
+
+def has_two_controllers(text: str) -> bool:
+    """Return True if a console listing clearly bundles 2 DualSense controllers."""
+    if not text or TWO_CONTROLLER_TRAP_RE.search(text):
+        return False
+    return bool(TWO_CONTROLLER_RE.search(text))
+
+
+def is_two_controller_edition(edition: str | None) -> bool:
+    """Return True for a 2-controller PS5 bundle edition key."""
+    return bool(edition and str(edition).endswith("_2c"))
+
+
+def is_digital_edition(edition: str | None) -> bool:
+    """Return True for Digital 825GB (1-controller or 2-controller bundle)."""
+    return edition in ("slim_digital_825gb", "slim_digital_825gb_2c")
+
+
+def is_bundle_steal(
+    bundle_price: float | None,
+    best_digital_price: float | None,
+    is_disc: bool = False,
+) -> bool:
+    """Return True if a 2-controller bundle price is a steal (cheaper than adding a separate controller)."""
+    if bundle_price is None or float(bundle_price) < 30000:
+        return False
+    ref_digital = (
+        float(best_digital_price)
+        if (best_digital_price is not None and float(best_digital_price) >= 30000)
+        else 47899.0
+    )
+    max_price = ref_digital + BUNDLE_STEAL_MAX_EXTRA_EGP + (DISC_STEAL_MAX_DIFF_EGP if is_disc else 0.0)
+    return float(bundle_price) <= max_price
 
 QNB_DISPLAY_ORDER = [
     ("dubai_phone", "Dubai Phone"),
@@ -2949,7 +3002,7 @@ def build_jarvis_system_prompt(
         else "When Sir asks about QNB or NBE bank installment offers right now, call check_bank_offers_live (not lookup_info)."
     )
     target_line = (
-        f"Latest PS5 store check: {checked_at or 'recent'}. PRIMARY TARGET (100% main focus): brand-new PS5 Slim Digital 825GB (CFI-2100B/2116B only — no old fat 2020 PS5 and no PS5 Pro). SECONDARY TARGET: PS5 Slim Disc (CD) 1TB ONLY if it is a rare steal (within {int(DISC_STEAL_MAX_DIFF_EGP):,} EGP of the Digital price, or an unbeatable NBE 0% deal). Bought in Alexandria or delivered online to Alexandria (if {limit_int:,} EGP or under)."
+        f"Latest PS5 store check: {checked_at or 'recent'}. PRIMARY TARGET (100% main focus): brand-new PS5 Slim Digital 825GB (CFI-2100B/2116B only — no old fat 2020 PS5 and no PS5 Pro), EITHER 1-controller OR 2-controller bundles (for Sir and his brother; highlight any 2-controller bundle within {int(BUNDLE_STEAL_MAX_EXTRA_EGP):,} EGP extra as a steal). SECONDARY TARGET: PS5 Slim Disc (CD) 1TB (1 or 2 controllers) ONLY if it is a rare steal (within {int(DISC_STEAL_MAX_DIFF_EGP):,} EGP of the Digital price, or an unbeatable NBE 0% deal). Bought in Alexandria or delivered online to Alexandria (if {limit_int:,} EGP or under)."
         if not qnb_enabled
         else f"Latest PS5 store check: {checked_at or 'recent'}. Target: brand-new PS5 Slim Disc (CD) 1TB or newer Slim Digital 825GB, bought in Alexandria or delivered online to Alexandria."
     )
@@ -4168,7 +4221,7 @@ def format_status_message(
             if not qnb_enabled and in_stock:
                 model_items: list[tuple[str | None, float | None, str]] = []
                 if models_map:
-                    for mk in ("slim_digital_825gb", "slim_disc_1tb"):
+                    for mk in ("slim_digital_825gb", "slim_digital_825gb_2c", "slim_disc_1tb", "slim_disc_1tb_2c"):
                         mv = models_map.get(mk)
                         if isinstance(mv, dict) and mv.get("in_stock") and mv.get("price_egp") is not None:
                             model_items.append((mk, float(mv["price_egp"]), str(mv.get("url") or store_url)))
@@ -4188,10 +4241,31 @@ def format_status_message(
                     bd = calculate_nbe_split_breakdown(m_price, std_t)
                     m_ed_badge = f" [{EDITION_LABELS[m_ed]}]" if m_ed in EDITION_LABELS else ""
                     partner_tag = " [NBE Partner]" if is_partner else " (no NBE store deal)"
-                    is_digital = (m_ed == PRIMARY_PS5_EDITION)
-                    disc_steal = (m_ed == "slim_disc_1tb" and is_disc_steal(m_price, best_digital_price))
-                    ed_rank = 0 if (is_digital or disc_steal) else 1
-                    disc_tag = " 🔥[DISC STEAL!]" if disc_steal else (" (Secondary — Disc)" if m_ed == "slim_disc_1tb" else "")
+                    if m_ed == PRIMARY_PS5_EDITION:
+                        ed_rank = 0
+                        disc_tag = ""
+                    elif m_ed == "slim_digital_825gb_2c":
+                        ed_rank = 0
+                        disc_tag = (
+                            " 🔥[2-CONTROLLER STEAL!]"
+                            if is_bundle_steal(m_price, best_digital_price, is_disc=False)
+                            else ""
+                        )
+                    elif m_ed == "slim_disc_1tb_2c":
+                        if is_bundle_steal(m_price, best_digital_price, is_disc=True):
+                            ed_rank = 0
+                            disc_tag = " 🔥[DISC + 2C STEAL!]"
+                        else:
+                            ed_rank = 1
+                            disc_tag = " (Secondary — Disc)"
+                    else:
+                        disc_steal = m_ed == "slim_disc_1tb" and is_disc_steal(m_price, best_digital_price)
+                        ed_rank = 0 if disc_steal else 1
+                        disc_tag = (
+                            " 🔥[DISC STEAL!]"
+                            if disc_steal
+                            else (" (Secondary — Disc)" if m_ed == "slim_disc_1tb" else "")
+                        )
                     opt_txt = (
                         f"{html.escape(label)}{html.escape(m_ed_badge)}{partner_tag}{disc_tag} — {bd['cash_down_payment_egp']:,} cash + {limit_k}K NBE:"
                         f" {bd['monthly_total_egp']:,}/mo ({bd['monthly_per_person_egp']:,} each) x {std_t}M"
@@ -5504,15 +5578,16 @@ def is_valid_ps5_slim_digital_825gb(
 def classify_ps5_target_model(
     title_and_specs: str, is_verified_direct: bool = False, store_key: str = ""
 ) -> str | None:
-    """Return 'slim_disc_1tb', 'slim_digital_825gb', or None for excluded consoles/items."""
+    """Return 'slim_disc_1tb', 'slim_digital_825gb' (or '_2c' 2-controller variant), or None."""
+    two_c = has_two_controllers(title_and_specs)
     if is_valid_ps5_slim_disc_1tb(
         title_and_specs, is_verified_direct=is_verified_direct, store_key=store_key
     ):
-        return "slim_disc_1tb"
+        return "slim_disc_1tb_2c" if two_c else "slim_disc_1tb"
     if is_valid_ps5_slim_digital_825gb(
         title_and_specs, is_verified_direct=is_verified_direct, store_key=store_key
     ):
-        return "slim_digital_825gb"
+        return "slim_digital_825gb_2c" if two_c else "slim_digital_825gb"
     return None
 
 
@@ -6108,6 +6183,8 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
         score += 3
     if is_digital_or_825 and has_slim_marker:
         score += 10
+    if has_two_controllers(lower):
+        score += 2
     if "console" in lower:
         score += 2
     return True, score
@@ -6297,7 +6374,7 @@ def check_stores(
                     exclude.add(clean_u)
                     candidate_urls.append(u)
 
-        cand_subset = candidate_urls[:3]
+        cand_subset = candidate_urls[:5]
         if cand_subset:
             cand_http_cache = _prefetch_http_batch(cand_subset, max_workers=6, timeout_sec=7)
             http_cache.update(cand_http_cache)
@@ -6342,11 +6419,17 @@ def check_stores(
                         "in_stock": True,
                         "stock_channel": item.get("stock_channel"),
                     }
+            edition_priority = {
+                "slim_digital_825gb": 0,
+                "slim_digital_825gb_2c": 1,
+                "slim_disc_1tb": 2,
+                "slim_disc_1tb_2c": 3,
+            }
             best = copy.deepcopy(
                 min(
                     valid_in_stock,
                     key=lambda x: (
-                        0 if x.get("edition") == PRIMARY_PS5_EDITION else 1,
+                        edition_priority.get(x.get("edition") or "", 9),
                         x["price_egp"] if x["price_egp"] is not None else 999999.0,
                     ),
                 )
@@ -7351,14 +7434,23 @@ def main() -> int:
         if nbe_qualifying is not None:
             nbe_tenure, nbe_monthly, nbe_cash_down = nbe_qualifying
             nbe_financed = min(round(st["price_egp"]), int(NBE_CREDIT_LIMIT_EGP))
-            ed_label = EDITION_LABELS.get(st.get("edition") or "", "Slim Disc 1TB")
+            ed_key_cur = st.get("edition") or ""
+            ed_label = EDITION_LABELS.get(ed_key_cur, "Slim Disc 1TB")
             ed_upper = ed_label.upper()
             disc_tag_line = []
-            if st.get("edition") == "slim_disc_1tb":
+            if ed_key_cur == "slim_digital_825gb_2c":
+                if is_bundle_steal(st.get("price_egp"), best_digital_price, is_disc=False):
+                    disc_tag_line = ["<b>Focus Note:</b> 🔥 2-CONTROLLER STEAL (great value for 2 players!)"]
+            elif ed_key_cur == "slim_disc_1tb":
                 if is_disc_steal(st.get("price_egp"), best_digital_price):
                     disc_tag_line = ["<b>Focus Note:</b> 🔥 DISC STEAL (within 2,000 EGP of Digital price!)"]
                 else:
                     disc_tag_line = ["<b>Focus Note:</b> Secondary Disc option (Digital 825GB is primary focus)"]
+            elif ed_key_cur == "slim_disc_1tb_2c":
+                if is_bundle_steal(st.get("price_egp"), best_digital_price, is_disc=True):
+                    disc_tag_line = ["<b>Focus Note:</b> 🔥 DISC + 2-CONTROLLER STEAL!"]
+                else:
+                    disc_tag_line = ["<b>Focus Note:</b> Secondary Disc + 2 Controllers option"]
             nbe_alert_key = f"nbe:{store_key}:{int(st['price_egp'])}:{nbe_tenure}"
             if nbe_alert_key != nbe_last_alerted_key:
                 nbe_last_alerted_key = nbe_alert_key
@@ -7544,8 +7636,9 @@ def main() -> int:
                     is_nbe_partner_store(store_key)
                     and classify_nbe_buy_direction(store_key, st["price_egp"]) is not None
                     and (
-                        st.get("edition") == PRIMARY_PS5_EDITION
-                        or is_disc_steal(st.get("price_egp"), best_digital_price)
+                        is_digital_edition(st.get("edition"))
+                        or (st.get("edition") == "slim_disc_1tb" and is_disc_steal(st.get("price_egp"), best_digital_price))
+                        or (st.get("edition") == "slim_disc_1tb_2c" and is_bundle_steal(st.get("price_egp"), best_digital_price, is_disc=True))
                     )
                 )
             )
@@ -7560,10 +7653,15 @@ def main() -> int:
                     if (nbe_enabled and not qnb_enabled)
                     else ("QNB/NBE" if nbe_enabled else "QNB")
                 )
+                early_ed = st.get("edition") or ""
                 early_hdr = (
                     f"<b>EARLY DISC STEAL HEADS-UP (Pending {bank_tag} 18/24M Offer)</b>"
-                    if (nbe_enabled and not qnb_enabled and st.get("edition") == "slim_disc_1tb")
-                    else f"<b>EARLY STOCK HEADS-UP (Pending {bank_tag} 18/24M Offer)</b>"
+                    if (nbe_enabled and not qnb_enabled and early_ed in ("slim_disc_1tb", "slim_disc_1tb_2c"))
+                    else (
+                        f"<b>EARLY 2-CONTROLLER BUNDLE HEADS-UP (Pending {bank_tag} 18/24M Offer)</b>"
+                        if (nbe_enabled and not qnb_enabled and early_ed == "slim_digital_825gb_2c")
+                        else f"<b>EARLY STOCK HEADS-UP (Pending {bank_tag} 18/24M Offer)</b>"
+                    )
                 )
                 alerts_to_send.append(
                     "\n".join(

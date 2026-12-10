@@ -10,18 +10,25 @@ import ssd_monitor
 
 
 def main() -> None:
-    # 1. Classifier accepts verified PS5 Gen4 1TB & 2TB drives and detects heatsink
+    # 1. Classifier accepts ready-to-install PS5 Gen4 1TB & 2TB drives with built-in cooling cover
     c1 = ssd_monitor.classify_ps5_ssd("Samsung 990 PRO with Heatsink 2TB PCIe 4.0 NVMe M.2 SSD (MZ-V9P2T0CW)")
     assert c1 == {"capacity": "2TB", "has_heatsink": True}, f"Unexpected: {c1}"
 
-    c2 = ssd_monitor.classify_ps5_ssd("Lexar NM790 1TB M.2 2280 PCIe Gen4x4 NVMe Internal SSD")
-    assert c2 == {"capacity": "1TB", "has_heatsink": False}, f"Unexpected: {c2}"
+    c2 = ssd_monitor.classify_ps5_ssd("Lexar NM790 1TB M.2 2280 PCIe Gen4x4 NVMe Internal SSD with Heatsink")
+    assert c2 == {"capacity": "1TB", "has_heatsink": True}, f"Unexpected: {c2}"
 
     c3 = ssd_monitor.classify_ps5_ssd("WD_BLACK SN850P 1TB NVMe SSD for PS5 Console")
     assert c3 == {"capacity": "1TB", "has_heatsink": True}
 
-    c4 = ssd_monitor.classify_ps5_ssd("WD_BLACK SN850X NVMe SSD 1TB - PCIe Gen 4.0 M.2 2280 (Without Heatsink)")
-    assert c4 == {"capacity": "1TB", "has_heatsink": False}
+    # Bare drives without built-in cooling cover MUST be rejected
+    assert ssd_monitor.classify_ps5_ssd("Lexar NM790 1TB M.2 2280 PCIe Gen4x4 NVMe Internal SSD") is None
+    assert ssd_monitor.classify_ps5_ssd("WD_BLACK SN850X NVMe SSD 1TB - PCIe Gen 4.0 M.2 2280 (Without Heatsink)") is None
+
+    # Budget guard: strictly under 10,000 EGP
+    assert ssd_monitor.price_in_bounds("1TB", 9900) is True
+    assert ssd_monitor.price_in_bounds("1TB", 10000) is False
+    assert ssd_monitor.price_in_bounds("2TB", 9999) is True
+    assert ssd_monitor.price_in_bounds("2TB", 15000) is False
 
     # 2. Classifier rejects CPUs, wrong capacities, SATA, Gen3, external drives & bundles
     bad_titles = (
@@ -36,16 +43,26 @@ def main() -> None:
     for bad in bad_titles:
         assert ssd_monitor.classify_ps5_ssd(bad) is None, f"Should reject: {bad}"
 
-    # 3. OpenCart search card parser extracts genuine in-stock price and filters Out Of Stock / Coming Soon
+    # 3. OpenCart search card parser keeps in-stock plug-and-play under 10,000 EGP and drops bare/over-budget/OOS items
     sample_opencart = """
     <div class="main-products">
       <div class="product-layout"><div class="product-thumb">
-        <div class="name"><a href="https://elbadrgroupeg.store/nm790-1tb">Lexar NM790 1TB M.2 NVMe SSD</a></div>
+        <div class="name"><a href="https://elbadrgroupeg.store/nm790-1tb-hs">Lexar NM790 1TB with Heatsink M.2 NVMe SSD</a></div>
         <div class="price"><span class="price-new">7,900 EGP</span></div>
         <div class="stat-2">Coming soon</div>
       </div></div>
       <div class="product-layout"><div class="product-thumb">
         <div class="name"><a href="https://elbadrgroupeg.store/sn850x-1tb-hs">WD_BLACK SN850X 1TB with Heatsink NVMe SSD</a></div>
+        <div class="price"><span class="price-new">9,900 EGP</span></div>
+        <div class="stat-2">In Stock</div>
+      </div></div>
+      <div class="product-layout"><div class="product-thumb">
+        <div class="name"><a href="https://elbadrgroupeg.store/sn850x-1tb-nohs">WD_BLACK SN850X 1TB (Without Heatsink) NVMe SSD</a></div>
+        <div class="price"><span class="price-new">9,200 EGP</span></div>
+        <div class="stat-2">In Stock</div>
+      </div></div>
+      <div class="product-layout"><div class="product-thumb">
+        <div class="name"><a href="https://elbadrgroupeg.store/990pro-1tb-hs">Samsung 990 PRO 1TB with Heatsink NVMe SSD</a></div>
         <div class="price"><span class="price-new">10,800 EGP</span></div>
         <div class="stat-2">In Stock</div>
       </div></div>
@@ -58,7 +75,7 @@ def main() -> None:
     """
     parsed = ssd_monitor.parse_opencart_cards(sample_opencart, "elbadr", "https://elbadrgroupeg.store/")
     assert len(parsed) == 1
-    assert parsed[0]["price_egp"] == 10800
+    assert parsed[0]["price_egp"] == 9900
     assert parsed[0]["capacity"] == "1TB" and parsed[0]["has_heatsink"] is True
 
     # 4. CompuMarts Shopify JSON parser
@@ -67,33 +84,38 @@ def main() -> None:
             "results": {
                 "products": [
                     {"title": "Lexar NM790 1TB SSD with Heatsink", "price": "7900.00", "available": False, "url": "/products/nm790-1tb"},
-                    {"title": "Lexar NM790 2TB NVMe Gen4 SSD with Heatsink", "price": "15900.00", "available": True, "url": "/products/nm790-2tb"},
+                    {"title": "Lexar NM790 1TB NVMe Gen4 SSD with Heatsink", "price": "9500.00", "available": True, "url": "/products/nm790-1tb-live"},
                 ]
             }
         }
     }
     cm_items = ssd_monitor.parse_compumarts_json(sample_cm)
-    assert len(cm_items) == 1 and cm_items[0]["capacity"] == "2TB" and cm_items[0]["price_egp"] == 15900
+    assert len(cm_items) == 1 and cm_items[0]["capacity"] == "1TB" and cm_items[0]["price_egp"] == 9500
 
-    # 5. Alert dedup & >=300 EGP price-drop / steal logic
+    # 5. Alert dedup & >=300 EGP price-drop / steal logic under 10,000 EGP
     verified_sample = {
-        "1TB": [{"store_key": "compumarts", "store_name": "CompuMarts Egypt", "title": "Lexar NM790 1TB with Heatsink", "url": "https://example.com/1tb", "capacity": "1TB", "has_heatsink": True, "price_egp": 7900, "in_stock": True}],
-        "2TB": [{"store_key": "elnekhely", "store_name": "El Nekhely Technology", "title": "Lexar NM790 2TB", "url": "https://example.com/2tb", "capacity": "2TB", "has_heatsink": False, "price_egp": 15499, "in_stock": True}],
+        "1TB": [{"store_key": "compumarts", "store_name": "CompuMarts Egypt", "title": "Lexar NM790 1TB with Heatsink", "url": "https://example.com/1tb", "capacity": "1TB", "has_heatsink": True, "price_egp": 8400, "in_stock": True}],
+        "2TB": [{"store_key": "maximum", "store_name": "Maximum Hardware", "title": "Lexar NM790 2TB with Heatsink", "url": "https://example.com/2tb", "capacity": "2TB", "has_heatsink": True, "price_egp": 9900, "in_stock": True}],
     }
     alerts1, meta1 = ssd_monitor.evaluate_alerts(verified_sample, {})
-    assert len(alerts1) == 1 and "STEAL 1TB" in alerts1[0]
+    assert len(alerts1) == 2 and any("STEAL 1TB" in a for a in alerts1) and any("STEAL 2TB" in a for a in alerts1)
     alerts2, _ = ssd_monitor.evaluate_alerts(verified_sample, meta1)
     assert alerts2 == [], "Should not repeat already-alerted steal price"
 
-    verified_drop = {
-        "1TB": verified_sample["1TB"],
-        "2TB": [{"store_key": "elnekhely", "store_name": "El Nekhely Technology", "title": "Lexar NM790 2TB", "url": "https://example.com/2tb", "capacity": "2TB", "has_heatsink": False, "price_egp": 15000, "in_stock": True}],
+    verified_drop_init = {
+        "1TB": [{"store_key": "maximum", "store_name": "Maximum Hardware", "title": "Lexar NM790 1TB with Heatsink", "url": "https://example.com/1tb", "capacity": "1TB", "has_heatsink": True, "price_egp": 9500, "in_stock": True}],
+        "2TB": [],
     }
-    alerts3, _ = ssd_monitor.evaluate_alerts(verified_drop, meta1)
-    assert len(alerts3) == 1 and "PRICE DROP 2TB" in alerts3[0]
+    _, meta_init = ssd_monitor.evaluate_alerts(verified_drop_init, {})
+    verified_drop = {
+        "1TB": [{"store_key": "maximum", "store_name": "Maximum Hardware", "title": "Lexar NM790 1TB with Heatsink", "url": "https://example.com/1tb", "capacity": "1TB", "has_heatsink": True, "price_egp": 9100, "in_stock": True}],
+        "2TB": [],
+    }
+    alerts3, _ = ssd_monitor.evaluate_alerts(verified_drop, meta_init)
+    assert len(alerts3) == 1 and "PRICE DROP 1TB" in alerts3[0]
 
     msg = ssd_monitor.format_ssd_telegram_message(verified_drop, alert_reasons=alerts3)
-    assert "Cash Only" in msg and "7,900 EGP" in msg and "15,000 EGP" in msg
+    assert "Under 10,000 EGP" in msg and "9,100 EGP" in msg and "plug &amp; play" in msg
     print("ALL 5 SSD CASH WATCHER TESTS PASSED.")
 
 

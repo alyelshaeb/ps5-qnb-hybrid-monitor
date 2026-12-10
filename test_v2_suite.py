@@ -1501,7 +1501,40 @@ def main() -> None:
     assert "DISC_STEAL_MAX_DIFF_EGP" in wk_38 and "DISC STEAL!" in wk_38 and "(Secondary — Disc)" in wk_38
     print("[PASS] Case 38: Digital 825GB primary priority & Disc 1TB secondary/steal detection")
 
-    print("ALL 38 V4.3 VERIFICATION CASES PASSED.")
+    # Case 39: V4.4 2-Controller bundle detection & steal highlighting (both Digital & Disc)
+    assert monitor.has_two_controllers("Sony PlayStation 5 Slim Digital Edition 825GB With 2 Controllers") is True
+    assert monitor.has_two_controllers("PlayStation 5 Slim Disc Console With Extra DualSense Wireless Controller") is True
+    assert monitor.has_two_controllers("PlayStation 5 Slim Digital 825GB DualSense Double Pack") is True
+    assert monitor.has_two_controllers("بلايستيشن 5 سليم 825 جيجا مع 2 ذراع") is True
+    assert monitor.has_two_controllers("Sony PlayStation 5 Slim Console (Disc Edition) - 1TB") is False
+    assert monitor.has_two_controllers("DualSense Charging Station for 2 Controllers") is False
+
+    assert monitor.classify_ps5_target_model("Sony PlayStation 5 Slim Digital Edition 825GB With 2 Controllers") == "slim_digital_825gb_2c"
+    assert monitor.classify_ps5_target_model("Sony PlayStation 5 Slim Console Disc Edition 1TB + Extra Controller") == "slim_disc_1tb_2c"
+    assert monitor.classify_ps5_target_model("Sony PlayStation 5 Slim Digital Edition 825GB") == "slim_digital_825gb"
+    assert monitor.classify_ps5_target_model("Sony PlayStation 5 Slim Console Disc Edition 1TB") == "slim_disc_1tb"
+
+    assert monitor.is_bundle_steal(49500.0, 46000.0, is_disc=False) is True
+    assert monitor.is_bundle_steal(54000.0, 46000.0, is_disc=False) is False
+    assert monitor.is_bundle_steal(51000.0, 46000.0, is_disc=True) is True
+
+    s39 = copy.deepcopy(s38)
+    s39["seen_stock"]["2b_egypt"] = {
+        "price_egp": 49500.0,
+        "in_stock": True,
+        "edition": "slim_digital_825gb_2c",
+        "url": "https://2b.com.eg/ps5-dig-2c",
+    }
+    msg_39 = monitor.format_status_message(s39, force_full=True, now=datetime(2026, 12, 10, 14, 0, tzinfo=timezone.utc))
+    dir2_39 = msg_39.split("Direction 2 — 50,000 EGP or Less", 1)[1].split("Direction 1 — Over 50,000 EGP", 1)[0]
+    assert "Slim Digital 825GB + 2 Controllers" in dir2_39
+    assert "2-CONTROLLER STEAL!" in dir2_39
+
+    wk_39 = (base_36 / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    assert "slim_digital_825gb_2c" in wk_39 and "BUNDLE_STEAL_MAX_EXTRA_EGP" in wk_39 and "2-CONTROLLER STEAL!" in wk_39
+    print("[PASS] Case 39: 2-controller PS5 bundle detection & steal highlighting")
+
+    print("ALL 39 V4.4 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

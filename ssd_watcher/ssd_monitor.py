@@ -31,13 +31,16 @@ HEADERS = {
 
 QUERIES = ("NM790", "SN850X", "SN850P", "990 PRO", "KC3000", "Fury Renegade", "T500")
 
+MAX_SSD_BUDGET_EGP = 9999.0
+REQUIRE_BUILT_IN_HEATSINK = True
+
 CAPACITY_PRICE_BOUNDS: dict[str, tuple[float, float]] = {
-    "1TB": (3500.0, 20000.0),
-    "2TB": (6500.0, 35000.0),
+    "1TB": (3500.0, MAX_SSD_BUDGET_EGP),
+    "2TB": (5000.0, MAX_SSD_BUDGET_EGP),
 }
 STEAL_THRESHOLDS_EGP: dict[str, float] = {
-    "1TB": 8000.0,
-    "2TB": 14500.0,
+    "1TB": 8500.0,
+    "2TB": MAX_SSD_BUDGET_EGP,
 }
 MIN_PRICE_DROP_ALERT_EGP = 300.0
 
@@ -121,6 +124,8 @@ def classify_ps5_ssd(title: str, url: str = "") -> dict[str, Any] | None:
     if capacity is None:
         return None
     has_heatsink = bool(HEATSINK_RE.search(combined)) and not bool(NO_HEATSINK_RE.search(combined))
+    if REQUIRE_BUILT_IN_HEATSINK and not has_heatsink:
+        return None
     return {
         "capacity": capacity,
         "has_heatsink": has_heatsink,
@@ -451,23 +456,25 @@ def format_ssd_telegram_message(
         if alert_reasons
         else "<b>PS5 Internal Storage Cash Prices (Egypt)</b>"
     )
-    lines = [header, f"<b>Checked:</b> {html.escape(cairo_now)} (Cash Only — No Installments)"]
+    lines = [
+        header,
+        f"<b>Checked:</b> {html.escape(cairo_now)} (Cash Only — Ready-to-Install With Cooling Cover, Under 10,000 EGP)",
+    ]
     if alert_reasons:
         lines.append("")
         for reason in alert_reasons:
             lines.append(f"- <b>{html.escape(reason)}</b>")
 
     for cap in ("1TB", "2TB"):
-        lines.extend(["", f"<b>Best Verified {cap} (In Stock):</b>"])
+        lines.extend(["", f"<b>Best Verified {cap} (In Stock, Under 10,000 EGP):</b>"])
         rows = verified.get(cap) or []
         if not rows:
-            lines.append("- None confirmed in stock right now")
+            lines.append(f"- None in stock under 10,000 EGP right now")
             continue
         for item in rows[:3]:
-            hs_note = "includes cooling cover" if item["has_heatsink"] else "needs ~350 EGP cooling cover"
             link = f'<a href="{html.escape(item["url"], quote=True)}">{html.escape(item["store_name"])}</a>'
             lines.append(
-                f"- {link}: <b>{item['price_egp']:,} EGP</b> — {html.escape(item['title'][:75])} ({hs_note})"
+                f"- {link}: <b>{item['price_egp']:,} EGP</b> — {html.escape(item['title'][:75])} (ready to plug &amp; play — built-in cooling cover)"
             )
     return "\n".join(lines)
 

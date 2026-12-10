@@ -79,10 +79,13 @@ const STORE_DEFAULT_URLS = {
 const NBE_CREDIT_LIMIT_EGP = 50000;
 const PRIMARY_PS5_EDITION = "slim_digital_825gb";
 const DISC_STEAL_MAX_DIFF_EGP = 2000;
+const BUNDLE_STEAL_MAX_EXTRA_EGP = 3500;
 
 const EDITION_LABELS = {
   slim_disc_1tb: "Slim Disc 1TB",
   slim_digital_825gb: "Slim Digital 825GB",
+  slim_digital_825gb_2c: "Slim Digital 825GB + 2 Controllers",
+  slim_disc_1tb_2c: "Slim Disc 1TB + 2 Controllers",
 };
 
 const NBE_STANDARD_COMMISSION_RATES = [
@@ -152,6 +155,18 @@ function isDiscSteal(discPrice, bestDigitalPrice) {
       ? Number(bestDigitalPrice)
       : 47899;
   return Number(discPrice) <= refDigital + DISC_STEAL_MAX_DIFF_EGP;
+}
+
+function isBundleSteal(bundlePrice, bestDigitalPrice, isDisc = false) {
+  if (bundlePrice === null || bundlePrice === undefined || Number(bundlePrice) < 30000) {
+    return false;
+  }
+  const refDigital =
+    bestDigitalPrice !== null && bestDigitalPrice !== undefined && Number(bestDigitalPrice) >= 30000
+      ? Number(bestDigitalPrice)
+      : 47899;
+  const maxPrice = refDigital + BUNDLE_STEAL_MAX_EXTRA_EGP + (isDisc ? DISC_STEAL_MAX_DIFF_EGP : 0);
+  return Number(bundlePrice) <= maxPrice;
 }
 
 function getBestEligibleDigitalPrice(seenStock) {
@@ -472,7 +487,7 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
     let alsoStr = "";
     if (inStock && entry?.models && typeof entry.models === "object") {
       const otherBits = [];
-      for (const mk of ["slim_disc_1tb", "slim_digital_825gb"]) {
+      for (const mk of ["slim_digital_825gb", "slim_digital_825gb_2c", "slim_disc_1tb", "slim_disc_1tb_2c"]) {
         if (mk !== edKey && entry.models[mk]?.in_stock && entry.models[mk]?.price_egp != null) {
           const op = Math.round(Number(entry.models[mk].price_egp)).toLocaleString("en-US");
           otherBits.push(`${EDITION_LABELS[mk]}: ${op} EGP`);
@@ -578,7 +593,7 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
       if (!qnbEnabled && inStock) {
         const modelItems = [];
         if (entry?.models && typeof entry.models === "object") {
-          for (const mk of ["slim_digital_825gb", "slim_disc_1tb"]) {
+          for (const mk of ["slim_digital_825gb", "slim_digital_825gb_2c", "slim_disc_1tb", "slim_disc_1tb_2c"]) {
             const mv = entry.models[mk];
             if (mv?.in_stock && mv?.price_egp != null) {
               modelItems.push({ ed: mk, price: Number(mv.price_egp), url: mv.url || storeUrl });
@@ -606,14 +621,32 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
               const totalPaidStr = Math.round(cashDown + Math.round(financed) + upfrontFeeNum).toLocaleString("en-US");
               const mEdBadge = mItem.ed && EDITION_LABELS[mItem.ed] ? ` [${EDITION_LABELS[mItem.ed]}]` : "";
               const partnerTag = isPartner ? " [NBE Partner]" : " (no NBE store deal)";
-              const isDigital = mItem.ed === PRIMARY_PS5_EDITION;
-              const discSteal = mItem.ed === "slim_disc_1tb" && isDiscSteal(mItem.price, bestDigitalPrice);
-              const edRank = isDigital || discSteal ? 0 : 1;
-              const discTag = discSteal
-                ? " 🔥[DISC STEAL!]"
-                : mItem.ed === "slim_disc_1tb"
-                ? " (Secondary — Disc)"
-                : "";
+              let edRank = 1;
+              let discTag = "";
+              if (mItem.ed === PRIMARY_PS5_EDITION) {
+                edRank = 0;
+              } else if (mItem.ed === "slim_digital_825gb_2c") {
+                edRank = 0;
+                if (isBundleSteal(mItem.price, bestDigitalPrice, false)) {
+                  discTag = " 🔥[2-CONTROLLER STEAL!]";
+                }
+              } else if (mItem.ed === "slim_disc_1tb_2c") {
+                if (isBundleSteal(mItem.price, bestDigitalPrice, true)) {
+                  edRank = 0;
+                  discTag = " 🔥[DISC + 2C STEAL!]";
+                } else {
+                  edRank = 1;
+                  discTag = " (Secondary — Disc)";
+                }
+              } else {
+                const discSteal = mItem.ed === "slim_disc_1tb" && isDiscSteal(mItem.price, bestDigitalPrice);
+                edRank = discSteal ? 0 : 1;
+                discTag = discSteal
+                  ? " 🔥[DISC STEAL!]"
+                  : mItem.ed === "slim_disc_1tb"
+                  ? " (Secondary — Disc)"
+                  : "";
+              }
               const optTxtRaw = `${escapeHtml(label)}${escapeHtml(mEdBadge)}${partnerTag}${discTag} — ${escapeHtml(cashStr)} cash + ${limitK}K NBE: ${escapeHtml(monthlyInstStr)}/mo (${escapeHtml(eachStr)} each) x ${tenure}M + ${escapeHtml(upfrontFeeStr)} EGP Month-1 fee = Total ${escapeHtml(totalPaidStr)} EGP`;
               const optTxt = mItem.url ? `<a href="${escapeHtml(mItem.url)}">${optTxtRaw}</a>` : optTxtRaw;
               const entryObj = {

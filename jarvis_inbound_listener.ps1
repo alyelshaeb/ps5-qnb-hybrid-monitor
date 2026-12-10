@@ -320,7 +320,7 @@ try {
         if (-not $qnbOn) {
             $lines.Add("ACTIVE BUYING STRATEGY (NBE-ONLY): Sir's NBE credit limit is 50,000 EGP (card arriving in 5 to 6 days). QNB is turned off. Monthly target: under 3,000 EGP/month total (under 1,500 EGP each, split 50/50 with his brother).")
             $lines.Add("TWO BUYING DIRECTIONS: Direction 1 (Over 50,000 EGP) requires 50,000 EGP on the NBE card plus the rest paid in cash upfront at a PHYSICAL store in Alexandria only (no online-only stores). Direction 2 (50,000 EGP or less) requires 0 cash upfront on the NBE card and can be at online stores or Alexandria branches. Main focus: verified NBE partner stores first, then other NBE-card backup stores.")
-            $lines.Add("TARGET MODELS: PRIMARY FOCUS (100% main target) is brand-new PS5 Slim Digital 825GB (because games in Egypt are bought digitally and the savings can go toward an internal storage upgrade). SECONDARY BACKUP: PS5 Slim Disc 1TB ONLY if a rare steal appears (within 2,000 EGP of the Digital price, or an unbeatable NBE 0% deal).")
+            $lines.Add("TARGET MODELS: PRIMARY FOCUS (100% main target) is brand-new PS5 Slim Digital 825GB (1-controller consoles OR 2-controller bundles for Sir and his brother; highlight any 2-controller bundle within 3,500 EGP extra as a steal). SECONDARY BACKUP: PS5 Slim Disc 1TB (1 or 2 controllers) ONLY if a rare steal appears (within 2,000 EGP of the Digital price, or an unbeatable NBE 0% deal).")
         } else {
             $lines.Add("Budget ceiling: 55,000 EGP.")
         }
@@ -335,6 +335,12 @@ try {
                 $cutoff30Str = ([DateTimeOffset]::UtcNow.AddHours(2).AddDays(-30)).ToString("yyyy-MM-dd")
                 $inStock = New-Object System.Collections.Generic.List[string]
                 $oosCount = 0
+                $edLabels = @{
+                    "slim_disc_1tb"         = "[Slim Disc 1TB]"
+                    "slim_digital_825gb"    = "[Slim Digital 825GB]"
+                    "slim_digital_825gb_2c" = "[Slim Digital 825GB + 2 Controllers]"
+                    "slim_disc_1tb_2c"      = "[Slim Disc 1TB + 2 Controllers]"
+                }
                 if ($st.seen_stock) {
                     foreach ($prop in $st.seen_stock.PSObject.Properties) {
                         $sKey = $prop.Name
@@ -364,7 +370,7 @@ try {
 
                         if ($v.in_stock) {
                             $edKey = if ($v.edition) { [string]$v.edition } else { "slim_disc_1tb" }
-                            $edLabel = if ($edKey -eq "slim_digital_825gb") { "[Slim Digital 825GB]" } else { "[Slim Disc 1TB]" }
+                            $edLabel = if ($edLabels.ContainsKey($edKey)) { $edLabels[$edKey] } else { "[Slim Disc 1TB]" }
                             $pTxt = if ($null -ne $v.price_egp) { "$([math]::Round([double]$v.price_egp)) EGP" } else { "price unavailable" }
                             $inStock.Add("- ${sName}${partnerTag} ${edLabel}: ${pTxt}${badge} | $($v.url)")
 
@@ -374,7 +380,7 @@ try {
                                     if ($mKey -eq $edKey) { continue }
                                     $mVal = $mProp.Value
                                     if ($mVal -and $mVal.in_stock) {
-                                        $mLabel = if ($mKey -eq "slim_digital_825gb") { "[Slim Digital 825GB]" } else { "[Slim Disc 1TB]" }
+                                        $mLabel = if ($edLabels.ContainsKey($mKey)) { $edLabels[$mKey] } else { "[Slim Disc 1TB]" }
                                         $mPriceTxt = if ($null -ne $mVal.price_egp) { "$([math]::Round([double]$mVal.price_egp)) EGP" } else { "price unavailable" }
                                         $mUrl = if ($mVal.url) { $mVal.url } else { $v.url }
                                         $inStock.Add("- ${sName}${partnerTag} ${mLabel}: ${mPriceTxt} | ${mUrl}")
