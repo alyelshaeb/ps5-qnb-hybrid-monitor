@@ -320,7 +320,7 @@ try {
         if (-not $qnbOn) {
             $lines.Add("ACTIVE BUYING STRATEGY (NBE-ONLY): Sir's NBE credit limit is 50,000 EGP (card arriving in 5 to 6 days). QNB is turned off. Monthly target: under 3,000 EGP/month total (under 1,500 EGP each, split 50/50 with his brother).")
             $lines.Add("TWO BUYING DIRECTIONS: Direction 1 (Over 50,000 EGP) requires 50,000 EGP on the NBE card plus the rest paid in cash upfront at a PHYSICAL store in Alexandria only (no online-only stores). Direction 2 (50,000 EGP or less) requires 0 cash upfront on the NBE card and can be at online stores or Alexandria branches. Main focus: verified NBE partner stores first, then other NBE-card backup stores.")
-            $lines.Add("TARGET MODELS: Both brand-new PS5 Slim Disc 1TB and newer PS5 Slim Digital 825GB are accepted.")
+            $lines.Add("TARGET MODELS: PRIMARY FOCUS (100% main target) is brand-new PS5 Slim Digital 825GB (because games in Egypt are bought digitally and the savings can go toward an internal storage upgrade). SECONDARY BACKUP: PS5 Slim Disc 1TB ONLY if a rare steal appears (within 2,000 EGP of the Digital price, or an unbeatable NBE 0% deal).")
         } else {
             $lines.Add("Budget ceiling: 55,000 EGP.")
         }

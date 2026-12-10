@@ -80,6 +80,8 @@ HEALTH_GAP_MAX = timedelta(hours=2)
 MAX_MONTHLY_EGP = 3000.0
 PRIMARY_BANK = "NBE"
 NBE_CREDIT_LIMIT_EGP = 50000.0
+PRIMARY_PS5_EDITION = "slim_digital_825gb"
+DISC_STEAL_MAX_DIFF_EGP = 2000.0
 EDITION_LABELS: dict[str, str] = {
     "slim_disc_1tb": "Slim Disc 1TB",
     "slim_digital_825gb": "Slim Digital 825GB",
@@ -250,6 +252,7 @@ TARGET_STORES = {
         "search_url": "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB",
         "search_urls": [
             "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB",
+            "https://btech.com/en/s?q=PlayStation+5+Slim+Digital",
         ],
         "slow_site": False,
     },
@@ -268,6 +271,7 @@ TARGET_STORES = {
         "search_url": "https://www.amazon.eg/s?k=PlayStation+5+Slim+Disc+1TB&language=en",
         "search_urls": [
             "https://www.amazon.eg/s?k=PlayStation+5+Slim+Disc+1TB&language=en",
+            "https://www.amazon.eg/s?k=PlayStation+5+Slim+Digital+825GB&language=en",
         ],
         "slow_site": False,
     },
@@ -277,6 +281,7 @@ TARGET_STORES = {
         "search_url": "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Disc+1TB",
         "search_urls": [
             "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Disc+1TB",
+            "https://www.noon.com/egypt-en/search/?q=PlayStation+5+Slim+Digital",
         ],
         "slow_site": False,
     },
@@ -680,6 +685,40 @@ def classify_nbe_buy_direction(
             return "direction_1_physical_alex"
         return None
     return "direction_2_card_only"
+
+
+def is_disc_steal(disc_price: float | None, best_digital_price: float | None) -> bool:
+    """Return True if a PS5 Slim Disc 1TB price is a rare steal (within DISC_STEAL_MAX_DIFF_EGP of Digital)."""
+    if disc_price is None or float(disc_price) < 30000:
+        return False
+    ref_digital = (
+        float(best_digital_price)
+        if (best_digital_price is not None and float(best_digital_price) >= 30000)
+        else 47899.0
+    )
+    return float(disc_price) <= (ref_digital + DISC_STEAL_MAX_DIFF_EGP)
+
+
+def get_best_eligible_digital_price(seen_stock: dict[str, Any]) -> float | None:
+    """Return the cheapest eligible in-stock Slim Digital 825GB price across Alexandria/online stores."""
+    prices: list[float] = []
+    for store_key, st in (seen_stock or {}).items():
+        if not isinstance(st, dict) or not st.get("in_stock"):
+            continue
+        if not is_offer_accessible_in_alexandria(store_key, "online"):
+            continue
+        models_map = st.get("models")
+        if isinstance(models_map, dict):
+            dig = models_map.get(PRIMARY_PS5_EDITION)
+            if isinstance(dig, dict) and dig.get("in_stock") and dig.get("price_egp") is not None:
+                p = float(dig["price_egp"])
+                if p >= 30000 and classify_nbe_buy_direction(store_key, p) is not None:
+                    prices.append(p)
+        if st.get("edition") == PRIMARY_PS5_EDITION and st.get("price_egp") is not None:
+            p = float(st["price_egp"])
+            if p >= 30000 and classify_nbe_buy_direction(store_key, p) is not None:
+                prices.append(p)
+    return min(prices) if prices else None
 
 QNB_DISPLAY_ORDER = [
     ("dubai_phone", "Dubai Phone"),
@@ -2910,16 +2949,16 @@ def build_jarvis_system_prompt(
         else "When Sir asks about QNB or NBE bank installment offers right now, call check_bank_offers_live (not lookup_info)."
     )
     target_line = (
-        f"Latest PS5 store check: {checked_at or 'recent'}. Target: brand-new PS5 Slim Disc (CD) 1TB OR newer PS5 Slim Digital 825GB (CFI-2100B/2116B only — NO old fat 2020 PS5 and NO PS5 Pro), bought in Alexandria or delivered online to Alexandria (if {limit_int:,} EGP or under)."
+        f"Latest PS5 store check: {checked_at or 'recent'}. PRIMARY TARGET (100% main focus): brand-new PS5 Slim Digital 825GB (CFI-2100B/2116B only — no old fat 2020 PS5 and no PS5 Pro). SECONDARY TARGET: PS5 Slim Disc (CD) 1TB ONLY if it is a rare steal (within {int(DISC_STEAL_MAX_DIFF_EGP):,} EGP of the Digital price, or an unbeatable NBE 0% deal). Bought in Alexandria or delivered online to Alexandria (if {limit_int:,} EGP or under)."
         if not qnb_enabled
         else f"Latest PS5 store check: {checked_at or 'recent'}. Target: brand-new PS5 Slim Disc (CD) 1TB or newer Slim Digital 825GB, bought in Alexandria or delivered online to Alexandria."
     )
     strategy_line = (
-        f"INSTALLMENT & STRATEGY RULES: NBE ONLY (QNB has been dropped completely). Sir's new NBE credit card arrives in 5 to 6 days with a {limit_int:,} EGP credit limit. Two strict directions apply: "
+        f"INSTALLMENT & STRATEGY RULES: NBE ONLY (QNB has been dropped completely). Main console focus is PS5 Slim Digital 825GB (since games in Egypt are bought digitally and the price gap pays toward an internal SSD); PS5 Slim Disc 1TB is secondary backup for rare steal prices only. Sir's new NBE credit card arrives in 5 to 6 days with a {limit_int:,} EGP credit limit. Two strict directions apply: "
         f"Direction 1 (Over {limit_int:,} EGP): put {limit_int:,} EGP on the NBE card and pay the rest upfront in cash at a PHYSICAL Alexandria store ONLY (no online-only stores). "
         f"Direction 2 ({limit_int:,} EGP or less): 0 cash needed, full NBE card payment works at physical Alexandria stores OR online stores delivering to Alexandria. "
         "MAIN FOCUS: Prioritize verified NBE-connected partner stores first (Alexandria NBE partners: B.TECH, Dubai Phone, 2B Egypt, Dream 2000, Raya Shop, Cairo Sales, Raneen, Miami Center, Rizkalla; Online-only NBE partners for <=50K: Amazon Egypt, Noon Egypt, Games World Egypt, Sharaf DG, Elghazawy). "
-        f"Monthly installments on the card are split 50/50 with his brother (strictly under 3,000/mo total, under 1,500 each). On {limit_int:,} EGP, 18M (2,778/mo max) and 24M (2,083/mo max) NBE zero-fee Triple Zero offers qualify; 12M qualifies only under 36,000 EGP. On standard NBE Loan-on-Phone plans (e.g. 24M +26.16%), NBE charges the commission upfront on Month-1 bill. Current goal: have the best live NBE-partner offer ready in Direction 1 or Direction 2 when the card arrives."
+        f"Monthly installments on the card are split 50/50 with his brother (strictly under 3,000/mo total, under 1,500 each). On {limit_int:,} EGP, 18M (2,778/mo max) and 24M (2,083/mo max) NBE zero-fee Triple Zero offers qualify; 12M qualifies only under 36,000 EGP. On standard NBE Loan-on-Phone plans (e.g. 24M +26.16%), NBE charges the commission upfront on Month-1 bill. Current goal: have the best live NBE-partner Digital 825GB offer ready in Direction 1 or Direction 2 when the card arrives."
         if not qnb_enabled
         else f"INSTALLMENT & STRATEGY RULES: Option 1 active: NBE credit card limit is {limit_int:,} EGP, Sir pays any cash difference above {limit_int:,} EGP at a physical Alexandria store, and monthly installments on the card are split 50/50 with his brother (under 3,000/mo total, under 1,500 each). On {limit_int:,} EGP, 18M and 24M NBE zero-fee Triple Zero offers qualify (12M qualifies under 36,000 EGP). On standard NBE Loan-on-Phone plans (e.g. 24M +26.16%), NBE charges the commission upfront on Month-1 bill. Current decision: WAITING for the NBE card (arriving in 5 to 6 days) with the best live Alexandria offer ready."
     )
@@ -4031,10 +4070,11 @@ def format_status_message(
     lines.extend(["", "<b>Hourly Check:</b>"])
 
     stock = state.get("seen_stock", {})
+    best_digital_price = get_best_eligible_digital_price(stock) if (nbe_enabled and not qnb_enabled) else None
     matches: list[str] = []
     nbe_std_under_3k: list[tuple[float, str]] = []
-    nbe_dir2_options: list[tuple[int, float, float, str]] = []
-    nbe_dir1_options: list[tuple[int, float, float, str]] = []
+    nbe_dir2_options: list[tuple[int, int, float, float, str]] = []
+    nbe_dir1_options: list[tuple[int, int, float, float, str]] = []
     nbe_standard_plans = [
         {"bank": PRIMARY_BANK, "tenure": t, "fee_rate": rate, "is_triple_zero": False}
         for t, rate in NBE_STANDARD_COMMISSION_RATES.items()
@@ -4148,14 +4188,18 @@ def format_status_message(
                     bd = calculate_nbe_split_breakdown(m_price, std_t)
                     m_ed_badge = f" [{EDITION_LABELS[m_ed]}]" if m_ed in EDITION_LABELS else ""
                     partner_tag = " [NBE Partner]" if is_partner else " (no NBE store deal)"
+                    is_digital = (m_ed == PRIMARY_PS5_EDITION)
+                    disc_steal = (m_ed == "slim_disc_1tb" and is_disc_steal(m_price, best_digital_price))
+                    ed_rank = 0 if (is_digital or disc_steal) else 1
+                    disc_tag = " 🔥[DISC STEAL!]" if disc_steal else (" (Secondary — Disc)" if m_ed == "slim_disc_1tb" else "")
                     opt_txt = (
-                        f"{html.escape(label)}{html.escape(m_ed_badge)}{partner_tag} — {bd['cash_down_payment_egp']:,} cash + {limit_k}K NBE:"
+                        f"{html.escape(label)}{html.escape(m_ed_badge)}{partner_tag}{disc_tag} — {bd['cash_down_payment_egp']:,} cash + {limit_k}K NBE:"
                         f" {bd['monthly_total_egp']:,}/mo ({bd['monthly_per_person_egp']:,} each) x {std_t}M"
                         f" + {bd['upfront_fee_egp']:,} EGP Month-1 fee = Total {bd['total_paid_egp']:,} EGP"
                     )
                     if m_url:
                         opt_txt = f'<a href="{html.escape(m_url, quote=True)}">{opt_txt}</a>'
-                    sort_key = (0 if is_partner else 1, float(bd["cash_down_payment_egp"]), m_price, opt_txt)
+                    sort_key = (ed_rank, 0 if is_partner else 1, float(bd["cash_down_payment_egp"]), m_price, opt_txt)
                     if direction == "direction_2_card_only":
                         nbe_dir2_options.append(sort_key)
                     else:
@@ -4220,18 +4264,18 @@ def format_status_message(
         lines.append("Not yet❌")
 
     if nbe_enabled and not qnb_enabled:
-        nbe_dir2_options.sort(key=lambda item: (item[0], item[1], item[2]))
+        nbe_dir2_options.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
         lines.extend(["", f"<b>Direction 2 — {int(NBE_CREDIT_LIMIT_EGP):,} EGP or Less (Full NBE Card, 0 Cash — Online or Alexandria Store):</b>"])
         if nbe_dir2_options:
-            for _, _, _, opt_txt in nbe_dir2_options[:6]:
+            for _, _, _, _, opt_txt in nbe_dir2_options[:6]:
                 lines.append(f"- {opt_txt}")
         else:
             lines.append("- None in stock under 50,000 EGP right now")
 
-        nbe_dir1_options.sort(key=lambda item: (item[0], item[1], item[2]))
+        nbe_dir1_options.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
         lines.extend(["", f"<b>Direction 1 — Over {int(NBE_CREDIT_LIMIT_EGP):,} EGP ({limit_k}K NBE Card + Cash Upfront — Physical Alexandria Stores Only):</b>"])
         if nbe_dir1_options:
-            for _, _, _, opt_txt in nbe_dir1_options[:6]:
+            for _, _, _, _, opt_txt in nbe_dir1_options[:6]:
                 lines.append(f"- {opt_txt}")
         else:
             lines.append("- None in stock above 50,000 EGP at Alexandria branches right now")
@@ -6063,7 +6107,7 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
     if any(w in lower for w in ("disc", "disk", "cd", "standard")):
         score += 3
     if is_digital_or_825 and has_slim_marker:
-        score += 6
+        score += 10
     if "console" in lower:
         score += 2
     return True, score
@@ -6301,7 +6345,10 @@ def check_stores(
             best = copy.deepcopy(
                 min(
                     valid_in_stock,
-                    key=lambda x: x["price_egp"] if x["price_egp"] is not None else 999999.0,
+                    key=lambda x: (
+                        0 if x.get("edition") == PRIMARY_PS5_EDITION else 1,
+                        x["price_egp"] if x["price_egp"] is not None else 999999.0,
+                    ),
                 )
             )
             if models_map:
@@ -7268,6 +7315,7 @@ def main() -> int:
             if float(q_nq_o.get("fee_rate") or 0) > 0 and q_nq_o.get("fee_tenures"):
                 fee_offers_by_store.setdefault(q_nq_o["merchant_key"], []).append({**q_nq_o, "bank": "QNB"})
     seen_fee_alert_keys = set(state["seen_offers"].get("fee_offer_alerted_keys") or [])
+    best_digital_price = get_best_eligible_digital_price(stores) if (nbe_enabled and not qnb_enabled) else None
 
     for store_key, st in stores.items():
         prev_entry = state["seen_stock"].get(store_key, {})
@@ -7305,6 +7353,12 @@ def main() -> int:
             nbe_financed = min(round(st["price_egp"]), int(NBE_CREDIT_LIMIT_EGP))
             ed_label = EDITION_LABELS.get(st.get("edition") or "", "Slim Disc 1TB")
             ed_upper = ed_label.upper()
+            disc_tag_line = []
+            if st.get("edition") == "slim_disc_1tb":
+                if is_disc_steal(st.get("price_egp"), best_digital_price):
+                    disc_tag_line = ["<b>Focus Note:</b> 🔥 DISC STEAL (within 2,000 EGP of Digital price!)"]
+                else:
+                    disc_tag_line = ["<b>Focus Note:</b> Secondary Disc option (Digital 825GB is primary focus)"]
             nbe_alert_key = f"nbe:{store_key}:{int(st['price_egp'])}:{nbe_tenure}"
             if nbe_alert_key != nbe_last_alerted_key:
                 nbe_last_alerted_key = nbe_alert_key
@@ -7322,6 +7376,7 @@ def main() -> int:
                 nbe_caption = "\n".join(
                     [
                         f"<b>PS5 {html.escape(ed_upper)} IN STOCK + NBE TRIPLE ZERO</b>",
+                        *disc_tag_line,
                         f"<b>Store:</b> {html.escape(st['store_name'])}",
                         f"<b>Availability:</b> {html.escape(channel)}",
                         f"<b>Model:</b> {html.escape(st['model'])}",
@@ -7488,6 +7543,10 @@ def main() -> int:
                 or (
                     is_nbe_partner_store(store_key)
                     and classify_nbe_buy_direction(store_key, st["price_egp"]) is not None
+                    and (
+                        st.get("edition") == PRIMARY_PS5_EDITION
+                        or is_disc_steal(st.get("price_egp"), best_digital_price)
+                    )
                 )
             )
         ):
@@ -7501,10 +7560,15 @@ def main() -> int:
                     if (nbe_enabled and not qnb_enabled)
                     else ("QNB/NBE" if nbe_enabled else "QNB")
                 )
+                early_hdr = (
+                    f"<b>EARLY DISC STEAL HEADS-UP (Pending {bank_tag} 18/24M Offer)</b>"
+                    if (nbe_enabled and not qnb_enabled and st.get("edition") == "slim_disc_1tb")
+                    else f"<b>EARLY STOCK HEADS-UP (Pending {bank_tag} 18/24M Offer)</b>"
+                )
                 alerts_to_send.append(
                     "\n".join(
                         [
-                            f"<b>EARLY STOCK HEADS-UP (Pending {bank_tag} 18/24M Offer)</b>",
+                            early_hdr,
                             f"<b>Store:</b> {html.escape(st['store_name'])}",
                             f"<b>Availability:</b> {html.escape(channel)}",
                             f"<b>Model:</b> {html.escape(st['model'])}",

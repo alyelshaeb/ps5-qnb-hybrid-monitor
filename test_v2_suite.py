@@ -1458,7 +1458,50 @@ def main() -> None:
     assert "NBE_PARTNER_STORES" in wk_37 and "Direction 1 — Over" in wk_37 and "Direction 2 —" in wk_37 and "= Total " in wk_37
     print("[PASS] Case 37: Two-direction NBE routing (Dir 1 >50K physical Alex, Dir 2 <=50K online/Alex, NBE partner priority)")
 
-    print("ALL 37 V4.2 VERIFICATION CASES PASSED.")
+    # Case 38: V4.3 Digital 825GB primary focus & Disc 1TB secondary steal threshold (<=2,000 EGP above Digital)
+    assert monitor.is_disc_steal(49500.0, 47899.0) is True
+    assert monitor.is_disc_steal(49899.0, 47899.0) is True
+    assert monitor.is_disc_steal(52899.0, 47899.0) is False
+
+    s38 = copy.deepcopy(s37)
+    # Normal-gap Disc at NBE Partner B.TECH (55,440) vs Digital at B.TECH (57,333) -> Digital ranks BEFORE normal Disc in Dir 1
+    s38["seen_stock"]["btech"] = {
+        "price_egp": 57333.0,
+        "in_stock": True,
+        "edition": "slim_digital_825gb",
+        "url": "https://btech.com/dig",
+        "models": {
+            "slim_digital_825gb": {"price_egp": 57333.0, "in_stock": True, "url": "https://btech.com/dig"},
+            "slim_disc_1tb": {"price_egp": 55440.0, "in_stock": True, "url": "https://btech.com/disc"},
+        },
+    }
+    # Rare steal Disc at Games2Egypt (47,800 vs best eligible Digital 46,000 -> +1,800 EGP <= 2,000)
+    s38["seen_stock"]["games2egypt"] = {
+        "price_egp": 47899.0,
+        "in_stock": True,
+        "edition": "slim_digital_825gb",
+        "url": "https://games2egypt.com/dig",
+        "models": {
+            "slim_digital_825gb": {"price_egp": 47899.0, "in_stock": True, "url": "https://games2egypt.com/dig"},
+            "slim_disc_1tb": {"price_egp": 47800.0, "in_stock": True, "url": "https://games2egypt.com/disc"},
+        },
+    }
+    s38["seen_stock"].pop("noon_eg", None)
+    msg_38 = monitor.format_status_message(s38, force_full=True, now=datetime(2026, 12, 10, 13, 0, tzinfo=timezone.utc))
+    dir2_38 = msg_38.split("Direction 2 — 50,000 EGP or Less", 1)[1].split("Direction 1 — Over 50,000 EGP", 1)[0]
+    assert "DISC STEAL!" in dir2_38
+    dir1_38 = msg_38.split("Direction 1 — Over 50,000 EGP", 1)[1]
+    assert "(Secondary — Disc)" in dir1_38
+    assert dir1_38.index("Slim Digital 825GB") < dir1_38.index("Slim Disc 1TB")
+
+    jp_38 = monitor.build_jarvis_system_prompt(s38)
+    assert "PRIMARY TARGET" in jp_38 and "SECONDARY TARGET" in jp_38 and "rare steal" in jp_38
+    assert "DISC_STEAL_MAX_DIFF_EGP" in wk_37 or "DISC_STEAL_MAX_DIFF_EGP" in (base_36 / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    wk_38 = (base_36 / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    assert "DISC_STEAL_MAX_DIFF_EGP" in wk_38 and "DISC STEAL!" in wk_38 and "(Secondary — Disc)" in wk_38
+    print("[PASS] Case 38: Digital 825GB primary priority & Disc 1TB secondary/steal detection")
+
+    print("ALL 38 V4.3 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

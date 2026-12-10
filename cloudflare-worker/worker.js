@@ -77,6 +77,8 @@ const STORE_DEFAULT_URLS = {
 };
 
 const NBE_CREDIT_LIMIT_EGP = 50000;
+const PRIMARY_PS5_EDITION = "slim_digital_825gb";
+const DISC_STEAL_MAX_DIFF_EGP = 2000;
 
 const EDITION_LABELS = {
   slim_disc_1tb: "Slim Disc 1TB",
@@ -139,6 +141,41 @@ function classifyNbeDirection(storeKey, price) {
     return ALEXANDRIA_BRANCH_STORES.has(storeKey) ? "direction_1_physical_alex" : null;
   }
   return "direction_2_card_only";
+}
+
+function isDiscSteal(discPrice, bestDigitalPrice) {
+  if (discPrice === null || discPrice === undefined || Number(discPrice) < 30000) {
+    return false;
+  }
+  const refDigital =
+    bestDigitalPrice !== null && bestDigitalPrice !== undefined && Number(bestDigitalPrice) >= 30000
+      ? Number(bestDigitalPrice)
+      : 47899;
+  return Number(discPrice) <= refDigital + DISC_STEAL_MAX_DIFF_EGP;
+}
+
+function getBestEligibleDigitalPrice(seenStock) {
+  const prices = [];
+  for (const [storeKey, st] of Object.entries(seenStock || {})) {
+    if (!st || typeof st !== "object" || !st.in_stock) continue;
+    if (NO_ONLINE_NO_ALEX_STORES.has(storeKey)) continue;
+    if (st.models && typeof st.models === "object") {
+      const dig = st.models[PRIMARY_PS5_EDITION];
+      if (dig?.in_stock && dig?.price_egp != null) {
+        const p = Number(dig.price_egp);
+        if (Number.isFinite(p) && p >= 30000 && classifyNbeDirection(storeKey, p) !== null) {
+          prices.push(p);
+        }
+      }
+    }
+    if (st.edition === PRIMARY_PS5_EDITION && st.price_egp != null) {
+      const p = Number(st.price_egp);
+      if (Number.isFinite(p) && p >= 30000 && classifyNbeDirection(storeKey, p) !== null) {
+        prices.push(p);
+      }
+    }
+  }
+  return prices.length > 0 ? Math.min(...prices) : null;
 }
 
 const INLINE_BUTTONS = {
@@ -415,6 +452,7 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
   lines.push("<b>Hourly Check:</b>");
 
   const stock = state?.seen_stock || {};
+  const bestDigitalPrice = nbeEnabled && !qnbEnabled ? getBestEligibleDigitalPrice(stock) : null;
   const matches = [];
   const nbeStdUnder3k = [];
   const nbeDir2Options = [];
@@ -568,9 +606,18 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
               const totalPaidStr = Math.round(cashDown + Math.round(financed) + upfrontFeeNum).toLocaleString("en-US");
               const mEdBadge = mItem.ed && EDITION_LABELS[mItem.ed] ? ` [${EDITION_LABELS[mItem.ed]}]` : "";
               const partnerTag = isPartner ? " [NBE Partner]" : " (no NBE store deal)";
-              const optTxtRaw = `${escapeHtml(label)}${escapeHtml(mEdBadge)}${partnerTag} — ${escapeHtml(cashStr)} cash + ${limitK}K NBE: ${escapeHtml(monthlyInstStr)}/mo (${escapeHtml(eachStr)} each) x ${tenure}M + ${escapeHtml(upfrontFeeStr)} EGP Month-1 fee = Total ${escapeHtml(totalPaidStr)} EGP`;
+              const isDigital = mItem.ed === PRIMARY_PS5_EDITION;
+              const discSteal = mItem.ed === "slim_disc_1tb" && isDiscSteal(mItem.price, bestDigitalPrice);
+              const edRank = isDigital || discSteal ? 0 : 1;
+              const discTag = discSteal
+                ? " 🔥[DISC STEAL!]"
+                : mItem.ed === "slim_disc_1tb"
+                ? " (Secondary — Disc)"
+                : "";
+              const optTxtRaw = `${escapeHtml(label)}${escapeHtml(mEdBadge)}${partnerTag}${discTag} — ${escapeHtml(cashStr)} cash + ${limitK}K NBE: ${escapeHtml(monthlyInstStr)}/mo (${escapeHtml(eachStr)} each) x ${tenure}M + ${escapeHtml(upfrontFeeStr)} EGP Month-1 fee = Total ${escapeHtml(totalPaidStr)} EGP`;
               const optTxt = mItem.url ? `<a href="${escapeHtml(mItem.url)}">${optTxtRaw}</a>` : optTxtRaw;
               const entryObj = {
+                edRank,
                 partnerRank: isPartner ? 0 : 1,
                 cashDown,
                 price: mItem.price,
@@ -662,7 +709,7 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
   }
 
   if (nbeEnabled && !qnbEnabled) {
-    const sortDir = (a, b) => a.partnerRank - b.partnerRank || a.cashDown - b.cashDown || a.price - b.price;
+    const sortDir = (a, b) => a.edRank - b.edRank || a.partnerRank - b.partnerRank || a.cashDown - b.cashDown || a.price - b.price;
     nbeDir2Options.sort(sortDir);
     lines.push("");
     lines.push(
