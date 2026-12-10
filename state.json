@@ -378,14 +378,22 @@
       "early_stock_alerted_key": null
     },
     "al_sheikh": {
-      "model": "سوني بلاي ستيشن 5 - تخزين 1 تيرابايت - مع CD - إصدار Slim Standard",
-      "edition": "slim_disc_1tb",
-      "models": {},
-      "price_egp": 48999.0,
-      "url": "https://alsheikhstores.com/products/sony-playstation-5-storage-1tb-with-cd-slim-standard-edition",
+      "model": "سوني بلاي ستيشن 5 - إصدار Slim Digital",
+      "edition": "slim_digital_825gb",
+      "models": {
+        "slim_digital_825gb": {
+          "model": "سوني بلاي ستيشن 5 - إصدار Slim Digital",
+          "price_egp": 46000.0,
+          "url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
+      "price_egp": 46000.0,
+      "url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
       "lowest_seen_price_egp": 46000.0,
       "last_price_drop_alerted_egp": null,
-      "in_stock": false,
+      "in_stock": true,
       "last_alerted_key": null,
       "nbe_last_alerted_key": null,
       "early_stock_alerted_key": "al_sheikh:46000"
@@ -666,31 +674,30 @@
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-10T13:57:40Z",
+  "previous_check_timestamp": "2026-12-10T14:20:02Z",
   "nbe_enabled": true,
   "last_changes": [
-    "Al Sheikh Stores: changed from IN STOCK to Out of stock (48,999 EGP)"
+    "Al Sheikh Stores: back IN STOCK — 46,000 EGP"
   ],
   "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-10T14:31:48Z",
+    "audited_at_utc": "2026-12-10T14:52:45Z",
     "stores_rechecked": [
       "al_sheikh",
       "amazon_eg",
       "btech",
       "el_hoda_tel",
       "games2egypt",
-      "noon_eg",
-      "vodafone_egypt"
+      "noon_eg"
     ],
     "corrections_made": [],
     "blocked_stores": [],
     "new_ads_found": []
   },
-  "last_laptop_heartbeat": "2026-12-10T14:20:02Z",
+  "last_laptop_heartbeat": "2026-12-10T14:46:44Z",
   "last_run_source": "laptop",
-  "last_run_timestamp": "2026-12-10T14:20:02Z",
+  "last_run_timestamp": "2026-12-10T14:46:44Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
