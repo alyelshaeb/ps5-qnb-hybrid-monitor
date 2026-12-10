@@ -102,5 +102,5 @@ try {
 $localTs = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
 Add-Content -Path $LogFile -Value "[$localTs] [RetryWatchdog] Triggering automatic retry ($retryReason)..." -Encoding UTF8
 
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $MainScript -TriggerReason Hourly
+& $MainScript -TriggerReason Hourly
 exit $LASTEXITCODE

@@ -268,7 +268,7 @@ def main() -> None:
     <script type="application/ld+json">
     {"@type":"ItemList","itemListElement":[
       {"@type":"ListItem","item":{"name":"Sony PlayStation 5 Slim Console Disc Edition 1TB New Bundle","url":"/Product/99901/new-ps5-slim-disc-1tb-bundle"}},
-      {"@type":"ListItem","item":{"name":"PS5 Slim Digital Edition 825GB","url":"/Product/99902/ps5-slim-digital-825gb"}}
+      {"@type":"ListItem","item":{"name":"PlayStation 5 Console 825GB Digital Edition","url":"/Product/99902/ps5-fat-digital-825gb"}}
     ]}
     </script>
     </head><body>
@@ -545,7 +545,7 @@ def main() -> None:
     assert "Current PS5 &amp; Bank Status (NBE + QNB)" in nbe_msg_on
     assert "Active NBE 12/18/24M Offers Today:" in nbe_msg_on
     assert "Dubai Phone (18M until Dec 31)" in nbe_msg_on
-    assert "1,667 EGP/mo (834 each) on 30K NBE + 21,999 cash (18M)" in nbe_msg_on
+    assert "2,778 EGP/mo (1,389 each) on 50K NBE + 1,999 cash (18M)" in nbe_msg_on
 
     nbe_state_off = copy.deepcopy(nbe_state_on)
     nbe_state_off["nbe_enabled"] = False
@@ -1177,7 +1177,7 @@ def main() -> None:
     qnb_idx = nbe_msg_on.index("Active QNB 18/24M Offers Today:")
     assert nbe_idx < qnb_idx, "NBE (Primary) must appear before QNB (Secondary)"
     assert "(NBE:" in nbe_msg_on and "| QNB:" in nbe_msg_on
-    assert "Under 3,000 EGP/mo Options (NBE 30K Card + Cash in Alexandria):" in nbe_msg_on
+    assert "Under 3,000 EGP/mo Options (NBE 50K Card + Cash in Alexandria):" in nbe_msg_on
 
     wk_32 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     ps1_32 = (Path(monitor.__file__).resolve().parent / "run_local_check.ps1").read_text(encoding="utf-8")
@@ -1239,8 +1239,8 @@ def main() -> None:
     )
     assert ok_png is False
     ok_dig_url, _ = monitor._score_search_candidate(
-        "Sony PlayStation 5 Slim Digital Version",
-        "https://example.com/ps5-slim-digital-version",
+        "PlayStation 5 Digital Edition 825GB",
+        "https://example.com/ps5-fat-digital-825gb",
     )
     assert ok_dig_url is False
 
@@ -1256,7 +1256,7 @@ def main() -> None:
     j_prompt_34 = monitor.build_jarvis_system_prompt(nbe_state_34)
     assert "El-Hoda Tel" not in j_prompt_34
     assert "Month-1 bill" in j_prompt_34 and "WAITING" in j_prompt_34
-    assert "NO Digital editions" in j_prompt_34
+    assert "Slim Digital 825GB" in j_prompt_34
 
     wk_34 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     assert "Month-1 fee" in wk_34
@@ -1278,8 +1278,8 @@ def main() -> None:
     assert 6 in dp_ctx_parsed["non_qualifying_tenures"]
     print("[PASS] Case 34: NBE Month-1 upfront fee breakdown, credit limit rules, PNG/Digital search filter, long NBE context & wait strategy")
 
-    # Case 35: V3.6 Option-1 split (30K NBE limit + cash down payment in Alexandria, 50/50 brother split, 12M NBE unlocked)
-    assert monitor.NBE_CREDIT_LIMIT_EGP == 30000.0
+    # Case 35: V4.0 Option-1 split (50K NBE limit + cash down payment in Alexandria, 50/50 brother split)
+    assert monitor.NBE_CREDIT_LIMIT_EGP == 50000.0
     nbe_12_ok = monitor.parse_nbe_offer_text(
         "2B 12 months installment with 0% interest, 0% admin fees, 0% down payment Credit Cards valid until end of December 2026",
         "2b_egypt",
@@ -1297,38 +1297,83 @@ def main() -> None:
 
     assert monitor.is_nbe_split_eligible_store("games2egypt", 52899.0) is True
     assert monitor.is_nbe_split_eligible_store("btech", 55444.0) is True
+    assert monitor.is_nbe_split_eligible_store("amazon_eg", 48555.0) is True
     assert monitor.is_nbe_split_eligible_store("noon_eg", 53000.0) is False
     assert monitor.is_nbe_split_eligible_store("amazon_eg", 54000.0) is False
-    assert monitor.is_nbe_split_eligible_store("sharaf_dg", 50000.0) is False
+    assert monitor.is_nbe_split_eligible_store("sharaf_dg", 51000.0) is False
     assert monitor.is_nbe_split_eligible_store("el_hoda_tel", 44500.0) is False
 
-    split_bd = monitor.calculate_nbe_split_breakdown(52899.0, 12)
-    assert split_bd["cash_down_payment_egp"] == 22899
-    assert split_bd["financed_egp"] == 30000
-    assert split_bd["monthly_total_egp"] == 2500
-    assert split_bd["monthly_per_person_egp"] == 1250
-    assert split_bd["upfront_fee_egp"] == 4485
+    split_bd = monitor.calculate_nbe_split_breakdown(52899.0, 24)
+    assert split_bd["cash_down_payment_egp"] == 2899
+    assert split_bd["financed_egp"] == 50000
+    assert split_bd["monthly_total_egp"] == 2083
+    assert split_bd["monthly_per_person_egp"] == 1042
+    assert split_bd["upfront_fee_egp"] == 13080
     assert split_bd["effective_avg_monthly_egp"] < 3000.0
 
-    assert monitor.choose_nbe_split_tenure(52899.0, [12]) == (12, 2500.0, 22899)
+    assert monitor.choose_nbe_split_tenure(52899.0, [18]) == (18, 2777.78, 2899)
+    assert monitor.choose_nbe_split_tenure(52899.0, [12]) is None
+    assert monitor.choose_nbe_split_tenure(35000.0, [12]) == (12, 2916.67, 0)
 
     nbe_state_35 = copy.deepcopy(nbe_state_on)
-    nbe_state_35["seen_stock"]["games2egypt"] = {"price_egp": 52899.0, "in_stock": True}
-    nbe_state_35["seen_stock"]["noon_eg"] = {"price_egp": 53000.0, "in_stock": True}
-    nbe_state_35["seen_stock"]["amazon_eg"] = {"price_egp": 54000.0, "in_stock": True}
+    nbe_state_35["seen_stock"]["games2egypt"] = {"price_egp": 52899.0, "in_stock": True, "edition": "slim_disc_1tb"}
+    nbe_state_35["seen_stock"]["noon_eg"] = {"price_egp": 53000.0, "in_stock": True, "edition": "slim_disc_1tb"}
+    nbe_state_35["seen_stock"]["amazon_eg"] = {"price_egp": 54000.0, "in_stock": True, "edition": "slim_disc_1tb"}
     msg_35 = monitor.format_status_message(
         nbe_state_35, force_full=True, now=datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc)
     )
-    assert "cash + 30K NBE" in msg_35
+    assert "cash + 50K NBE" in msg_35
     std_35 = msg_35.split("Under 3,000 EGP/mo Options", 1)[1]
     assert "Games2Egypt" in std_35
     assert "Amazon Egypt" not in std_35 and "Noon Egypt" not in std_35
 
     wk_35 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     assert "NBE_CREDIT_LIMIT_EGP" in wk_35 and "Active NBE 12/18/24M Offers Today:" in wk_35
-    print("[PASS] Case 35: Option-1 30K NBE limit, cash down payment in Alexandria, 50/50 split & 12M NBE unlocked")
+    print("[PASS] Case 35: 50K NBE limit, cash down payment in Alexandria, 50/50 split & tenure threshold checks")
 
-    print("ALL 35 V3.6 VERIFICATION CASES PASSED.")
+    # Case 36: V4.0 Live Deal Overhaul (NBE-only, 50K limit, Slim Disc 1TB + Slim Digital 825GB, silent background execution)
+    cfg_36 = monitor.json.loads((Path(monitor.__file__).resolve().parent / "monitor_config.json").read_text(encoding="utf-8"))
+    assert cfg_36.get("enable_nbe_monitoring") is True and cfg_36.get("enable_qnb_monitoring") is False
+    assert monitor.is_qnb_enabled() is False
+
+    assert monitor.classify_ps5_target_model("Sony PlayStation 5 Slim Console Disc Edition 1TB") == "slim_disc_1tb"
+    assert monitor.classify_ps5_target_model("Sony PlayStation 5 Slim Digital Edition 825GB CFI-2100B") == "slim_digital_825gb"
+    assert monitor.classify_ps5_target_model("PlayStation 5 Console 825GB Digital Edition") is None
+    assert monitor.classify_ps5_target_model("PlayStation 5 Slim Digital Edition 1TB") is None
+    assert monitor.classify_ps5_target_model("PlayStation 5 Pro 2TB Console") is None
+    assert monitor.classify_ps5_target_model("Used PS5 Slim Digital 825GB Open Box") is None
+    ok_slim_dig, _ = monitor._score_search_candidate(
+        "Sony PlayStation 5 Slim Digital Edition 825GB",
+        "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty",
+    )
+    assert ok_slim_dig is True
+
+    nbe_only_36 = copy.deepcopy(nbe_state_35)
+    nbe_only_36["qnb_enabled"] = False
+    nbe_only_36["seen_offers"]["qnb_dec_2026_18_24m"] = ["dubai_phone:2026-12-31:24"]
+    nbe_only_36["seen_stock"]["btech"] = {"price_egp": 48555.0, "in_stock": True, "edition": "slim_digital_825gb"}
+    msg_36 = monitor.format_status_message(
+        nbe_only_36, force_full=True, now=datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc)
+    )
+    assert "Current PS5 &amp; NBE Status (Alexandria)" in msg_36
+    assert "QNB" not in msg_36
+    assert "[Slim Digital 825GB]" in msg_36 and "[Slim Disc 1TB]" in msg_36
+    assert "0 cash + 50K NBE" in msg_36 and "2,899 cash + 50K NBE" in msg_36
+
+    j_prompt_36 = monitor.build_jarvis_system_prompt(nbe_only_36)
+    assert "50,000 EGP" in j_prompt_36 and "5 to 6 days" in j_prompt_36
+    assert "Slim Disc" in j_prompt_36 and "Slim Digital 825GB" in j_prompt_36
+    assert "Active December QNB" not in j_prompt_36 and "checking QNB" not in j_prompt_36
+
+    base_36 = Path(monitor.__file__).resolve().parent
+    assert "shell.Run cmd, 0, False" in (base_36 / "run_silent.vbs").read_text(encoding="utf-8")
+    assert "CreateNoWindow" in (base_36 / "run_local_check.ps1").read_text(encoding="utf-8")
+    assert "powershell.exe" not in (base_36 / "retry_if_interrupted.ps1").read_text(encoding="utf-8")
+    assert (base_36 / "make_tasks_silent.bat").exists() and (base_36 / "make_tasks_silent.ps1").exists()
+    assert "NBE_CREDIT_LIMIT_EGP = 50000" in wk_35 and "qnb_enabled" in wk_35
+    print("[PASS] Case 36: V4.0 NBE-only, 50K limit, Slim Disc 1TB + Slim Digital 825GB & silent background checks")
+
+    print("ALL 36 V4.0 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

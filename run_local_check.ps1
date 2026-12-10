@@ -277,33 +277,50 @@ function Invoke-Native {
     $prevPref = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {
-        if ($Stream) {
-            & $FilePath @Arguments 2>&1 | ForEach-Object {
-                $text = if ($_ -is [System.Management.Automation.ErrorRecord]) {
-                    $_.ToString()
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $FilePath
+        $quotedArgs = @(
+            foreach ($arg in @($Arguments)) {
+                $s = [string]$arg
+                if ($s.Length -eq 0) {
+                    '""'
+                } elseif ($s -match '[\s"]') {
+                    '"' + ($s -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"'
                 } else {
-                    [string]$_
-                }
-                if ($text -and $text.Trim().Length -gt 0) {
-                    Write-Log "${LogPrefix}: $text"
+                    $s
                 }
             }
-            return $LASTEXITCODE
-        } else {
-            $output = & $FilePath @Arguments 2>&1
-            $exitCode = $LASTEXITCODE
-            foreach ($item in $output) {
-                $text = if ($item -is [System.Management.Automation.ErrorRecord]) {
-                    $item.ToString()
-                } else {
-                    [string]$item
-                }
-                if ($text -and $text.Trim().Length -gt 0) {
-                    Write-Log "${LogPrefix}: $text"
-                }
+        )
+        $psi.Arguments = ($quotedArgs -join " ")
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+        $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+
+        $proc = New-Object System.Diagnostics.Process
+        $proc.StartInfo = $psi
+        [void]$proc.Start()
+
+        $stderrTask = $proc.StandardError.ReadToEndAsync()
+        while (-not $proc.StandardOutput.EndOfStream) {
+            $line = $proc.StandardOutput.ReadLine()
+            if ($null -ne $line -and $line.Trim().Length -gt 0) {
+                Write-Log "${LogPrefix}: $line"
             }
-            return $exitCode
         }
+        $proc.WaitForExit()
+        $stderrText = $stderrTask.GetAwaiter().GetResult()
+        if ($stderrText) {
+            foreach ($errLine in ($stderrText -split "`r?`n")) {
+                if ($errLine -and $errLine.Trim().Length -gt 0) {
+                    Write-Log "${LogPrefix}: $errLine"
+                }
+            }
+        }
+        return [int]$proc.ExitCode
     } finally {
         $ErrorActionPreference = $prevPref
     }
@@ -492,10 +509,11 @@ function Format-V2FullStatusHtml {
     }
 
     $nbeOn = $EnableNbe -or ($StateObj -and $StateObj.PSObject.Properties["nbe_enabled"] -and $StateObj.nbe_enabled -eq $true)
-    $qualMap = Get-ActiveQnbMap -StateObj $StateObj -TodayCairo $TodayCairo
+    $qnbOn = if ($StateObj -and $null -ne $StateObj.PSObject.Properties["qnb_enabled"]) { [bool]$StateObj.qnb_enabled } else { $true }
+    $qualMap = if ($qnbOn) { Get-ActiveQnbMap -StateObj $StateObj -TodayCairo $TodayCairo } else { [ordered]@{} }
     $nbeQualMap = if ($nbeOn) { Get-ActiveNbeMap -StateObj $StateObj -TodayCairo $TodayCairo } else { [ordered]@{} }
     $nqMap = [ordered]@{}
-    if ($StateObj -and $StateObj.seen_offers -and $StateObj.seen_offers.qnb_dec_2026_non_qualifying) {
+    if ($qnbOn -and $StateObj -and $StateObj.seen_offers -and $StateObj.seen_offers.qnb_dec_2026_non_qualifying) {
         foreach ($raw in @($StateObj.seen_offers.qnb_dec_2026_non_qualifying)) {
             $parts = ([string]$raw).Split(":")
             if ($parts.Count -lt 3) { continue }
@@ -519,7 +537,9 @@ function Format-V2FullStatusHtml {
     $sourceText = if ($StateObj.last_run_source -eq "laptop") { "Laptop" } else { "Online Backup" }
 
     $lines = New-Object System.Collections.Generic.List[string]
-    if ($nbeOn) {
+    if ($nbeOn -and -not $qnbOn) {
+        $lines.Add("<b>Current PS5 &amp; NBE Status (Alexandria)</b>")
+    } elseif ($nbeOn) {
         $lines.Add("<b>Current PS5 &amp; Bank Status (NBE + QNB)</b>")
     } else {
         $lines.Add("<b>Current PS5 &amp; QNB Status</b>")
@@ -542,32 +562,50 @@ function Format-V2FullStatusHtml {
         if ($nbeActiveCount -eq 0) { $lines.Add("None today") }
     }
 
-    $lines.Add("")
-    $lines.Add("<b>Active QNB 18/24M Offers Today:</b>")
+    if ($qnbOn) {
+        $lines.Add("")
+        $lines.Add("<b>Active QNB 18/24M Offers Today:</b>")
 
-    $activeCount = 0
-    foreach ($k in $qnbOrder.Keys) {
-        if (-not $qualMap.Contains($k)) { continue }
-        $activeCount += 1
-        $o = $qualMap[$k]
-        $tStr = ($o.Tenures -split ",") -join "/"
-        $expStr = Format-OfferExpiryShort $o.Expiry
-        $untilPart = if ($expStr -eq "Active") { "active" } else { "until $expStr" }
-        $lines.Add("$(Escape-HtmlText $qnbOrder[$k]) (${tStr}M $(Escape-HtmlText $untilPart))")
+        $activeCount = 0
+        foreach ($k in $qnbOrder.Keys) {
+            if (-not $qualMap.Contains($k)) { continue }
+            $activeCount += 1
+            $o = $qualMap[$k]
+            $tStr = ($o.Tenures -split ",") -join "/"
+            $expStr = Format-OfferExpiryShort $o.Expiry
+            $untilPart = if ($expStr -eq "Active") { "active" } else { "until $expStr" }
+            $lines.Add("$(Escape-HtmlText $qnbOrder[$k]) (${tStr}M $(Escape-HtmlText $untilPart))")
+        }
+        if ($activeCount -eq 0) { $lines.Add("None today") }
     }
-    if ($activeCount -eq 0) { $lines.Add("None today") }
 
     $lines.Add("")
     $lines.Add("<b>Hourly Check:</b>")
 
+    $edLabels = @{ "slim_disc_1tb" = "Slim Disc 1TB"; "slim_digital_825gb" = "Slim Digital 825GB" }
     $matches = New-Object System.Collections.Generic.List[string]
     foreach ($k in $storeOrder.Keys) {
         $label = $storeOrder[$k]
         $entry = if ($StateObj.seen_stock) { $StateObj.seen_stock.$k } else { $null }
         $inStock = if ($entry) { [bool]$entry.in_stock } else { $false }
         $price = if ($entry -and $null -ne $entry.price_egp) { [double]$entry.price_egp } else { $null }
-        $stockStr = if ($entry) { if ($inStock) { "IN STOCK" } else { "Out of stock" } } else { "Not checked yet" }
+        $edKey = if ($entry -and $entry.PSObject.Properties["edition"]) { [string]$entry.edition } else { "" }
+        $edBadge = if ($inStock -and $edKey -and $edLabels.ContainsKey($edKey)) { " [" + $edLabels[$edKey] + "]" } else { "" }
+        $stockStr = if ($entry) { if ($inStock) { "IN STOCK${edBadge}" } else { "Out of stock" } } else { "Not checked yet" }
         $priceStr = if ($null -ne $price) { " — " + $price.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture) + " EGP" } else { "" }
+        $alsoStr = ""
+        if ($inStock -and $entry -and $entry.PSObject.Properties["models"] -and $entry.models) {
+            $otherList = @()
+            foreach ($mk in @("slim_disc_1tb", "slim_digital_825gb")) {
+                if ($mk -ne $edKey -and $entry.models.PSObject.Properties[$mk] -and $entry.models.$mk.in_stock -and $null -ne $entry.models.$mk.price_egp) {
+                    $op = ([double]$entry.models.$mk.price_egp).ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
+                    $otherList += ($edLabels[$mk] + ": " + $op + " EGP")
+                }
+            }
+            if ($otherList.Count -gt 0) {
+                $alsoStr = " (also " + ($otherList -join ", ") + ")"
+            }
+        }
         $badgeStr = ""
         if ($inStock -and $null -ne $price -and $price -ge 30000 -and $StateObj.price_history -and $StateObj.price_history.PSObject.Properties[$k]) {
             $todayCairoBadge = ([DateTimeOffset]::UtcNow.AddHours(2)).ToString("yyyy-MM-dd")
@@ -588,10 +626,10 @@ function Format-V2FullStatusHtml {
         }
         $storeUrl = if ($entry -and $entry.url) { [string]$entry.url } else { $defaultUrls[$k] }
         $storeHead = if ($inStock -and $storeUrl) { "<a href=`"$(Escape-HtmlText $storeUrl)`">$(Escape-HtmlText $label)</a>" } else { Escape-HtmlText $label }
-        $lines.Add("- <b>${storeHead}:</b> ${stockStr}$(Escape-HtmlText $priceStr)$(Escape-HtmlText $badgeStr)")
+        $lines.Add("- <b>${storeHead}:</b> ${stockStr}$(Escape-HtmlText $priceStr)$(Escape-HtmlText $alsoStr)$(Escape-HtmlText $badgeStr)")
 
         $qPart = "QNB: No offer"
-        if ($qualMap.Contains($k)) {
+        if ($qnbOn -and $qualMap.Contains($k)) {
             $q = $qualMap[$k]
             $tStr = ($q.Tenures -split ",") -join "/"
             $expStr = Format-OfferExpiryShort $q.Expiry
@@ -603,7 +641,7 @@ function Format-V2FullStatusHtml {
                     if ($offered -contains $tenure -and ($price / $tenure) -lt 3000.0) {
                         $monthly = [Math]::Round($price / $tenure).ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
                         $tag = if ($nbeOn) { "QNB, ${tenure}M" } else { "${tenure}M" }
-                        $mText = "$(Escape-HtmlText $label) — $(Escape-HtmlText $monthly) EGP/mo ($tag)"
+                        $mText = "$(Escape-HtmlText $label)$(Escape-HtmlText $edBadge) — $(Escape-HtmlText $monthly) EGP/mo ($tag)"
                         if ($storeUrl) {
                             $matches.Add("<a href=`"$(Escape-HtmlText $storeUrl)`">$mText</a> ✅")
                         } else {
@@ -613,7 +651,7 @@ function Format-V2FullStatusHtml {
                     }
                 }
             }
-        } elseif ($nqMap.Contains($k)) {
+        } elseif ($qnbOn -and $nqMap.Contains($k)) {
             $tStr = ($nqMap[$k].Tenures -split ",") -join "/"
             $qPart = "QNB: ${tStr}M only"
         }
@@ -627,7 +665,7 @@ function Format-V2FullStatusHtml {
                 $nbeNote = if ($expStr -eq "Active") { "${tStr}M active" } else { "${tStr}M active until $expStr" }
                 $nbePart = "NBE: $nbeNote"
                 if ($inStock -and $null -ne $price -and $price -ge 30000) {
-                    $financed = [Math]::Min($price, 30000.0)
+                    $financed = [Math]::Min($price, 50000.0)
                     $cashDown = [Math]::Max(0, [int][Math]::Round($price - $financed))
                     $offered = @($nb.Tenures -split "," | ForEach-Object { [int]$_.Trim() })
                     foreach ($tenure in @(24, 18, 12)) {
@@ -636,7 +674,8 @@ function Format-V2FullStatusHtml {
                             $monthly = $mNum.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
                             $eachStr = ([Math]::Round($mNum / 2.0)).ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
                             $cashStr = $cashDown.ToString("N0", [System.Globalization.CultureInfo]::InvariantCulture)
-                            $mText = "$(Escape-HtmlText $label) — $(Escape-HtmlText $monthly) EGP/mo ($(Escape-HtmlText $eachStr) each) on 30K NBE + $(Escape-HtmlText $cashStr) cash (${tenure}M)"
+                            $cashPart = if ($cashDown -gt 0) { " + $(Escape-HtmlText $cashStr) cash" } else { " (0 cash)" }
+                            $mText = "$(Escape-HtmlText $label)$(Escape-HtmlText $edBadge) — $(Escape-HtmlText $monthly) EGP/mo ($(Escape-HtmlText $eachStr) each) on 50K NBE${cashPart} (${tenure}M)"
                             if ($storeUrl) {
                                 $matches.Add("<a href=`"$(Escape-HtmlText $storeUrl)`">$mText</a> ✅")
                             } else {
@@ -650,8 +689,12 @@ function Format-V2FullStatusHtml {
                 $tStr = ($nbeNqMap[$k].Tenures -split ",") -join "/"
                 $nbePart = "NBE: ${tStr}M only"
             }
-            $lines.Add("<i>($(Escape-HtmlText $nbePart) | $(Escape-HtmlText $qPart))</i>")
-        } else {
+            if ($qnbOn) {
+                $lines.Add("<i>($(Escape-HtmlText $nbePart) | $(Escape-HtmlText $qPart))</i>")
+            } else {
+                $lines.Add("<i>($(Escape-HtmlText $nbePart))</i>")
+            }
+        } elseif ($qnbOn) {
             $lines.Add("<i>($(Escape-HtmlText $qPart))</i>")
         }
     }

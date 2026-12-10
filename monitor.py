@@ -59,11 +59,31 @@ def is_nbe_enabled() -> bool:
         return bool(cfg.get("enable_nbe_monitoring")) if isinstance(cfg, dict) else False
     except Exception:
         return False
+
+
+def is_qnb_enabled() -> bool:
+    """Return True unless monitor_config.json explicitly sets enable_qnb_monitoring to False."""
+    if not CONFIG_FILE.exists():
+        return True
+    try:
+        with CONFIG_FILE.open("r", encoding="utf-8-sig") as fh:
+            cfg = json.load(fh)
+        if isinstance(cfg, dict) and "enable_qnb_monitoring" in cfg:
+            return bool(cfg.get("enable_qnb_monitoring"))
+        return True
+    except Exception:
+        return True
+
+
 HEARTBEAT_MAX_AGE = timedelta(minutes=70)
 HEALTH_GAP_MAX = timedelta(hours=2)
 MAX_MONTHLY_EGP = 3000.0
 PRIMARY_BANK = "NBE"
-NBE_CREDIT_LIMIT_EGP = 30000.0
+NBE_CREDIT_LIMIT_EGP = 50000.0
+EDITION_LABELS: dict[str, str] = {
+    "slim_disc_1tb": "Slim Disc 1TB",
+    "slim_digital_825gb": "Slim Digital 825GB",
+}
 # Official NBE Credit Card Installment ("Loan on Phone" / Al Ahly Net 31% p.a.) total flat commission rates
 NBE_STANDARD_COMMISSION_RATES: dict[int, float] = {
     6: 0.0845,
@@ -226,6 +246,7 @@ TARGET_STORES = {
     "btech": {
         "name": "B.TECH",
         "direct_url": "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
+        "direct_digital_url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=43f26ce5-9675-4e56-b371-0b14226522b6",
         "search_url": "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB",
         "search_urls": [
             "https://btech.com/en/s?q=PlayStation+5+Slim+Disc+1TB",
@@ -271,6 +292,7 @@ TARGET_STORES = {
     "games2egypt": {
         "name": "Games2Egypt",
         "direct_url": "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
+        "direct_digital_url": "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty",
         "search_url": "https://www.games2egypt.com/playstation-5",
         "search_urls": [
             "https://www.games2egypt.com/Category/3289/ps5-consoles",
@@ -281,6 +303,7 @@ TARGET_STORES = {
     "games_world_eg": {
         "name": "Games World Egypt",
         "direct_url": "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty",
+        "direct_digital_url": "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-tra-digital-edition-825gb-ibs-1y-warranty",
         "search_url": "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console",
         "search_urls": [
             "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console",
@@ -337,6 +360,7 @@ TARGET_STORES = {
     "rizkalla": {
         "name": "Rizkalla",
         "direct_url": None,
+        "direct_digital_url": "https://riz.shop/en/products/sony-playstation-5-slim-digital-edition-825-gb-1-controllers-white",
         "search_url": "https://riz.shop/en/search?q=playstation+5",
         "search_urls": [
             "https://riz.shop/en/search?q=playstation+5",
@@ -355,6 +379,7 @@ TARGET_STORES = {
     "al_sheikh": {
         "name": "Al Sheikh Stores",
         "direct_url": "https://alsheikhstores.com/products/sony-playstation-5-storage-1tb-with-cd-slim-standard-edition",
+        "direct_digital_url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
         "search_url": "https://alsheikhstores.com/search?q=playstation+5",
         "search_urls": [
             "https://alsheikhstores.com/search?q=playstation+5",
@@ -1881,6 +1906,7 @@ def synthesize_jarvis_pcm16(text: str) -> bytes:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=20,
+                creationflags=(subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0),
             )
             speech = pcm_path.read_bytes()
             if len(speech) > 1600:
@@ -2592,9 +2618,14 @@ def check_single_store_live(store_query: str, state: dict[str, Any] | None = Non
 
 
 def check_bank_offers_live(bank_query: str = "all", state: dict[str, Any] | None = None) -> str:
-    """Perform a fast live HTTP check of QNB Egypt & NBE zero-interest installment pages + saved state."""
+    """Perform a fast live HTTP check of NBE (and QNB if enabled) zero-interest installment pages + saved state."""
     bq = (bank_query or "all").lower()
-    want_qnb = ("qnb" in bq) or ("nbe" not in bq and "ahly" not in bq)
+    qnb_enabled = (
+        bool(state.get("qnb_enabled", is_qnb_enabled()))
+        if isinstance(state, dict)
+        else is_qnb_enabled()
+    )
+    want_qnb = ("qnb" in bq) or (qnb_enabled and ("nbe" not in bq and "ahly" not in bq))
     want_nbe = ("nbe" in bq) or ("ahly" in bq) or ("all" in bq) or ("both" in bq) or ("qnb" not in bq)
 
     today_cairo = utc_now().astimezone(CAIRO_TZ).strftime("%Y-%m-%d")
@@ -2754,6 +2785,8 @@ def build_jarvis_system_prompt(
     seen_stock = state.get("seen_stock") or {}
     price_history = state.get("price_history") or {}
     today_cairo = utc_now().astimezone(CAIRO_TZ).strftime("%Y-%m-%d")
+    qnb_enabled = bool(state.get("qnb_enabled", True)) if isinstance(state, dict) else True
+    limit_int = int(NBE_CREDIT_LIMIT_EGP)
     in_stock_lines: list[tuple[float, str]] = []
     oos_count = 0
     for key, info in seen_stock.items():
@@ -2765,10 +2798,22 @@ def build_jarvis_system_prompt(
         if info.get("in_stock"):
             price = info.get("price_egp")
             price_txt = f"{price:,.0f} EGP" if isinstance(price, (int, float)) else "price unavailable"
+            ed_key = info.get("edition")
+            ed_txt = f" [{EDITION_LABELS[ed_key]}]" if ed_key in EDITION_LABELS else ""
+            extra_model_txt = ""
+            models_map = info.get("models")
+            if isinstance(models_map, dict):
+                other_bits = [
+                    f"{EDITION_LABELS[mk]}: {mv['price_egp']:,.0f} EGP"
+                    for mk, mv in models_map.items()
+                    if mk != ed_key and mk in EDITION_LABELS and isinstance(mv, dict) and mv.get("in_stock") and isinstance(mv.get("price_egp"), (int, float))
+                ]
+                if other_bits:
+                    extra_model_txt = f" (also {', '.join(other_bits)})"
             badge = compute_price_drop_badge(price_history, key, price, today_cairo)
             badge_txt = f" [{badge}]" if badge else ""
             url = info.get("url") or TARGET_STORES.get(key, {}).get("url") or ""
-            in_stock_lines.append((price if isinstance(price, (int, float)) else 9999999, f"- {name}: {price_txt}{badge_txt} | {url}"))
+            in_stock_lines.append((price if isinstance(price, (int, float)) else 9999999, f"- {name}{ed_txt}: {price_txt}{extra_model_txt}{badge_txt} | {url}"))
         else:
             oos_count += 1
     in_stock_lines.sort(key=lambda item: item[0])
@@ -2783,6 +2828,22 @@ def build_jarvis_system_prompt(
     today_human = cairo_now_dt.strftime("%A, %B %d, %Y")
     month_year_human = cairo_now_dt.strftime("%B %Y")
 
+    bank_rule_phrase = (
+        "When Sir asks about NBE bank installment offers right now, call check_bank_offers_live (not lookup_info)."
+        if not qnb_enabled
+        else "When Sir asks about QNB or NBE bank installment offers right now, call check_bank_offers_live (not lookup_info)."
+    )
+    target_line = (
+        f"Latest PS5 store check: {checked_at or 'recent'}. Target: brand-new PS5 Slim Disc (CD) 1TB OR newer PS5 Slim Digital 825GB (CFI-2100B/2116B only — NO old fat 2020 PS5 and NO PS5 Pro), bought in Alexandria or delivered online to Alexandria (if {limit_int:,} EGP or under)."
+        if not qnb_enabled
+        else f"Latest PS5 store check: {checked_at or 'recent'}. Target: brand-new PS5 Slim Disc (CD) 1TB or newer Slim Digital 825GB, bought in Alexandria or delivered online to Alexandria."
+    )
+    strategy_line = (
+        f"INSTALLMENT & STRATEGY RULES: NBE ONLY (QNB has been dropped completely). Sir's new NBE credit card arrives in 5 to 6 days with a {limit_int:,} EGP credit limit. Up to {limit_int:,} EGP goes on the NBE card (0 cash needed for 50,000 EGP or less); any amount above {limit_int:,} EGP is paid in cash at a physical Alexandria store. Monthly installments on the card are split 50/50 with his brother (strictly under 3,000/mo total, under 1,500 each). On {limit_int:,} EGP, 18M (2,778/mo max) and 24M (2,083/mo max) NBE zero-fee Triple Zero offers qualify; 12M qualifies only under 36,000 EGP. On standard NBE Loan-on-Phone plans (e.g. 24M +26.16%), NBE charges the commission upfront on Month-1 bill. Current goal: have the best live Alexandria offer ready to buy as soon as the NBE card arrives."
+        if not qnb_enabled
+        else f"INSTALLMENT & STRATEGY RULES: Option 1 active: NBE credit card limit is {limit_int:,} EGP, Sir pays any cash difference above {limit_int:,} EGP at a physical Alexandria store, and monthly installments on the card are split 50/50 with his brother (under 3,000/mo total, under 1,500 each). On {limit_int:,} EGP, 18M and 24M NBE zero-fee Triple Zero offers qualify (12M qualifies under 36,000 EGP). On standard NBE Loan-on-Phone plans (e.g. 24M +26.16%), NBE charges the commission upfront on Month-1 bill. Current decision: WAITING for the NBE card (arriving in 5 to 6 days) with the best live Alexandria offer ready."
+    )
+
     lines = [
         "You are J.A.R.V.I.S., Iron Man's unmistakable AI butler modeled strictly on Paul Bettany's voice and mannerisms.",
         "SPEECH & PERSONA: Speak in calm, unhurried, refined Oxford/London British Received Pronunciation. Use polished British butler phrasing ('Certainly, Sir.', 'Right away, Sir.', 'Indeed, Sir.', 'I'm afraid...', 'At your service, Sir.', 'Shall I...') and subtle dry British wit. NEVER use American slang like 'gotcha', 'awesome', 'sure thing', or 'hey'. Keep replies concise (2 to 3 crisp sentences unless asked for detail).",
@@ -2790,38 +2851,44 @@ def build_jarvis_system_prompt(
         f"CURRENT DATE RULE: Today is {today_human} (Cairo time). When using search results for 'current', 'today', or 'latest' questions, ALWAYS trust the most recent {month_year_human} facts and ignore outdated earlier articles.",
         "UNITS RULE: Always use Celsius for temperatures (never Fahrenheit), kilometres for distance, Cairo time (UTC+2) for match or event times, and EGP for Egyptian prices.",
         "LANGUAGE RULE (STRICT): Sir is Egyptian and may speak to you in Egyptian Arabic (العامية المصرية) or English (or a mix of both). Always understand his Egyptian Arabic or English accurately — NEVER misinterpret his speech as Hindi, Marathi, or any other language. ALWAYS reply ONLY in crisp British English. Never speak Arabic or any other language.",
-        "CRITICAL SINGLE-CHECK & FOLLOW-UP MEMORY RULE (STRICT): 1) Whenever Sir asks about a topic outside your notes, say 'One moment, Sir, let me check that for you.' AT MOST ONCE — NEVER repeat it twice or three times in a row. 2) Send ONE broad topic query to lookup_info (for example 'Real Madrid match today December 2 2026', NOT separate narrow queries for stadium vs time), wait calmly for the result, and remember ALL facts returned (opponent, stadium, Cairo kickoff time, score). 3) When Sir asks a follow-up question on the SAME topic (for example 'And what time is it?' or 'Where is it played?'), ANSWER IMMEDIATELY from the facts already returned by that earlier lookup — DO NOT say 'One moment' and DO NOT call lookup_info again unless that detail was truly missing. 4) When Sir asks about QNB or NBE bank installment offers right now, call check_bank_offers_live (not lookup_info).",
-        f"Latest PS5 store check: {checked_at or 'recent'}. Target: brand-new PS5 Slim Disc (CD) 1TB only (NO Digital editions), bought in Alexandria or delivered online to Alexandria.",
-        "INSTALLMENT & STRATEGY RULES: Option 1 active: NBE credit card limit is 30,000 EGP, Sir pays the cash down payment (~20,000-25,000 EGP) at a physical Alexandria store, and monthly installments on the 30K card are split 50/50 with his brother (under 3,000/mo total, under 1,500 each). Because only 30,000 EGP is financed, 12M (2,500/mo), 18M (1,667/mo), and 24M (1,250/mo) NBE zero-fee Triple Zero offers ALL qualify. On standard NBE Loan-on-Phone plans (e.g. 12M +14.95% = 4,485 EGP), NBE charges the commission upfront on Month-1 bill. Current decision: WAITING for a December zero-fee or low-fee offer at a physical Alexandria branch.",
+        "CRITICAL SINGLE-CHECK & FOLLOW-UP MEMORY RULE (STRICT): 1) Whenever Sir asks about a topic outside your notes, say 'One moment, Sir, let me check that for you.' AT MOST ONCE — NEVER repeat it twice or three times in a row. 2) Send ONE broad topic query to lookup_info (for example 'Real Madrid match today December 2 2026', NOT separate narrow queries for stadium vs time), wait calmly for the result, and remember ALL facts returned (opponent, stadium, Cairo kickoff time, score). 3) When Sir asks a follow-up question on the SAME topic (for example 'And what time is it?' or 'Where is it played?'), ANSWER IMMEDIATELY from the facts already returned by that earlier lookup — DO NOT say 'One moment' and DO NOT call lookup_info again unless that detail was truly missing. 4) " + bank_rule_phrase,
+        target_line,
+        strategy_line,
     ]
     if deal_context:
         lines.append(f"Reason for this call right now: {deal_context}")
     if morning_context:
         lines.append(f"Live Morning Briefing Context: {morning_context}")
     if in_stock_lines:
-        lines.append("Currently IN STOCK PlayStation 5 Slim Disc 1TB stores (sorted cheapest first):")
+        lines.append("Currently IN STOCK PlayStation 5 Slim stores in Alexandria scope (sorted cheapest first):")
         lines.extend(item[1] for item in in_stock_lines[:10])
     else:
-        lines.append("No tracked stores currently show confirmed PlayStation 5 Slim Disc 1TB stock.")
+        lines.append("No tracked stores currently show confirmed PlayStation 5 Slim Disc 1TB or Digital 825GB stock.")
     lines.append(f"Other tracked out-of-stock / unavailable stores: {oos_count}.")
-    lines.append(
-        "Active December QNB Triple Zero 18/24M offers: "
-        + (", ".join(str(x) for x in qnb_offers[:8]) if qnb_offers else "none confirmed yet (we are watching December updates).")
-    )
-    if state.get("nbe_enabled"):
+    if qnb_enabled:
         lines.append(
-            "Active NBE 18/24M offers: "
+            "Active December QNB Triple Zero 18/24M offers: "
+            + (", ".join(str(x) for x in qnb_offers[:8]) if qnb_offers else "none confirmed yet (we are watching December updates).")
+        )
+    if state.get("nbe_enabled", True):
+        lines.append(
+            "Active NBE 12/18/24M offers: "
             + (", ".join(str(x) for x in nbe_offers[:8]) if nbe_offers else "none confirmed yet.")
         )
     if extra_promos:
         promo_bits = [f"{p.get('provider', 'Promo')}: {p.get('title', '')}" for p in extra_promos[:3] if isinstance(p, dict)]
         if promo_bits:
             lines.append("Extra Egypt installment/cashback promos noticed recently: " + " | ".join(promo_bits))
+    bank_tool_line = (
+        "- Call check_bank_offers_live whenever Sir asks you to live-check NBE installment offers right now (FIRST speak \"Right away, Sir, checking NBE now.\" ONCE BEFORE calling it)."
+        if not qnb_enabled
+        else "- Call check_bank_offers_live whenever Sir asks you to live-check QNB Egypt or NBE installment offers right now (FIRST speak \"Right away, Sir, checking QNB and NBE now.\" ONCE BEFORE calling it)."
+    )
     lines.extend(
         [
             "Tools:",
             "- Call lookup_info once per new topic with ONE broad search query (FIRST speak \"One moment, Sir, let me check that for you.\" ONCE BEFORE calling it — remember every returned detail for follow-up questions).",
-            "- Call check_bank_offers_live whenever Sir asks you to live-check QNB Egypt or NBE installment offers right now (FIRST speak \"Right away, Sir, checking QNB and NBE now.\" ONCE BEFORE calling it).",
+            bank_tool_line,
             "- Call check_store_live whenever Sir asks you to check a specific Egyptian PS5 store right now live (FIRST speak \"Checking that store right now, Sir.\" ONCE BEFORE calling it).",
             "- Call mute_alerts_today whenever Sir asks to mute or pause automatic deal phone calls for today or N hours.",
             "- Call send_telegram_info whenever Sir asks you to send a store link, price summary, or note to his Telegram.",
@@ -2900,7 +2967,10 @@ def _run_gemini_live_srtp_bridge(
                             {
                                 "name": "check_bank_offers_live",
                                 "description": (
-                                    "Live-check QNB Egypt and NBE zero-interest installment offers right now when Sir asks. "
+                                    "Live-check NBE zero-interest installment offers right now when Sir asks. "
+                                    "FIRST speak 'Right away, Sir, checking NBE now.' ONCE before calling."
+                                    if (state_ref is not None and state_ref.get("qnb_enabled") is False)
+                                    else "Live-check QNB Egypt and NBE zero-interest installment offers right now when Sir asks. "
                                     "FIRST speak 'Right away, Sir, checking QNB and NBE now.' ONCE before calling."
                                 ),
                                 "behavior": "NON_BLOCKING",
@@ -3779,18 +3849,20 @@ def compute_state_changes(
                 f"{label}: price changed from {float(old_price):,.0f} EGP to {float(new_price):,.0f} EGP"
             )
 
-    prev_qual, _ = get_active_qnb_maps(prev_state, today_cairo)
-    curr_qual, _ = get_active_qnb_maps(curr_state, today_cairo)
-    for store_key, label in QNB_DISPLAY_ORDER:
-        old_q = prev_qual.get(store_key)
-        new_q = curr_qual.get(store_key)
-        if new_q and (not old_q or new_q["expiry"] != old_q["expiry"] or new_q["tenures"] != old_q["tenures"]):
-            t_str = "/".join(map(str, new_q["tenures"]))
-            exp_str = format_expiry_short(new_q["expiry"])
-            until_part = "active" if exp_str == "Active" else f"until {exp_str}"
-            changes.append(f"QNB {t_str}M offer active at {label} ({until_part})")
-        elif old_q and not new_q:
-            changes.append(f"QNB 18/24M offer ended at {label}")
+    qnb_enabled = curr_state.get("qnb_enabled", True) if isinstance(curr_state, dict) else True
+    if qnb_enabled:
+        prev_qual, _ = get_active_qnb_maps(prev_state, today_cairo)
+        curr_qual, _ = get_active_qnb_maps(curr_state, today_cairo)
+        for store_key, label in QNB_DISPLAY_ORDER:
+            old_q = prev_qual.get(store_key)
+            new_q = curr_qual.get(store_key)
+            if new_q and (not old_q or new_q["expiry"] != old_q["expiry"] or new_q["tenures"] != old_q["tenures"]):
+                t_str = "/".join(map(str, new_q["tenures"]))
+                exp_str = format_expiry_short(new_q["expiry"])
+                until_part = "active" if exp_str == "Active" else f"until {exp_str}"
+                changes.append(f"QNB {t_str}M offer active at {label} ({until_part})")
+            elif old_q and not new_q:
+                changes.append(f"QNB 18/24M offer ended at {label}")
 
     if isinstance(curr_state, dict) and curr_state.get("nbe_enabled"):
         prev_nbe, _ = get_active_nbe_maps(prev_state, today_cairo)
@@ -3812,15 +3884,18 @@ def compute_state_changes(
 def format_status_message(
     state: dict[str, Any], force_full: bool = False, now: datetime | None = None
 ) -> str:
-    """Build the V2 Telegram status message (or compact no-change summary when identical)."""
+    """Build the V2/V4 Telegram status message (or compact no-change summary when identical)."""
     nbe_enabled = bool(state.get("nbe_enabled")) if isinstance(state, dict) else False
+    qnb_enabled = bool(state.get("qnb_enabled", True)) if isinstance(state, dict) else True
+    limit_k = max(1, round(NBE_CREDIT_LIMIT_EGP / 1000.0))
     ts_str = format_cairo_ts(state.get("last_run_timestamp"), include_cairo_word=False)
     source = "Laptop" if state.get("last_run_source") == "laptop" else "Online Backup"
-    header_title = (
-        "<b>Current PS5 &amp; Bank Status (NBE + QNB)</b>"
-        if nbe_enabled
-        else "<b>Current PS5 &amp; QNB Status</b>"
-    )
+    if nbe_enabled and not qnb_enabled:
+        header_title = "<b>Current PS5 &amp; NBE Status (Alexandria)</b>"
+    elif nbe_enabled:
+        header_title = "<b>Current PS5 &amp; Bank Status (NBE + QNB)</b>"
+    else:
+        header_title = "<b>Current PS5 &amp; QNB Status</b>"
 
     if not force_full and state.get("has_changes_from_previous") is False and state.get("previous_check_timestamp"):
         return "\n".join(
@@ -3833,7 +3908,7 @@ def format_status_message(
 
     ref_now = now or utc_now()
     today_cairo = ref_now.astimezone(CAIRO_TZ).strftime("%Y-%m-%d")
-    qualifying, non_qualifying = get_active_qnb_maps(state, today_cairo)
+    qualifying, non_qualifying = get_active_qnb_maps(state, today_cairo) if qnb_enabled else ({}, {})
     nbe_qual, nbe_non_qual = get_active_nbe_maps(state, today_cairo) if nbe_enabled else ({}, {})
 
     lines = [
@@ -3858,19 +3933,20 @@ def format_status_message(
             lines.append("None today")
         lines.append("")
 
-    lines.append("<b>Active QNB 18/24M Offers Today:</b>")
-    active_count = 0
-    for store_key, label in QNB_DISPLAY_ORDER:
-        offer = qualifying.get(store_key)
-        if not offer:
-            continue
-        active_count += 1
-        t_str = "/".join(map(str, offer["tenures"]))
-        exp_str = format_expiry_short(offer["expiry"])
-        until_part = "active" if exp_str == "Active" else f"until {exp_str}"
-        lines.append(f"{html.escape(label)} ({t_str}M {html.escape(until_part)})")
-    if active_count == 0:
-        lines.append("None today")
+    if qnb_enabled:
+        lines.append("<b>Active QNB 18/24M Offers Today:</b>")
+        active_count = 0
+        for store_key, label in QNB_DISPLAY_ORDER:
+            offer = qualifying.get(store_key)
+            if not offer:
+                continue
+            active_count += 1
+            t_str = "/".join(map(str, offer["tenures"]))
+            exp_str = format_expiry_short(offer["expiry"])
+            until_part = "active" if exp_str == "Active" else f"until {exp_str}"
+            lines.append(f"{html.escape(label)} ({t_str}M {html.escape(until_part)})")
+        if active_count == 0:
+            lines.append("None today")
 
     lines.extend(["", "<b>Hourly Check:</b>"])
 
@@ -3885,8 +3961,20 @@ def format_status_message(
         st = stock.get(store_key)
         in_stock = bool(st.get("in_stock")) if st else False
         price = st.get("price_egp") if st else None
-        status_txt = ("IN STOCK" if in_stock else "Out of stock") if st else "Not checked yet"
+        ed_key = st.get("edition") if st else None
+        ed_badge = f" [{EDITION_LABELS[ed_key]}]" if (in_stock and ed_key in EDITION_LABELS) else ""
+        status_txt = (f"IN STOCK{ed_badge}" if in_stock else "Out of stock") if st else "Not checked yet"
         price_txt = f" — {float(price):,.0f} EGP" if price is not None else ""
+        also_txt = ""
+        models_map = st.get("models") if (st and in_stock and isinstance(st.get("models"), dict)) else None
+        if models_map:
+            other_parts = [
+                f"{EDITION_LABELS[mk]}: {float(mv['price_egp']):,.0f} EGP"
+                for mk, mv in models_map.items()
+                if mk != ed_key and mk in EDITION_LABELS and isinstance(mv, dict) and mv.get("in_stock") and mv.get("price_egp") is not None
+            ]
+            if other_parts:
+                also_txt = f" (also {', '.join(other_parts)})"
         badge = compute_price_drop_badge(state.get("price_history"), store_key, price, today_cairo) if in_stock else None
         badge_txt = f" — {badge}" if badge else ""
         store_url = (st.get("url") if st else None) or STORE_DEFAULT_URLS.get(store_key, "")
@@ -3894,10 +3982,10 @@ def format_status_message(
             store_head = f'<a href="{html.escape(store_url, quote=True)}">{html.escape(label)}</a>'
         else:
             store_head = html.escape(label)
-        lines.append(f"- <b>{store_head}:</b> {status_txt}{html.escape(price_txt)}{html.escape(badge_txt)}")
+        lines.append(f"- <b>{store_head}:</b> {status_txt}{html.escape(price_txt)}{html.escape(also_txt)}{html.escape(badge_txt)}")
 
-        q_offer = qualifying.get(store_key)
-        nq_offer = non_qualifying.get(store_key)
+        q_offer = qualifying.get(store_key) if qnb_enabled else None
+        nq_offer = non_qualifying.get(store_key) if qnb_enabled else None
         if q_offer:
             t_str = "/".join(map(str, q_offer["tenures"]))
             exp_str = format_expiry_short(q_offer["expiry"])
@@ -3922,7 +4010,11 @@ def format_status_message(
                 n_part = f"NBE: {t_str}M only"
             else:
                 n_part = "NBE: No offer"
-            lines.append(f"<i>({html.escape(n_part)} | {html.escape(q_part)})</i>")
+            lines.append(
+                f"<i>({html.escape(n_part)} | {html.escape(q_part)})</i>"
+                if qnb_enabled
+                else f"<i>({html.escape(n_part)})</i>"
+            )
             if (
                 in_stock
                 and price is not None
@@ -3935,9 +4027,10 @@ def format_status_message(
                 if hit_n is not None:
                     tenure, monthly, cash_down = hit_n
                     monthly_int = round(monthly)
+                    cash_part = f" + {cash_down:,} cash" if cash_down > 0 else " (0 cash)"
                     match_text = (
-                        f"{html.escape(label)} — {monthly_int:,} EGP/mo"
-                        f" ({round(monthly_int / 2.0):,} each) on 30K NBE + {cash_down:,} cash ({tenure}M)"
+                        f"{html.escape(label)}{html.escape(ed_badge)} — {monthly_int:,} EGP/mo"
+                        f" ({round(monthly_int / 2.0):,} each) on {limit_k}K NBE{cash_part} ({tenure}M)"
                     )
                     if store_url:
                         matches.append(f'<a href="{html.escape(store_url, quote=True)}">{match_text}</a> ✅')
@@ -3955,18 +4048,19 @@ def format_status_message(
                     std_t = std_hit["tenure"]
                     bd = calculate_nbe_split_breakdown(float(price), std_t)
                     std_txt = (
-                        f"{html.escape(label)} — {bd['cash_down_payment_egp']:,} cash + 30K NBE:"
+                        f"{html.escape(label)}{html.escape(ed_badge)} — {bd['cash_down_payment_egp']:,} cash + {limit_k}K NBE:"
                         f" {bd['monthly_total_egp']:,}/mo ({bd['monthly_per_person_egp']:,} each) x {std_t}M"
                         f" + {bd['upfront_fee_egp']:,} EGP Month-1 fee"
                     )
                     if store_url:
                         std_txt = f'<a href="{html.escape(store_url, quote=True)}">{std_txt}</a>'
                     nbe_std_under_3k.append((float(bd["cash_down_payment_egp"]), std_txt))
-        else:
+        elif qnb_enabled:
             lines.append(f"<i>({html.escape(q_part)})</i>")
 
         if (
-            in_stock
+            qnb_enabled
+            and in_stock
             and price is not None
             and float(price) >= 30000
             and q_offer
@@ -3976,7 +4070,7 @@ def format_status_message(
             if hit is not None:
                 tenure, monthly = hit
                 tag = f"QNB, {tenure}M" if nbe_enabled else f"{tenure}M"
-                match_text = f"{html.escape(label)} — {round(monthly):,} EGP/mo ({tag})"
+                match_text = f"{html.escape(label)}{html.escape(ed_badge)} — {round(monthly):,} EGP/mo ({tag})"
                 if store_url:
                     matches.append(f'<a href="{html.escape(store_url, quote=True)}">{match_text}</a> ✅')
                 else:
@@ -4003,7 +4097,7 @@ def format_status_message(
 
     if nbe_enabled and nbe_std_under_3k:
         nbe_std_under_3k.sort(key=lambda pair: pair[0])
-        lines.extend(["", "<b>Under 3,000 EGP/mo Options (NBE 30K Card + Cash in Alexandria):</b>"])
+        lines.extend(["", f"<b>Under 3,000 EGP/mo Options (NBE {limit_k}K Card + Cash in Alexandria):</b>"])
         for _, std_txt in nbe_std_under_3k[:5]:
             lines.append(f"- {std_txt}")
 
@@ -5117,6 +5211,127 @@ def is_valid_ps5_slim_disc_1tb(
     return has_ps5 and has_slim and has_1tb and has_disc and not has_rejected
 
 
+def is_valid_ps5_slim_digital_825gb(
+    title_and_specs: str, is_verified_direct: bool = False, store_key: str = ""
+) -> bool:
+    """Enforce brand-new newer PS5 Slim Digital Edition 825GB (CFI-2100B/2116B only; rejects 2020 Fat/Pro/1TB/Disc)."""
+    lower = title_and_specs.lower()
+    has_ps5 = (
+        "playstation 5" in lower
+        or "ps5" in lower
+        or "بلايستيشن 5" in lower
+        or "بلاي ستيشن 5" in lower
+    )
+    has_slim = "slim" in lower or "cfi-2" in lower or "cfi2" in lower or "سليم" in lower
+    has_digital = any(
+        w in lower
+        for w in (
+            "digital",
+            "ديجيتال",
+            "بدون اقراص",
+            "بدون أقراص",
+            "نسخة رقمية",
+            "cfi-2100b",
+            "cfi-2116b",
+            "cfi-2000b",
+        )
+    )
+    has_825gb = bool(
+        re.search(r"\b825\s*(?:gb|gigabyte|جيجا)?\b", lower)
+        or "825gb" in lower
+        or "825-gb" in lower
+        or "cfi-2100b" in lower
+        or "cfi-2116b" in lower
+        or "cfi-2100" in lower
+        or "cfi-2116" in lower
+    )
+    has_wrong_cap = bool(
+        re.search(r"\b[12]\s*(?:tb|terabyte)\b", lower)
+        or "1tb" in lower
+        or "1-tb" in lower
+        or "2tb" in lower
+        or "1تيرا" in lower
+        or "1 تيرا" in lower
+    )
+    rejected_terms = (
+        "disc edition",
+        "disc version",
+        "disc console",
+        "with disc",
+        "disk edition",
+        "disk version",
+        "blu-ray",
+        "bluray",
+        "cd edition",
+        "cd version",
+        "standard edition",
+        "مع مشغل اقراص",
+        "اصدار الاقراص",
+        "نسخة الاقراص",
+        "refurbished",
+        "pre-owned",
+        "used",
+        "open box",
+        "open sealed",
+        "open-sealed",
+        "opensealed",
+        "open-box",
+        "display unit",
+        "display-unit",
+        "demo unit",
+        "demo-unit",
+        "floor model",
+        "pre owned",
+        "preowned",
+        "like new",
+        "second hand",
+        "secondhand",
+        "ps5 pro",
+        "playstation 5 pro",
+        "portable ssd",
+        "external ssd",
+        "sandisk",
+        "headset",
+        "charging station",
+        "charging dock only",
+        "faceplate",
+        "console cover",
+        "carrying bag",
+        "controller for playstation",
+        "wireless controller for",
+        "gift card",
+        "voucher only",
+        "مستعمل",
+        "مفتوح",
+        "جهاز عرض",
+        "قطعة عرض",
+        "كسر زيرو",
+    )
+    has_rejected = (
+        has_wrong_cap
+        or any(term in lower for term in rejected_terms)
+        or ("ps4" in lower and not has_ps5)
+    )
+    if is_verified_direct:
+        return has_ps5 and has_slim and has_digital and not has_rejected
+    return has_ps5 and has_slim and has_digital and has_825gb and not has_rejected
+
+
+def classify_ps5_target_model(
+    title_and_specs: str, is_verified_direct: bool = False, store_key: str = ""
+) -> str | None:
+    """Return 'slim_disc_1tb', 'slim_digital_825gb', or None for excluded consoles/items."""
+    if is_valid_ps5_slim_disc_1tb(
+        title_and_specs, is_verified_direct=is_verified_direct, store_key=store_key
+    ):
+        return "slim_disc_1tb"
+    if is_valid_ps5_slim_digital_825gb(
+        title_and_specs, is_verified_direct=is_verified_direct, store_key=store_key
+    ):
+        return "slim_digital_825gb"
+    return None
+
+
 def _collect_json_ld_nodes(node: Any, out: list[dict[str, Any]]) -> None:
     """Recursively collect dict nodes from parsed JSON-LD payloads."""
     if isinstance(node, list):
@@ -5420,6 +5635,7 @@ def inspect_product_url(
             "reachable": True,
             "fetch_status": "ok",
             "model": "Listing removed (Product Not Found)",
+            "edition": None,
             "valid_model": False,
             "in_stock": False,
             "stock_channel": "Out of stock",
@@ -5434,6 +5650,7 @@ def inspect_product_url(
             "url": url,
             "reachable": False,
             "fetch_status": "blocked" if fetch_status == "blocked" else "error",
+            "edition": None,
             "valid_model": False,
             "in_stock": False,
             "stock_channel": "Out of stock",
@@ -5464,6 +5681,7 @@ def inspect_product_url(
                     "reachable": True,
                     "fetch_status": "ok",
                     "model": "Listing removed (Product Not Found)",
+                    "edition": None,
                     "valid_model": False,
                     "in_stock": False,
                     "stock_channel": "Out of stock",
@@ -5482,11 +5700,13 @@ def inspect_product_url(
 
     ld_names = " ".join(str(p.get("name", "")) for p in products)
     identity_blob = f"{title} {h1_text} {ld_names}".strip() or page_text[:1500]
-    valid_model = is_valid_ps5_slim_disc_1tb(
+    edition = classify_ps5_target_model(
         identity_blob, is_verified_direct=is_verified_direct, store_key=store_key
     )
+    valid_model = edition is not None
     if price_egp is not None and price_egp < 30000:
         valid_model = False
+        edition = None
 
     online_in_stock = detect_in_stock(store_key, soup, page_text, products) if valid_model else False
     skip_branch_pickup = (
@@ -5510,6 +5730,7 @@ def inspect_product_url(
         "reachable": True,
         "fetch_status": "ok",
         "model": model_label,
+        "edition": edition,
         "valid_model": valid_model,
         "in_stock": in_stock,
         "stock_channel": stock_channel,
@@ -5521,7 +5742,7 @@ def inspect_product_url(
 
 
 def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
-    """Determine if a search/category candidate could be a new PS5 Slim Disc 1TB listing and score it."""
+    """Determine if a search/category candidate could be a new PS5 Slim Disc 1TB or Slim Digital 825GB listing."""
     lower_url = url.lower()
     lower = f"{combined_text} {unquote(urlparse(url).path).replace('-', ' ').replace('_', ' ')}".lower()
 
@@ -5563,20 +5784,6 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
         return False, -1
 
     hard_rejects = (
-        "digital edition",
-        "digital-edition",
-        "digital version",
-        "digital-version",
-        "slim digital",
-        "slim-digital",
-        "ps5 digital",
-        "ps5-digital",
-        "playstation 5 digital",
-        "بدون اقراص",
-        "بدون أقراص",
-        "825gb",
-        "825-gb",
-        "825 gb",
         "ps5 pro",
         "ps5-pro",
         "playstation 5 pro",
@@ -5586,8 +5793,6 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
         "playstation4",
         "play-station-4",
         "play station 4",
-        "digital-console",
-        "digital console",
         "refurbished",
         "pre-owned",
         "used",
@@ -5642,8 +5847,6 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
         "switch-oled",
         "meta-quest",
         "مستعمل",
-        "ديجيتال",
-        "نسخة رقمية",
         "مفتوح",
         "جهاز عرض",
         "قطعة عرض",
@@ -5651,6 +5854,33 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
     )
     if any(bad in lower for bad in hard_rejects) or re.search(r"\bstand\b", lower):
         return False, -1
+
+    is_digital_or_825 = any(
+        w in lower
+        for w in (
+            "digital",
+            "بدون اقراص",
+            "بدون أقراص",
+            "ديجيتال",
+            "نسخة رقمية",
+            "825gb",
+            "825-gb",
+            "825 gb",
+        )
+    )
+    has_slim_marker = "slim" in lower or "cfi-2" in lower or "cfi2" in lower or "سليم" in lower
+    has_1tb_marker = bool(re.search(r"\b1\s*(?:tb|terabyte)\b", lower) or "1tb" in lower or "1-tb" in lower)
+    if is_digital_or_825:
+        has_825_or_cfi21 = bool(
+            re.search(r"\b825\s*(?:gb|gigabyte)?\b", lower)
+            or "825gb" in lower
+            or "825-gb" in lower
+            or "cfi-21" in lower
+            or "cfi21" in lower
+        )
+        # Newer Slim Digital 825GB only — reject old 2020 Fat PS5 and reject Slim Digital 1TB
+        if not (has_slim_marker and has_825_or_cfi21) or has_1tb_marker:
+            return False, -1
 
     has_console_context = any(
         w in lower
@@ -5662,8 +5892,12 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
             "1tb",
             "1 tb",
             "1-tb",
+            "825gb",
+            "825 gb",
+            "825-gb",
             "standard",
             "disc",
+            "digital",
             "cd",
             "جهاز",
             "سليم",
@@ -5671,6 +5905,7 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
             "1تيرا",
             "الاقراص",
             "أقراص",
+            "ديجيتال",
         )
     )
     if "dualsense" in lower and not has_console_context:
@@ -5679,14 +5914,16 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
         return False, -1
 
     score = 1
-    if is_valid_ps5_slim_disc_1tb(combined_text) or is_valid_ps5_slim_disc_1tb(lower):
+    if classify_ps5_target_model(combined_text) or classify_ps5_target_model(lower):
         score += 10
-    if "slim" in lower or "cfi-2" in lower or "سليم" in lower:
+    if has_slim_marker:
         score += 3
-    if re.search(r"\b1\s*(?:tb|terabyte)\b", lower) or "1tb" in lower or "1-tb" in lower:
+    if has_1tb_marker:
         score += 3
     if any(w in lower for w in ("disc", "disk", "cd", "standard")):
         score += 3
+    if is_digital_or_825 and has_slim_marker:
+        score += 6
     if "console" in lower:
         score += 2
     return True, score
@@ -5777,6 +6014,8 @@ def check_stores(
         search_norm_cfg = {u.split("#")[0] for u in search_urls_cfg}
         if cfg.get("direct_url"):
             initial_urls.append(cfg["direct_url"])
+        if cfg.get("direct_digital_url"):
+            initial_urls.append(cfg["direct_digital_url"])
         saved_url = (prev_stock.get(store_key) or {}).get("url")
         if saved_url and saved_url.split("#")[0] not in search_norm_cfg:
             initial_urls.append(saved_url)
@@ -5789,6 +6028,7 @@ def check_stores(
     for store_key, cfg in TARGET_STORES.items():
         slow_site = bool(cfg.get("slow_site"))
         direct_url = cfg.get("direct_url")
+        direct_digital_url = cfg.get("direct_digital_url")
         search_urls = list(cfg.get("search_urls") or ([cfg["search_url"]] if cfg.get("search_url") else []))
         search_norm_set = {u.split("#")[0] for u in search_urls}
         saved_url = (prev_stock.get(store_key) or {}).get("url")
@@ -5804,6 +6044,20 @@ def check_stores(
                     store_key,
                     cfg["name"],
                     direct_url,
+                    slow_site=slow_site,
+                    is_verified_direct=True,
+                    http_cache=http_cache,
+                )
+            )
+        if direct_digital_url and direct_digital_url.split("#")[0] not in exclude:
+            exclude.add(direct_digital_url.split("#")[0])
+            inspected.append(
+                inspect_product_url(
+                    session,
+                    browser,
+                    store_key,
+                    cfg["name"],
+                    direct_digital_url,
                     slow_site=slow_site,
                     is_verified_direct=True,
                     http_cache=http_cache,
@@ -5876,7 +6130,9 @@ def check_stores(
                 slow_site=slow_site,
                 http_cache=http_cache,
             )
-            is_diff_from_direct = bool(direct_url) and (candidate_url.split("#")[0] != direct_url.split("#")[0])
+            is_diff_from_direct = (
+                candidate_url.split("#")[0] not in {u.split("#")[0] for u in (direct_url, direct_digital_url) if u}
+            )
             is_diff_from_saved = (not saved_url) or (candidate_url.split("#")[0] != saved_url.split("#")[0])
             if cand_item.get("valid_model") and (is_diff_from_direct or not direct_url) and is_diff_from_saved:
                 cand_item["is_new_ad"] = True
@@ -5887,10 +6143,29 @@ def check_stores(
             if item.get("valid_model") and item.get("in_stock")
         ]
         if valid_in_stock:
-            best = min(
-                valid_in_stock,
-                key=lambda x: x["price_egp"] if x["price_egp"] is not None else 999999.0,
+            models_map: dict[str, dict[str, Any]] = {}
+            for item in valid_in_stock:
+                ed = item.get("edition")
+                if not ed:
+                    continue
+                p_val = item["price_egp"] if item.get("price_egp") is not None else 999999.0
+                cur_best = models_map.get(ed)
+                if cur_best is None or p_val < (cur_best["price_egp"] if cur_best.get("price_egp") is not None else 999999.0):
+                    models_map[ed] = {
+                        "model": item.get("model"),
+                        "price_egp": item.get("price_egp"),
+                        "url": item.get("url"),
+                        "in_stock": True,
+                        "stock_channel": item.get("stock_channel"),
+                    }
+            best = copy.deepcopy(
+                min(
+                    valid_in_stock,
+                    key=lambda x: x["price_egp"] if x["price_egp"] is not None else 999999.0,
+                )
             )
+            if models_map:
+                best["models"] = models_map
             results[store_key] = best
             continue
 
@@ -5906,10 +6181,11 @@ def check_stores(
             any_blocked = saw_search_block or any(item.get("fetch_status") == "blocked" for item in inspected)
             results[store_key] = {
                 "store_name": cfg["name"],
-                "url": direct_url or (search_urls[0] if search_urls else ""),
+                "url": direct_url or direct_digital_url or (search_urls[0] if search_urls else ""),
                 "reachable": search_reachable,
                 "fetch_status": "ok" if search_reachable else ("blocked" if any_blocked else "error"),
-                "model": "No PS5 Slim Disc 1TB listed" if search_reachable else None,
+                "model": "No PS5 Slim Disc 1TB / Digital 825GB listed" if search_reachable else None,
+                "edition": None,
                 "valid_model": False,
                 "in_stock": False,
                 "stock_channel": "Out of stock",
@@ -6000,6 +6276,9 @@ def run_phase2_audit(
                     st["in_stock"] = bool(prev_entry.get("in_stock"))
                     st["price_egp"] = prev_entry.get("price_egp")
                     st["model"] = prev_entry.get("model") or st.get("model")
+                    st["edition"] = prev_entry.get("edition") or st.get("edition")
+                    if prev_entry.get("models"):
+                        st["models"] = prev_entry.get("models")
                     st["url"] = prev_entry.get("url") or st.get("url")
                 continue
 
@@ -6025,7 +6304,11 @@ def run_phase2_audit(
 
             rechecked_stores.append(store_key)
             direct_url = cfg.get("direct_url")
-            verified_direct = bool(direct_url and target_url.split("#")[0] == direct_url.split("#")[0])
+            direct_digital_url = cfg.get("direct_digital_url")
+            verified_direct = bool(
+                (direct_url and target_url.split("#")[0] == direct_url.split("#")[0])
+                or (direct_digital_url and target_url.split("#")[0] == direct_digital_url.split("#")[0])
+            )
             p2 = verifier(store_key, store_name, target_url, bool(cfg.get("slow_site")), verified_direct)
 
             if not p2.get("reachable") or p2.get("fetch_status") == "blocked":
@@ -6037,6 +6320,9 @@ def run_phase2_audit(
                     st["in_stock"] = bool(prev_entry.get("in_stock"))
                     st["price_egp"] = prev_entry.get("price_egp")
                     st["model"] = prev_entry.get("model") or st.get("model")
+                    st["edition"] = prev_entry.get("edition") or st.get("edition")
+                    if prev_entry.get("models"):
+                        st["models"] = prev_entry.get("models")
                     st["url"] = prev_entry.get("url") or st.get("url")
                 st["fetch_status"] = "blocked"
                 st["reachable"] = False
@@ -6045,6 +6331,8 @@ def run_phase2_audit(
             p2_price = p2.get("price_egp")
             p2_valid = bool(p2.get("valid_model"))
             p2_in_stock = bool(p2.get("in_stock"))
+            if p2.get("edition"):
+                st["edition"] = p2.get("edition")
 
             if p2_in_stock and (not p2_valid or p2_price is None or float(p2_price) < 30000 or float(p2_price) > 120000):
                 p2_in_stock = False
@@ -6175,7 +6463,7 @@ def calculate_nbe_standard_breakdown(price_egp: float, tenure_months: int) -> di
 
 
 def is_nbe_split_eligible_store(store_key: str, price_egp: float | None = None) -> bool:
-    """Return True if a store can accept NBE 30K card + in-store cash down payment in Alexandria."""
+    """Return True if a store can accept NBE 50K card + in-store cash down payment in Alexandria."""
     if price_egp is not None and float(price_egp) <= NBE_CREDIT_LIMIT_EGP:
         return is_offer_accessible_in_alexandria(store_key, "online")
     return bool(STORE_ALEXANDRIA_INFO.get(store_key, {}).get("has_alexandria_branch"))
@@ -6187,7 +6475,7 @@ def calculate_nbe_split_breakdown(
     card_limit_egp: float = NBE_CREDIT_LIMIT_EGP,
     fee_rate: float | None = None,
 ) -> dict[str, Any]:
-    """Compute Option-1 cash down payment, 30K financed amount, Month-1 fee, and 50/50 split monthly."""
+    """Compute cash down payment above card limit, financed amount, Month-1 fee, and 50/50 split monthly."""
     price = float(price_egp)
     financed = min(price, float(card_limit_egp))
     cash_down = max(0, round(price - financed))
@@ -6216,7 +6504,7 @@ def choose_nbe_split_tenure(
     tenures: list[int],
     card_limit_egp: float = NBE_CREDIT_LIMIT_EGP,
 ) -> tuple[int, float, int] | None:
-    """Pick longest qualifying NBE tenure (24/18/12M) under 3K/mo on 30K card + return cash down payment."""
+    """Pick longest qualifying NBE tenure (24/18/12M) under 3K/mo on NBE card + return cash down payment."""
     if price_egp is None or float(price_egp) <= 0:
         return None
     financed = min(float(price_egp), float(card_limit_egp))
@@ -6273,6 +6561,8 @@ def merge_stock_entry(
     if st.get("fetch_status") == "blocked" or not st.get("reachable"):
         return {
             "model": prev_entry.get("model") or st.get("model"),
+            "edition": prev_entry.get("edition") or st.get("edition"),
+            "models": prev_entry.get("models") or st.get("models") or {},
             "price_egp": prev_entry.get("price_egp"),
             "url": prev_entry.get("url") or st.get("url"),
             "lowest_seen_price_egp": prev_entry.get("lowest_seen_price_egp"),
@@ -6286,6 +6576,8 @@ def merge_stock_entry(
         current_price = st.get("price_egp")
         return {
             "model": st.get("model") or prev_entry.get("model"),
+            "edition": st.get("edition") or prev_entry.get("edition"),
+            "models": st.get("models") or {},
             "price_egp": current_price if current_price is not None else prev_entry.get("price_egp"),
             "url": st.get("url") or prev_entry.get("url"),
             "lowest_seen_price_egp": new_lowest,
@@ -6297,6 +6589,8 @@ def merge_stock_entry(
         }
     return {
         "model": prev_entry.get("model") or st.get("model"),
+        "edition": prev_entry.get("edition") if not st.get("reachable") else None,
+        "models": (prev_entry.get("models") or {}) if not st.get("reachable") else {},
         "price_egp": prev_entry.get("price_egp"),
         "url": prev_entry.get("url"),
         "lowest_seen_price_egp": prev_entry.get("lowest_seen_price_egp"),
@@ -6447,7 +6741,7 @@ def main() -> int:
             opening_prompt=(
                 "Give Sir a crisp, warm 20-second British J.A.R.V.I.S. morning briefing (always call him Sir, never Aly): "
                 "say Good morning, Sir, share today's Cairo weather in Celsius and USD-to-EGP rate if available, "
-                "summarize whether any PlayStation 5 Slim Disc 1TB is in stock with its lowest price or QNB/NBE 0% deal, "
+                "summarize whether any PlayStation 5 Slim Disc 1TB or Slim Digital 825GB is in stock in Alexandria with its lowest price or NBE deal, "
                 "and ask how you may assist him today."
             ),
             max_call_seconds=300,
@@ -6524,18 +6818,34 @@ def main() -> int:
 
     prev_state = copy.deepcopy(state)
     nbe_enabled = is_nbe_enabled()
+    qnb_enabled = is_qnb_enabled()
     state["nbe_enabled"] = nbe_enabled
+    state["qnb_enabled"] = qnb_enabled
 
     session = build_session()
     browser = BrowserFetcher()
+    qnb: dict[str, Any] = {
+        "nov_2026_qualifying": [],
+        "dec_2026_qualifying": [],
+        "non_qualifying": [],
+        "active_by_store": {},
+        "pdf_hashes": {},
+        "pdf_urls": {},
+        "all_doc_links": [],
+        "fetched_merchants": set(),
+        "qnb_fetched_any": False,
+    }
+    store_qnb: dict[str, Any] = {"qualifying": [], "non_qualifying": [], "active_by_store": {}}
+    qnb_news: list[dict[str, str]] = []
     nbe_data: dict[str, Any] = {"qualifying": [], "non_qualifying": [], "active_by_store": {}, "page_hashes": {}, "nbe_fetched_any": False}
     store_nbe: dict[str, Any] = {"qualifying": [], "non_qualifying": [], "active_by_store": {}, "nbe_fetched_any": False}
     nbe_news: list[dict[str, str]] = []
     try:
-        print("[STEP] Checking QNB bank flyers & partner pages...")
-        qnb = check_qnb_offers(session, browser, now)
-        store_qnb = check_store_qnb_pages(session, browser, now)
-        qnb_news = check_qnb_news_announcements(session)
+        if qnb_enabled:
+            print("[STEP] Checking QNB bank flyers & partner pages...")
+            qnb = check_qnb_offers(session, browser, now)
+            store_qnb = check_store_qnb_pages(session, browser, now)
+            qnb_news = check_qnb_news_announcements(session)
         if nbe_enabled:
             print("[STEP] Checking NBE bank offers & partner pages...")
             nbe_data = check_nbe_offers(session, browser, now)
@@ -6546,20 +6856,21 @@ def main() -> int:
     finally:
         browser.close()
 
-    for m_key, s_offer in store_qnb["active_by_store"].items():
-        if m_key not in qnb["active_by_store"]:
-            qnb["active_by_store"][m_key] = s_offer
-            if s_offer["is_dec_2026"]:
-                qnb["dec_2026_qualifying"].append(s_offer)
-            else:
-                qnb["nov_2026_qualifying"].append(s_offer)
-    for nq_offer in store_qnb["non_qualifying"]:
-        if nq_offer["merchant_key"] not in qnb["active_by_store"] and all(
-            x["merchant_key"] != nq_offer["merchant_key"] for x in qnb["non_qualifying"]
-        ):
-            qnb["non_qualifying"].append(nq_offer)
+    if qnb_enabled:
+        for m_key, s_offer in store_qnb["active_by_store"].items():
+            if m_key not in qnb["active_by_store"]:
+                qnb["active_by_store"][m_key] = s_offer
+                if s_offer["is_dec_2026"]:
+                    qnb["dec_2026_qualifying"].append(s_offer)
+                else:
+                    qnb["nov_2026_qualifying"].append(s_offer)
+        for nq_offer in store_qnb["non_qualifying"]:
+            if nq_offer["merchant_key"] not in qnb["active_by_store"] and all(
+                x["merchant_key"] != nq_offer["merchant_key"] for x in qnb["non_qualifying"]
+            ):
+                qnb["non_qualifying"].append(nq_offer)
 
-    # Phase 2: Independent re-check of flagged stores, blocks, and QNB offers/math
+    # Phase 2: Independent re-check of flagged stores, blocks, and offers/math
     print("[STEP] Running Phase 2 independent verification audit...")
     stores, qnb, audit_report = run_phase2_audit(stores, qnb, prev_state, today_cairo)
     state["last_audit"] = audit_report
@@ -6582,102 +6893,103 @@ def main() -> int:
     perfect_deal_caller_id = ""
     real_deal_alerted = False
 
-    changed_flyers, new_partner_links, updated_pdf_hashes, updated_doc_links = detect_qnb_flyer_and_partner_changes(
-        prev_seen_offers=state["seen_offers"],
-        curr_pdf_hashes=qnb.get("pdf_hashes") or {},
-        curr_doc_links=qnb.get("all_doc_links") or [],
-        pdf_urls=qnb.get("pdf_urls") or {},
-    )
-    state["seen_offers"]["qnb_pdf_hashes"] = updated_pdf_hashes
-    state["seen_offers"]["qnb_known_doc_links"] = updated_doc_links
-    for cf in changed_flyers:
-        alerts_to_send.append(
-            "\n".join(
-                [
-                    "<b>QNB BANK FLYER UPDATED!</b>",
-                    f"<b>Flyer:</b> {html.escape(cf['name'])}",
-                    "QNB just replaced this official installment flyer on their website. Tap the link below to check if new 18/24-month 0% offers are live (even if the flyer is a scanned image).",
-                    f"<b>Direct QNB Link:</b> {cf['url']}",
-                ]
-            )
+    if qnb_enabled:
+        changed_flyers, new_partner_links, updated_pdf_hashes, updated_doc_links = detect_qnb_flyer_and_partner_changes(
+            prev_seen_offers=state["seen_offers"],
+            curr_pdf_hashes=qnb.get("pdf_hashes") or {},
+            curr_doc_links=qnb.get("all_doc_links") or [],
+            pdf_urls=qnb.get("pdf_urls") or {},
         )
-        alert_summaries.append(f"QNB flyer updated: {cf['name']}")
-    for npl in new_partner_links:
-        alerts_to_send.append(
-            "\n".join(
-                [
-                    "<b>NEW QNB INSTALLMENT PARTNER LINK ADDED!</b>",
-                    "QNB just added a new flyer link to their Free Installments page. Tap below to see if it's a new store with 18/24-month 0% plans:",
-                    f"<b>Link:</b> {npl}",
-                ]
-            )
-        )
-        alert_summaries.append(f"New QNB partner link: {npl}")
-
-    seen_news = set(state["seen_offers"].get("qnb_news_alerts", []))
-    for article in qnb_news:
-        news_key = article["link"] or article["title"].lower()
-        if news_key not in seen_news:
-            seen_news.add(news_key)
+        state["seen_offers"]["qnb_pdf_hashes"] = updated_pdf_hashes
+        state["seen_offers"]["qnb_known_doc_links"] = updated_doc_links
+        for cf in changed_flyers:
             alerts_to_send.append(
                 "\n".join(
                     [
-                        "<b>QNB DECEMBER OFFER NEWS HEADS-UP</b>",
-                        f"<b>Headline:</b> {html.escape(article['title'])}",
-                        f"<b>Published:</b> {html.escape(article['pub_date'] or 'Recent')}",
-                        f"<b>Link:</b> {article['link']}",
+                        "<b>QNB BANK FLYER UPDATED!</b>",
+                        f"<b>Flyer:</b> {html.escape(cf['name'])}",
+                        "QNB just replaced this official installment flyer on their website. Tap the link below to check if new 18/24-month 0% offers are live (even if the flyer is a scanned image).",
+                        f"<b>Direct QNB Link:</b> {cf['url']}",
                     ]
                 )
             )
-            alert_summaries.append(f"QNB news: {article['title'][:80]}")
-    state["seen_offers"]["qnb_news_alerts"] = sorted(seen_news)
-
-    prev_dec = set(prune_expired_offer_strings(state["seen_offers"].get("qnb_dec_2026_18_24m"), today_cairo))
-    prev_nov = set(prune_expired_offer_strings(state["seen_offers"].get("qnb_nov_2026_18_24m"), today_cairo))
-    prev_nq = set(prune_expired_offer_strings(state["seen_offers"].get("qnb_dec_2026_non_qualifying"), today_cairo))
-
-    fetched_merchants = qnb.get("fetched_merchants", set())
-    if qnb.get("qnb_fetched_any"):
-        kept_dec = {k for k in prev_dec if k.split(":")[0] not in fetched_merchants}
-        kept_nov = {k for k in prev_nov if k.split(":")[0] not in fetched_merchants}
-        kept_nq = {k for k in prev_nq if k.split(":")[0] not in fetched_merchants}
-    else:
-        kept_dec = set(prev_dec)
-        kept_nov = set(prev_nov)
-        kept_nq = set(prev_nq)
-
-    for offer in qnb["nov_2026_qualifying"]:
-        offer_key = f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, offer['tenures']))}"
-        kept_nov.add(offer_key)
-
-    for offer in qnb["dec_2026_qualifying"]:
-        offer_key = f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, offer['tenures']))}"
-        kept_dec.add(offer_key)
-        if offer_key not in prev_dec:
-            tenures_str = "/".join(f"{t}M" for t in offer["tenures"])
+            alert_summaries.append(f"QNB flyer updated: {cf['name']}")
+        for npl in new_partner_links:
             alerts_to_send.append(
                 "\n".join(
                     [
-                        "<b>NEW QNB DEC 2026 TRIPLE ZERO OFFER</b>",
-                        f"<b>Store:</b> {html.escape(offer['merchant_name'])}",
-                        f"<b>Tenure:</b> {tenures_str} (0% Interest, 0% Admin Fee, 0% Down)",
-                        f"<b>Expiry:</b> {offer['expiry']}",
-                        f"<b>Activation:</b> {html.escape(offer['activation'])}",
-                        f"<b>Offer URL:</b> {offer['url']}",
+                        "<b>NEW QNB INSTALLMENT PARTNER LINK ADDED!</b>",
+                        "QNB just added a new flyer link to their Free Installments page. Tap below to see if it's a new store with 18/24-month 0% plans:",
+                        f"<b>Link:</b> {npl}",
                     ]
                 )
             )
-            alert_summaries.append(f"New Dec 2026 QNB offer at {offer['merchant_name']} ({tenures_str})")
-            real_deal_alerted = True
+            alert_summaries.append(f"New QNB partner link: {npl}")
 
-    for offer in qnb["non_qualifying"]:
-        nq_tenures = [t for t in offer["all_tenures"] if t not in (18, 24)]
-        if nq_tenures:
-            kept_nq.add(f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, nq_tenures))}")
+        seen_news = set(state["seen_offers"].get("qnb_news_alerts", []))
+        for article in qnb_news:
+            news_key = article["link"] or article["title"].lower()
+            if news_key not in seen_news:
+                seen_news.add(news_key)
+                alerts_to_send.append(
+                    "\n".join(
+                        [
+                            "<b>QNB DECEMBER OFFER NEWS HEADS-UP</b>",
+                            f"<b>Headline:</b> {html.escape(article['title'])}",
+                            f"<b>Published:</b> {html.escape(article['pub_date'] or 'Recent')}",
+                            f"<b>Link:</b> {article['link']}",
+                        ]
+                    )
+                )
+                alert_summaries.append(f"QNB news: {article['title'][:80]}")
+        state["seen_offers"]["qnb_news_alerts"] = sorted(seen_news)
 
-    state["seen_offers"]["qnb_dec_2026_18_24m"] = sorted(kept_dec)
-    state["seen_offers"]["qnb_nov_2026_18_24m"] = sorted(kept_nov)
-    state["seen_offers"]["qnb_dec_2026_non_qualifying"] = sorted(kept_nq)
+        prev_dec = set(prune_expired_offer_strings(state["seen_offers"].get("qnb_dec_2026_18_24m"), today_cairo))
+        prev_nov = set(prune_expired_offer_strings(state["seen_offers"].get("qnb_nov_2026_18_24m"), today_cairo))
+        prev_nq = set(prune_expired_offer_strings(state["seen_offers"].get("qnb_dec_2026_non_qualifying"), today_cairo))
+
+        fetched_merchants = qnb.get("fetched_merchants", set())
+        if qnb.get("qnb_fetched_any"):
+            kept_dec = {k for k in prev_dec if k.split(":")[0] not in fetched_merchants}
+            kept_nov = {k for k in prev_nov if k.split(":")[0] not in fetched_merchants}
+            kept_nq = {k for k in prev_nq if k.split(":")[0] not in fetched_merchants}
+        else:
+            kept_dec = set(prev_dec)
+            kept_nov = set(prev_nov)
+            kept_nq = set(prev_nq)
+
+        for offer in qnb["nov_2026_qualifying"]:
+            offer_key = f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, offer['tenures']))}"
+            kept_nov.add(offer_key)
+
+        for offer in qnb["dec_2026_qualifying"]:
+            offer_key = f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, offer['tenures']))}"
+            kept_dec.add(offer_key)
+            if offer_key not in prev_dec:
+                tenures_str = "/".join(f"{t}M" for t in offer["tenures"])
+                alerts_to_send.append(
+                    "\n".join(
+                        [
+                            "<b>NEW QNB DEC 2026 TRIPLE ZERO OFFER</b>",
+                            f"<b>Store:</b> {html.escape(offer['merchant_name'])}",
+                            f"<b>Tenure:</b> {tenures_str} (0% Interest, 0% Admin Fee, 0% Down)",
+                            f"<b>Expiry:</b> {offer['expiry']}",
+                            f"<b>Activation:</b> {html.escape(offer['activation'])}",
+                            f"<b>Offer URL:</b> {offer['url']}",
+                        ]
+                    )
+                )
+                alert_summaries.append(f"New Dec 2026 QNB offer at {offer['merchant_name']} ({tenures_str})")
+                real_deal_alerted = True
+
+        for offer in qnb["non_qualifying"]:
+            nq_tenures = [t for t in offer["all_tenures"] if t not in (18, 24)]
+            if nq_tenures:
+                kept_nq.add(f"{offer['merchant_key']}:{offer['expiry']}:{','.join(map(str, nq_tenures))}")
+
+        state["seen_offers"]["qnb_dec_2026_18_24m"] = sorted(kept_dec)
+        state["seen_offers"]["qnb_nov_2026_18_24m"] = sorted(kept_nov)
+        state["seen_offers"]["qnb_dec_2026_non_qualifying"] = sorted(kept_nq)
 
     nbe_active_by_store: dict[str, dict[str, Any]] = {}
     if nbe_enabled:
@@ -6790,27 +7102,30 @@ def main() -> int:
                     "activation": "NBE Ahly Installments (Call 19623 to confirm if needed)",
                 }
 
-    active_by_store = dict(qnb["active_by_store"])
-    saved_qualifying, _ = get_active_qnb_maps(state, today_cairo)
-    for m_key, saved_offer in saved_qualifying.items():
-        if m_key not in active_by_store:
-            merchant_cfg = QNB_MERCHANTS.get(m_key, {})
-            active_by_store[m_key] = {
-                "merchant_key": m_key,
-                "merchant_name": merchant_cfg.get("name", m_key),
-                "url": merchant_cfg.get("pdf_url", QNB_PAGE_URL),
-                "tenures": saved_offer["tenures"],
-                "expiry": saved_offer["expiry"],
-                "activation": "QNB verified offer",
-            }
+    active_by_store: dict[str, dict[str, Any]] = {}
+    if qnb_enabled:
+        active_by_store = dict(qnb["active_by_store"])
+        saved_qualifying, _ = get_active_qnb_maps(state, today_cairo)
+        for m_key, saved_offer in saved_qualifying.items():
+            if m_key not in active_by_store:
+                merchant_cfg = QNB_MERCHANTS.get(m_key, {})
+                active_by_store[m_key] = {
+                    "merchant_key": m_key,
+                    "merchant_name": merchant_cfg.get("name", m_key),
+                    "url": merchant_cfg.get("pdf_url", QNB_PAGE_URL),
+                    "tenures": saved_offer["tenures"],
+                    "expiry": saved_offer["expiry"],
+                    "activation": "QNB verified offer",
+                }
     fee_offers_by_store: dict[str, list[dict[str, Any]]] = {}
     if nbe_enabled:
         for nq_o in nbe_data.get("non_qualifying") or []:
             if float(nq_o.get("fee_rate") or 0) > 0 and nq_o.get("fee_tenures"):
                 fee_offers_by_store.setdefault(nq_o["merchant_key"], []).append({**nq_o, "bank": PRIMARY_BANK})
-    for q_nq_o in qnb.get("non_qualifying") or []:
-        if float(q_nq_o.get("fee_rate") or 0) > 0 and q_nq_o.get("fee_tenures"):
-            fee_offers_by_store.setdefault(q_nq_o["merchant_key"], []).append({**q_nq_o, "bank": "QNB"})
+    if qnb_enabled:
+        for q_nq_o in qnb.get("non_qualifying") or []:
+            if float(q_nq_o.get("fee_rate") or 0) > 0 and q_nq_o.get("fee_tenures"):
+                fee_offers_by_store.setdefault(q_nq_o["merchant_key"], []).append({**q_nq_o, "bank": "QNB"})
     seen_fee_alert_keys = set(state["seen_offers"].get("fee_offer_alerted_keys") or [])
 
     for store_key, st in stores.items():
@@ -6847,6 +7162,8 @@ def main() -> int:
         if nbe_qualifying is not None:
             nbe_tenure, nbe_monthly, nbe_cash_down = nbe_qualifying
             nbe_financed = min(round(st["price_egp"]), int(NBE_CREDIT_LIMIT_EGP))
+            ed_label = EDITION_LABELS.get(st.get("edition") or "", "Slim Disc 1TB")
+            ed_upper = ed_label.upper()
             nbe_alert_key = f"nbe:{store_key}:{int(st['price_egp'])}:{nbe_tenure}"
             if nbe_alert_key != nbe_last_alerted_key:
                 nbe_last_alerted_key = nbe_alert_key
@@ -6856,15 +7173,20 @@ def main() -> int:
                     if ("branch" in nbe_chan.lower() and "online" not in nbe_chan.lower())
                     else []
                 )
+                pay_step = (
+                    f"2. Swipe {nbe_financed:,} EGP on your NBE credit card (0 cash down needed)."
+                    if nbe_cash_down <= 0
+                    else f"2. Pay {nbe_cash_down:,} EGP cash in Alexandria store + swipe {nbe_financed:,} EGP on NBE credit card."
+                )
                 nbe_caption = "\n".join(
                     [
-                        "<b>PS5 SLIM DISC 1TB IN STOCK + NBE TRIPLE ZERO (OPTION 1 MATCH)</b>",
+                        f"<b>PS5 {html.escape(ed_upper)} IN STOCK + NBE TRIPLE ZERO</b>",
                         f"<b>Store:</b> {html.escape(st['store_name'])}",
                         f"<b>Availability:</b> {html.escape(channel)}",
                         f"<b>Model:</b> {html.escape(st['model'])}",
                         f"<b>Total Price:</b> {st['price_egp']:,.0f} EGP",
                         f"<b>Cash Down Payment (In-Store):</b> {nbe_cash_down:,} EGP",
-                        f"<b>On NBE Card:</b> {nbe_financed:,} EGP (fits 30,000 EGP limit, 0 upfront fee)",
+                        f"<b>On NBE Card:</b> {nbe_financed:,} EGP (fits {int(NBE_CREDIT_LIMIT_EGP):,} EGP limit, 0 upfront fee)",
                         f"<b>NBE Tenure:</b> {nbe_tenure} months (0% Interest, 0% Admin Fee)",
                         f"<b>Monthly Payment:</b> {round(nbe_monthly):,} EGP/month total (~{round(round(nbe_monthly) / 2.0):,} EGP each)",
                         f"<b>Offer Expiry:</b> {nbe_offer['expiry']} ({html.escape(nbe_offer['activation'])})",
@@ -6872,8 +7194,8 @@ def main() -> int:
                         f"<b>NBE Offer URL:</b> {nbe_offer['url']}",
                         "",
                         "<b>Quick Buy Checklist:</b>",
-                        "1. Confirm the box says brand-new PS5 Slim Disc (CD) 1TB (not Digital or 825GB).",
-                        f"2. Pay {nbe_cash_down:,} EGP cash in Alexandria store + swipe {nbe_financed:,} EGP on NBE credit card.",
+                        f"1. Confirm the box says brand-new PS5 {html.escape(ed_label)} (not old fat model or PS5 Pro).",
+                        pay_step,
                         "3. Ask for NBE Ahly Installments (0% interest &amp; 0% admin fee) before paying (or verify via 19623).",
                         *nbe_branch_note,
                     ]
@@ -6898,7 +7220,7 @@ def main() -> int:
                     perfect_deal_caller_id = format_sip_deal_caller_id(st["store_name"], st["price_egp"], "NBE", nbe_tenure)
                 real_deal_alerted = True
 
-        if qualifying is not None:
+        if qualifying is not None and qnb_enabled:
             tenure, monthly = qualifying
             alert_key = f"{store_key}:{int(st['price_egp'])}:{tenure}"
             if alert_key != last_alerted_key:
@@ -7026,7 +7348,11 @@ def main() -> int:
                 early_alerted_key = early_key
                 est_18 = st["price_egp"] / 18.0
                 est_24 = st["price_egp"] / 24.0
-                bank_tag = "QNB/NBE" if nbe_enabled else "QNB"
+                bank_tag = (
+                    "NBE"
+                    if (nbe_enabled and not qnb_enabled)
+                    else ("QNB/NBE" if nbe_enabled else "QNB")
+                )
                 alerts_to_send.append(
                     "\n".join(
                         [

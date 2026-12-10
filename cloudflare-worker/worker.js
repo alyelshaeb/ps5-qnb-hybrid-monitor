@@ -76,7 +76,12 @@ const STORE_DEFAULT_URLS = {
   ehab_center: "https://ehabcenter.com/ar/product/%D8%B3%D9%88%D9%86%D9%8A-%D8%A8%D9%84%D8%A7%D9%8A%D8%B3%D8%AA%D9%8A%D8%B4%D9%86-5-%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-%D8%B3%D9%84%D9%8A%D9%85-%D9%85%D8%B9-%D8%B6%D9%85%D8%A7%D9%86-12-%D8%B4%D9%87%D8%B1-i/",
 };
 
-const NBE_CREDIT_LIMIT_EGP = 30000;
+const NBE_CREDIT_LIMIT_EGP = 50000;
+
+const EDITION_LABELS = {
+  slim_disc_1tb: "Slim Disc 1TB",
+  slim_digital_825gb: "Slim Digital 825GB",
+};
 
 const NBE_STANDARD_COMMISSION_RATES = [
   [12, 0.1495],
@@ -297,11 +302,15 @@ function getActiveNbeMaps(state, todayCairo) {
 
 function formatShortNoChangeHtml(state) {
   const nbeEnabled = Boolean(state?.nbe_enabled);
+  const qnbEnabled = state?.qnb_enabled !== false;
   const lastTimeText = formatCairoTimestamp(state?.last_run_timestamp, false);
   const sourceText = state?.last_run_source === "laptop" ? "Laptop" : "Online Backup";
-  const title = nbeEnabled
-    ? "<b>Current PS5 &amp; Bank Status (NBE + QNB)</b>"
-    : "<b>Current PS5 &amp; QNB Status</b>";
+  const title =
+    nbeEnabled && !qnbEnabled
+      ? "<b>Current PS5 &amp; NBE Status (Alexandria)</b>"
+      : nbeEnabled
+      ? "<b>Current PS5 &amp; Bank Status (NBE + QNB)</b>"
+      : "<b>Current PS5 &amp; QNB Status</b>";
   return [
     title,
     `<b>Last Checked:</b> ${escapeHtml(lastTimeText)} (${escapeHtml(sourceText)})`,
@@ -311,16 +320,27 @@ function formatShortNoChangeHtml(state) {
 
 function formatFullStatusV2Html(state, nowMs = Date.now()) {
   const nbeEnabled = Boolean(state?.nbe_enabled);
+  const qnbEnabled = state?.qnb_enabled !== false;
+  const limitK = Math.max(1, Math.round(NBE_CREDIT_LIMIT_EGP / 1000));
   const todayCairo = getTodayCairoDate(nowMs);
   const lastTimeText = formatCairoTimestamp(state?.last_run_timestamp, false);
   const sourceText = state?.last_run_source === "laptop" ? "Laptop" : "Online Backup";
-  const { qualifying, nonQualifying } = getActiveQnbMaps(state, todayCairo);
+  const { qualifying, nonQualifying } = qnbEnabled
+    ? getActiveQnbMaps(state, todayCairo)
+    : { qualifying: new Map(), nonQualifying: new Map() };
   const nbeMaps = nbeEnabled
     ? getActiveNbeMaps(state, todayCairo)
     : { qualifying: new Map(), nonQualifying: new Map() };
 
+  const headerTitle =
+    nbeEnabled && !qnbEnabled
+      ? "<b>Current PS5 &amp; NBE Status (Alexandria)</b>"
+      : nbeEnabled
+      ? "<b>Current PS5 &amp; Bank Status (NBE + QNB)</b>"
+      : "<b>Current PS5 &amp; QNB Status</b>";
+
   const lines = [
-    nbeEnabled ? "<b>Current PS5 &amp; Bank Status (NBE + QNB)</b>" : "<b>Current PS5 &amp; QNB Status</b>",
+    headerTitle,
     `<b>Last Checked:</b> ${escapeHtml(lastTimeText)} (${escapeHtml(sourceText)})`,
     "",
   ];
@@ -343,19 +363,21 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
     lines.push("");
   }
 
-  lines.push("<b>Active QNB 18/24M Offers Today:</b>");
-  let activeCount = 0;
-  for (const [key, label] of QNB_DISPLAY_ORDER) {
-    const offer = qualifying.get(key);
-    if (!offer) continue;
-    activeCount += 1;
-    const tenuresStr = offer.tenures.join("/");
-    const expStr = formatExpiryShort(offer.expiry);
-    const untilPart = expStr === "Active" ? "active" : `until ${expStr}`;
-    lines.push(`${escapeHtml(label)} (${tenuresStr}M ${escapeHtml(untilPart)})`);
-  }
-  if (activeCount === 0) {
-    lines.push("None today");
+  if (qnbEnabled) {
+    lines.push("<b>Active QNB 18/24M Offers Today:</b>");
+    let activeCount = 0;
+    for (const [key, label] of QNB_DISPLAY_ORDER) {
+      const offer = qualifying.get(key);
+      if (!offer) continue;
+      activeCount += 1;
+      const tenuresStr = offer.tenures.join("/");
+      const expStr = formatExpiryShort(offer.expiry);
+      const untilPart = expStr === "Active" ? "active" : `until ${expStr}`;
+      lines.push(`${escapeHtml(label)} (${tenuresStr}M ${escapeHtml(untilPart)})`);
+    }
+    if (activeCount === 0) {
+      lines.push("None today");
+    }
   }
 
   lines.push("");
@@ -369,11 +391,26 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
     const entry = stock[key];
     const inStock = Boolean(entry?.in_stock);
     const price = entry?.price_egp;
-    const stockStr = entry ? (inStock ? "IN STOCK" : "Out of stock") : "Not checked yet";
+    const edKey = entry?.edition;
+    const edBadge = inStock && edKey && EDITION_LABELS[edKey] ? ` [${EDITION_LABELS[edKey]}]` : "";
+    const stockStr = entry ? (inStock ? `IN STOCK${edBadge}` : "Out of stock") : "Not checked yet";
     const priceStr =
       price !== null && price !== undefined
         ? ` — ${Math.round(Number(price)).toLocaleString("en-US")} EGP`
         : "";
+    let alsoStr = "";
+    if (inStock && entry?.models && typeof entry.models === "object") {
+      const otherBits = [];
+      for (const mk of ["slim_disc_1tb", "slim_digital_825gb"]) {
+        if (mk !== edKey && entry.models[mk]?.in_stock && entry.models[mk]?.price_egp != null) {
+          const op = Math.round(Number(entry.models[mk].price_egp)).toLocaleString("en-US");
+          otherBits.push(`${EDITION_LABELS[mk]}: ${op} EGP`);
+        }
+      }
+      if (otherBits.length > 0) {
+        alsoStr = ` (also ${otherBits.join(", ")})`;
+      }
+    }
     let badgeStr = "";
     if (inStock && price !== null && price !== undefined && Number(price) >= 30000) {
       const todayBadge = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
@@ -402,10 +439,10 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
         ? `<a href="${escapeHtml(storeUrl)}">${escapeHtml(label)}</a>`
         : escapeHtml(label);
 
-    lines.push(`- <b>${storeHead}:</b> ${stockStr}${escapeHtml(priceStr)}${escapeHtml(badgeStr)}`);
+    lines.push(`- <b>${storeHead}:</b> ${stockStr}${escapeHtml(priceStr)}${escapeHtml(alsoStr)}${escapeHtml(badgeStr)}`);
 
-    const qOffer = qualifying.get(key);
-    const nqOffer = nonQualifying.get(key);
+    const qOffer = qnbEnabled ? qualifying.get(key) : null;
+    const nqOffer = qnbEnabled ? nonQualifying.get(key) : null;
     let qPart = "QNB: No offer";
     if (qOffer) {
       const tenuresStr = qOffer.tenures.join("/");
@@ -428,7 +465,11 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
       } else if (nNqOffer) {
         nPart = `NBE: ${nNqOffer.tenures.join("/")}M only`;
       }
-      lines.push(`<i>(${escapeHtml(nPart)} | ${escapeHtml(qPart)})</i>`);
+      lines.push(
+        qnbEnabled
+          ? `<i>(${escapeHtml(nPart)} | ${escapeHtml(qPart)})</i>`
+          : `<i>(${escapeHtml(nPart)})</i>`
+      );
 
       if (
         inStock &&
@@ -447,7 +488,8 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
             const monthly = monthlyNum.toLocaleString("en-US");
             const eachStr = Math.round(monthlyNum / 2).toLocaleString("en-US");
             const cashStr = cashDown.toLocaleString("en-US");
-            const matchText = `${escapeHtml(label)} — ${escapeHtml(monthly)} EGP/mo (${escapeHtml(eachStr)} each) on 30K NBE + ${escapeHtml(cashStr)} cash (${tenure}M)`;
+            const cashPart = cashDown > 0 ? ` + ${escapeHtml(cashStr)} cash` : " (0 cash)";
+            const matchText = `${escapeHtml(label)}${escapeHtml(edBadge)} — ${escapeHtml(monthly)} EGP/mo (${escapeHtml(eachStr)} each) on ${limitK}K NBE${cashPart} (${tenure}M)`;
             matches.push(
               storeUrl
                 ? `<a href="${escapeHtml(storeUrl)}">${matchText}</a> ✅`
@@ -475,7 +517,7 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
             const monthlyInstStr = monthlyNum.toLocaleString("en-US");
             const eachStr = Math.round(monthlyNum / 2).toLocaleString("en-US");
             const upfrontFeeStr = Math.round(financed * feeRate).toLocaleString("en-US");
-            const stdTxt = `${escapeHtml(label)} — ${escapeHtml(cashStr)} cash + 30K NBE: ${escapeHtml(monthlyInstStr)}/mo (${escapeHtml(eachStr)} each) x ${tenure}M + ${escapeHtml(upfrontFeeStr)} EGP Month-1 fee`;
+            const stdTxt = `${escapeHtml(label)}${escapeHtml(edBadge)} — ${escapeHtml(cashStr)} cash + ${limitK}K NBE: ${escapeHtml(monthlyInstStr)}/mo (${escapeHtml(eachStr)} each) x ${tenure}M + ${escapeHtml(upfrontFeeStr)} EGP Month-1 fee`;
             nbeStdUnder3k.push([
               cashDown,
               storeUrl ? `<a href="${escapeHtml(storeUrl)}">${stdTxt}</a>` : stdTxt,
@@ -484,17 +526,17 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
           }
         }
       }
-    } else {
+    } else if (qnbEnabled) {
       lines.push(`<i>(${escapeHtml(qPart)})</i>`);
     }
 
-    if (inStock && price !== null && price !== undefined && Number(price) >= 30000 && qOffer) {
+    if (qnbEnabled && inStock && price !== null && price !== undefined && Number(price) >= 30000 && qOffer) {
       const numericPrice = Number(price);
       for (const tenure of [24, 18]) {
         if (qOffer.tenures.includes(tenure) && numericPrice / tenure < 3000) {
           const monthly = Math.round(numericPrice / tenure).toLocaleString("en-US");
           const tag = nbeEnabled ? `QNB, ${tenure}M` : `${tenure}M`;
-          const matchText = `${escapeHtml(label)} — ${escapeHtml(monthly)} EGP/mo (${tag})`;
+          const matchText = `${escapeHtml(label)}${escapeHtml(edBadge)} — ${escapeHtml(monthly)} EGP/mo (${tag})`;
           matches.push(
             storeUrl
               ? `<a href="${escapeHtml(storeUrl)}">${matchText}</a> ✅`
@@ -534,7 +576,7 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
   if (nbeEnabled && nbeStdUnder3k.length > 0) {
     nbeStdUnder3k.sort((a, b) => a[0] - b[0]);
     lines.push("");
-    lines.push("<b>Under 3,000 EGP/mo Options (NBE 30K Card + Cash in Alexandria):</b>");
+    lines.push(`<b>Under 3,000 EGP/mo Options (NBE ${limitK}K Card + Cash in Alexandria):</b>`);
     for (const [, stdTxt] of nbeStdUnder3k.slice(0, 5)) {
       lines.push(`- ${stdTxt}`);
     }
@@ -660,7 +702,7 @@ async function handleTelegramCommand(env, cmd) {
     await sendTelegram(
       env,
       [
-        "<b>PS5 &amp; QNB Watcher Commands</b>",
+        "<b>PS5 &amp; NBE Watcher Commands</b>",
         "- Send <b>/talk</b> to start a live two-way voice conversation with Jarvis.",
         "- Send <b>/status</b> for the latest update (short summary if nothing changed).",
         "- Send <b>/full</b> for the full store-by-store table anytime.",
@@ -707,7 +749,12 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "ps5-qnb-monitor-worker", version: "v2.15" });
+      return Response.json({
+        ok: true,
+        service: "ps5-qnb-monitor-worker",
+        version: "v2.15",
+        focus: "nbe-alexandria-50k",
+      });
     }
 
     if ((request.method === "GET" || request.method === "POST") && url.pathname === "/morning-briefing") {
