@@ -4151,7 +4151,7 @@ def format_status_message(
                     opt_txt = (
                         f"{html.escape(label)}{html.escape(m_ed_badge)}{partner_tag} — {bd['cash_down_payment_egp']:,} cash + {limit_k}K NBE:"
                         f" {bd['monthly_total_egp']:,}/mo ({bd['monthly_per_person_egp']:,} each) x {std_t}M"
-                        f" + {bd['upfront_fee_egp']:,} EGP Month-1 fee"
+                        f" + {bd['upfront_fee_egp']:,} EGP Month-1 fee = Total {bd['total_paid_egp']:,} EGP"
                     )
                     if m_url:
                         opt_txt = f'<a href="{html.escape(m_url, quote=True)}">{opt_txt}</a>'
@@ -4174,7 +4174,7 @@ def format_status_message(
                     std_txt = (
                         f"{html.escape(label)}{html.escape(ed_badge)} — {bd['cash_down_payment_egp']:,} cash + {limit_k}K NBE:"
                         f" {bd['monthly_total_egp']:,}/mo ({bd['monthly_per_person_egp']:,} each) x {std_t}M"
-                        f" + {bd['upfront_fee_egp']:,} EGP Month-1 fee"
+                        f" + {bd['upfront_fee_egp']:,} EGP Month-1 fee = Total {bd['total_paid_egp']:,} EGP"
                     )
                     if store_url:
                         std_txt = f'<a href="{html.escape(store_url, quote=True)}">{std_txt}</a>'
@@ -6633,6 +6633,7 @@ def calculate_nbe_split_breakdown(
         "cash_down_payment_egp": cash_down,
         "fee_rate": rate,
         "upfront_fee_egp": upfront_fee,
+        "total_paid_egp": round(cash_down + round(financed) + upfront_fee),
         "monthly_total_egp": monthly_total,
         "monthly_per_person_egp": monthly_each,
         "effective_avg_monthly_egp": calculate_effective_monthly(financed, int(tenure_months), rate),
@@ -7465,7 +7466,7 @@ def main() -> int:
                                 f"<b>Store:</b> {html.escape(st['store_name'])} ({html.escape(alex_note)})",
                                 f"<b>Model:</b> {html.escape(st['model'])}",
                                 f"<b>Cash Price:</b> {st['price_egp']:,.0f} EGP ({bd_f['cash_down_payment_egp']:,} cash down + {bd_f['financed_egp']:,} on card)",
-                                f"<b>Plan:</b> {f_ten} months — {bd_f['monthly_total_egp']:,} EGP/mo ({bd_f['monthly_per_person_egp']:,} each) + {bd_f['upfront_fee_egp']:,} EGP Month-1 fee",
+                                f"<b>Plan:</b> {f_ten} months — {bd_f['monthly_total_egp']:,} EGP/mo ({bd_f['monthly_per_person_egp']:,} each) + {bd_f['upfront_fee_egp']:,} EGP Month-1 fee (Total: {bd_f['total_paid_egp']:,} EGP)",
                                 f"<b>Product URL:</b> {st['url']}",
                             ]
                         )

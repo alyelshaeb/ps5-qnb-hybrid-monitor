@@ -563,10 +563,12 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
               const monthlyNum = Math.round(financed / tenure);
               const monthlyInstStr = monthlyNum.toLocaleString("en-US");
               const eachStr = Math.round(monthlyNum / 2).toLocaleString("en-US");
-              const upfrontFeeStr = Math.round(financed * feeRate).toLocaleString("en-US");
+              const upfrontFeeNum = Math.round(financed * feeRate);
+              const upfrontFeeStr = upfrontFeeNum.toLocaleString("en-US");
+              const totalPaidStr = Math.round(cashDown + Math.round(financed) + upfrontFeeNum).toLocaleString("en-US");
               const mEdBadge = mItem.ed && EDITION_LABELS[mItem.ed] ? ` [${EDITION_LABELS[mItem.ed]}]` : "";
               const partnerTag = isPartner ? " [NBE Partner]" : " (no NBE store deal)";
-              const optTxtRaw = `${escapeHtml(label)}${escapeHtml(mEdBadge)}${partnerTag} — ${escapeHtml(cashStr)} cash + ${limitK}K NBE: ${escapeHtml(monthlyInstStr)}/mo (${escapeHtml(eachStr)} each) x ${tenure}M + ${escapeHtml(upfrontFeeStr)} EGP Month-1 fee`;
+              const optTxtRaw = `${escapeHtml(label)}${escapeHtml(mEdBadge)}${partnerTag} — ${escapeHtml(cashStr)} cash + ${limitK}K NBE: ${escapeHtml(monthlyInstStr)}/mo (${escapeHtml(eachStr)} each) x ${tenure}M + ${escapeHtml(upfrontFeeStr)} EGP Month-1 fee = Total ${escapeHtml(totalPaidStr)} EGP`;
               const optTxt = mItem.url ? `<a href="${escapeHtml(mItem.url)}">${optTxtRaw}</a>` : optTxtRaw;
               const entryObj = {
                 partnerRank: isPartner ? 0 : 1,
@@ -600,8 +602,10 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
             const monthlyNum = Math.round(financed / tenure);
             const monthlyInstStr = monthlyNum.toLocaleString("en-US");
             const eachStr = Math.round(monthlyNum / 2).toLocaleString("en-US");
-            const upfrontFeeStr = Math.round(financed * feeRate).toLocaleString("en-US");
-            const stdTxt = `${escapeHtml(label)}${escapeHtml(edBadge)} — ${escapeHtml(cashStr)} cash + ${limitK}K NBE: ${escapeHtml(monthlyInstStr)}/mo (${escapeHtml(eachStr)} each) x ${tenure}M + ${escapeHtml(upfrontFeeStr)} EGP Month-1 fee`;
+            const upfrontFeeNum = Math.round(financed * feeRate);
+            const upfrontFeeStr = upfrontFeeNum.toLocaleString("en-US");
+            const totalPaidStr = Math.round(cashDown + Math.round(financed) + upfrontFeeNum).toLocaleString("en-US");
+            const stdTxt = `${escapeHtml(label)}${escapeHtml(edBadge)} — ${escapeHtml(cashStr)} cash + ${limitK}K NBE: ${escapeHtml(monthlyInstStr)}/mo (${escapeHtml(eachStr)} each) x ${tenure}M + ${escapeHtml(upfrontFeeStr)} EGP Month-1 fee = Total ${escapeHtml(totalPaidStr)} EGP`;
             nbeStdUnder3k.push([
               cashDown,
               storeUrl ? `<a href="${escapeHtml(storeUrl)}">${stdTxt}</a>` : stdTxt,

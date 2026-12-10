@@ -1309,6 +1309,7 @@ def main() -> None:
     assert split_bd["monthly_total_egp"] == 2083
     assert split_bd["monthly_per_person_egp"] == 1042
     assert split_bd["upfront_fee_egp"] == 13080
+    assert split_bd["total_paid_egp"] == 65979
     assert split_bd["effective_avg_monthly_egp"] < 3000.0
 
     assert monitor.choose_nbe_split_tenure(52899.0, [18]) == (18, 2777.78, 2899)
@@ -1446,6 +1447,7 @@ def main() -> None:
     assert "Noon Egypt [Slim Digital 825GB] [NBE Partner]" in dir2_sec
     assert dir2_sec.index("Noon Egypt") < dir2_sec.index("Al Sheikh Stores")
     assert "B.TECH [Slim Disc 1TB] [NBE Partner]" in dir1_sec
+    assert "Total 68,520 EGP" in dir1_sec and "Total 65,979 EGP" in dir1_sec
     assert dir1_sec.index("B.TECH") < dir1_sec.index("Games2Egypt")
     assert "Amazon Egypt" not in dir1_sec
 
@@ -1453,10 +1455,10 @@ def main() -> None:
     assert "Direction 1" in jp_37 and "Direction 2" in jp_37 and "[NBE Partner]" in jp_37
 
     wk_37 = (base_36 / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
-    assert "NBE_PARTNER_STORES" in wk_37 and "Direction 1 — Over" in wk_37 and "Direction 2 —" in wk_37
+    assert "NBE_PARTNER_STORES" in wk_37 and "Direction 1 — Over" in wk_37 and "Direction 2 —" in wk_37 and "= Total " in wk_37
     print("[PASS] Case 37: Two-direction NBE routing (Dir 1 >50K physical Alex, Dir 2 <=50K online/Alex, NBE partner priority)")
 
-    print("ALL 37 V4.1 VERIFICATION CASES PASSED.")
+    print("ALL 37 V4.2 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":
