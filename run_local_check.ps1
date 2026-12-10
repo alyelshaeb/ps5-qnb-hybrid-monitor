@@ -656,14 +656,20 @@ function Format-V2FullStatusHtml {
             $qPart = "QNB: ${tStr}M only"
         }
 
+        $nbePartners = @("btech", "dubai_phone", "2b_egypt", "dream_2000", "raya", "cairo_sales", "raneen", "miami_center", "rizkalla", "amazon_eg", "noon_eg", "games_world_eg", "sharaf_dg", "elghazawy", "el_hoda_tel")
         if ($nbeOn) {
-            $nbePart = "NBE: No offer"
+            $isPartner = $nbePartners -contains $k
+            $nbePart = if (-not $qnbOn) {
+                if ($isPartner) { "NBE Partner: No active 0% offer yet" } else { "No NBE store deal (standard card only)" }
+            } else {
+                "NBE: No offer"
+            }
             if ($nbeQualMap.Contains($k)) {
                 $nb = $nbeQualMap[$k]
                 $tStr = ($nb.Tenures -split ",") -join "/"
                 $expStr = Format-OfferExpiryShort $nb.Expiry
                 $nbeNote = if ($expStr -eq "Active") { "${tStr}M active" } else { "${tStr}M active until $expStr" }
-                $nbePart = "NBE: $nbeNote"
+                $nbePart = if (-not $qnbOn) { "NBE Partner: $nbeNote" } else { "NBE: $nbeNote" }
                 if ($inStock -and $null -ne $price -and $price -ge 30000) {
                     $financed = [Math]::Min($price, 50000.0)
                     $cashDown = [Math]::Max(0, [int][Math]::Round($price - $financed))
@@ -687,7 +693,7 @@ function Format-V2FullStatusHtml {
                 }
             } elseif ($nbeNqMap.Contains($k)) {
                 $tStr = ($nbeNqMap[$k].Tenures -split ",") -join "/"
-                $nbePart = "NBE: ${tStr}M only"
+                $nbePart = if (-not $qnbOn) { "NBE Partner: ${tStr}M only" } else { "NBE: ${tStr}M only" }
             }
             if ($qnbOn) {
                 $lines.Add("<i>($(Escape-HtmlText $nbePart) | $(Escape-HtmlText $qPart))</i>")

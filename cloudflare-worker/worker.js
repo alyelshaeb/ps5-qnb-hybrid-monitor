@@ -110,6 +110,37 @@ const ALEXANDRIA_BRANCH_STORES = new Set([
 
 const NO_ONLINE_NO_ALEX_STORES = new Set(["el_hoda_tel"]);
 
+const NBE_PARTNER_STORES = new Set([
+  "btech",
+  "dubai_phone",
+  "2b_egypt",
+  "dream_2000",
+  "raya",
+  "cairo_sales",
+  "raneen",
+  "miami_center",
+  "rizkalla",
+  "amazon_eg",
+  "noon_eg",
+  "games_world_eg",
+  "sharaf_dg",
+  "elghazawy",
+  "el_hoda_tel",
+]);
+
+function classifyNbeDirection(storeKey, price) {
+  if (price === null || price === undefined || !Number.isFinite(Number(price)) || Number(price) <= 0) {
+    return null;
+  }
+  if (NO_ONLINE_NO_ALEX_STORES.has(storeKey)) {
+    return null;
+  }
+  if (Number(price) > NBE_CREDIT_LIMIT_EGP) {
+    return ALEXANDRIA_BRANCH_STORES.has(storeKey) ? "direction_1_physical_alex" : null;
+  }
+  return "direction_2_card_only";
+}
+
 const INLINE_BUTTONS = {
   inline_keyboard: [
     [
@@ -386,6 +417,8 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
   const stock = state?.seen_stock || {};
   const matches = [];
   const nbeStdUnder3k = [];
+  const nbeDir2Options = [];
+  const nbeDir1Options = [];
 
   for (const [key, label] of STORE_ORDER) {
     const entry = stock[key];
@@ -454,16 +487,21 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
     }
 
     if (nbeEnabled) {
+      const isPartner = NBE_PARTNER_STORES.has(key);
       const nOffer = nbeMaps.qualifying.get(key);
       const nNqOffer = nbeMaps.nonQualifying.get(key);
-      let nPart = "NBE: No offer";
+      let nPart = qnbEnabled
+        ? "NBE: No offer"
+        : isPartner
+        ? "NBE Partner: No active 0% offer yet"
+        : "No NBE store deal (standard card only)";
       if (nOffer) {
         const tenuresStr = nOffer.tenures.join("/");
         const expStr = formatExpiryShort(nOffer.expiry);
         const nbeNote = expStr === "Active" ? `${tenuresStr}M active` : `${tenuresStr}M active until ${expStr}`;
-        nPart = `NBE: ${nbeNote}`;
+        nPart = qnbEnabled ? `NBE: ${nbeNote}` : `NBE Partner: ${nbeNote}`;
       } else if (nNqOffer) {
-        nPart = `NBE: ${nNqOffer.tenures.join("/")}M only`;
+        nPart = qnbEnabled ? `NBE: ${nNqOffer.tenures.join("/")}M only` : `NBE Partner: ${nNqOffer.tenures.join("/")}M only`;
       }
       lines.push(
         qnbEnabled
@@ -499,7 +537,53 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
           }
         }
       }
-      if (
+      if (!qnbEnabled && inStock) {
+        const modelItems = [];
+        if (entry?.models && typeof entry.models === "object") {
+          for (const mk of ["slim_digital_825gb", "slim_disc_1tb"]) {
+            const mv = entry.models[mk];
+            if (mv?.in_stock && mv?.price_egp != null) {
+              modelItems.push({ ed: mk, price: Number(mv.price_egp), url: mv.url || storeUrl });
+            }
+          }
+        }
+        if (modelItems.length === 0 && price !== null && price !== undefined) {
+          modelItems.push({ ed: edKey, price: Number(price), url: storeUrl });
+        }
+        for (const mItem of modelItems) {
+          if (!Number.isFinite(mItem.price) || mItem.price < 30000) continue;
+          const direction = classifyNbeDirection(key, mItem.price);
+          if (!direction) continue;
+          const financed = Math.min(mItem.price, NBE_CREDIT_LIMIT_EGP);
+          const cashDown = Math.max(0, Math.round(mItem.price - financed));
+          const cashStr = cashDown.toLocaleString("en-US");
+          for (const [tenure, feeRate] of NBE_STANDARD_COMMISSION_RATES) {
+            const eff = (financed * (1 + feeRate)) / tenure;
+            if (eff < 3000) {
+              const monthlyNum = Math.round(financed / tenure);
+              const monthlyInstStr = monthlyNum.toLocaleString("en-US");
+              const eachStr = Math.round(monthlyNum / 2).toLocaleString("en-US");
+              const upfrontFeeStr = Math.round(financed * feeRate).toLocaleString("en-US");
+              const mEdBadge = mItem.ed && EDITION_LABELS[mItem.ed] ? ` [${EDITION_LABELS[mItem.ed]}]` : "";
+              const partnerTag = isPartner ? " [NBE Partner]" : " (no NBE store deal)";
+              const optTxtRaw = `${escapeHtml(label)}${escapeHtml(mEdBadge)}${partnerTag} — ${escapeHtml(cashStr)} cash + ${limitK}K NBE: ${escapeHtml(monthlyInstStr)}/mo (${escapeHtml(eachStr)} each) x ${tenure}M + ${escapeHtml(upfrontFeeStr)} EGP Month-1 fee`;
+              const optTxt = mItem.url ? `<a href="${escapeHtml(mItem.url)}">${optTxtRaw}</a>` : optTxtRaw;
+              const entryObj = {
+                partnerRank: isPartner ? 0 : 1,
+                cashDown,
+                price: mItem.price,
+                text: optTxt,
+              };
+              if (direction === "direction_2_card_only") {
+                nbeDir2Options.push(entryObj);
+              } else {
+                nbeDir1Options.push(entryObj);
+              }
+              break;
+            }
+          }
+        }
+      } else if (
         inStock &&
         price !== null &&
         price !== undefined &&
@@ -573,7 +657,34 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
     lines.push("Not yet❌");
   }
 
-  if (nbeEnabled && nbeStdUnder3k.length > 0) {
+  if (nbeEnabled && !qnbEnabled) {
+    const sortDir = (a, b) => a.partnerRank - b.partnerRank || a.cashDown - b.cashDown || a.price - b.price;
+    nbeDir2Options.sort(sortDir);
+    lines.push("");
+    lines.push(
+      `<b>Direction 2 — ${NBE_CREDIT_LIMIT_EGP.toLocaleString("en-US")} EGP or Less (Full NBE Card, 0 Cash — Online or Alexandria Store):</b>`
+    );
+    if (nbeDir2Options.length > 0) {
+      for (const item of nbeDir2Options.slice(0, 6)) {
+        lines.push(`- ${item.text}`);
+      }
+    } else {
+      lines.push("- None in stock under 50,000 EGP right now");
+    }
+
+    nbeDir1Options.sort(sortDir);
+    lines.push("");
+    lines.push(
+      `<b>Direction 1 — Over ${NBE_CREDIT_LIMIT_EGP.toLocaleString("en-US")} EGP (${limitK}K NBE Card + Cash Upfront — Physical Alexandria Stores Only):</b>`
+    );
+    if (nbeDir1Options.length > 0) {
+      for (const item of nbeDir1Options.slice(0, 6)) {
+        lines.push(`- ${item.text}`);
+      }
+    } else {
+      lines.push("- None in stock above 50,000 EGP at Alexandria branches right now");
+    }
+  } else if (nbeEnabled && nbeStdUnder3k.length > 0) {
     nbeStdUnder3k.sort((a, b) => a[0] - b[0]);
     lines.push("");
     lines.push(`<b>Under 3,000 EGP/mo Options (NBE ${limitK}K Card + Cash in Alexandria):</b>`);

@@ -492,111 +492,155 @@ STORE_ALEXANDRIA_INFO: dict[str, dict[str, Any]] = {
     "btech": {
         "has_alexandria_branch": True,
         "online_card_checkout": True,
+        "nbe_partner": True,
+        "nbe_connection": "NBE Monthly Offers & in-store/app installments",
         "note": "Alexandria branches: Smouha, Sidi Gaber, Loran, El Seyouf, Attarin, Agami",
     },
     "amazon_eg": {
         "has_alexandria_branch": False,
         "online_card_checkout": True,
+        "nbe_partner": True,
+        "nbe_connection": "NBE online checkout & bank installment promos",
         "note": "Online delivery to Alexandria",
     },
     "noon_eg": {
         "has_alexandria_branch": False,
         "online_card_checkout": True,
+        "nbe_partner": True,
+        "nbe_connection": "NBE online checkout & bank installment promos",
         "note": "Online delivery to Alexandria",
     },
     "dubai_phone": {
         "has_alexandria_branch": True,
         "online_card_checkout": True,
+        "nbe_partner": True,
+        "nbe_connection": "NBE Electronics Directory & store NBE page",
         "note": "Alexandria branches: Smouha, Sidi Beshr, Agami",
     },
     "vodafone_egypt": {
         "has_alexandria_branch": True,
         "online_card_checkout": True,
+        "nbe_partner": False,
+        "nbe_connection": "Standard NBE card only (no NBE store deal)",
         "note": "Alexandria branches citywide",
     },
     "2b_egypt": {
         "has_alexandria_branch": True,
         "online_card_checkout": True,
+        "nbe_partner": True,
+        "nbe_connection": "NBE Monthly Offers & store bank installment page",
         "note": "Alexandria branches: City Centre Gate 4, Smouha",
     },
     "dream_2000": {
         "has_alexandria_branch": True,
         "online_card_checkout": True,
+        "nbe_partner": True,
+        "nbe_connection": "NBE Electronics Directory & store installment page",
         "note": "Alexandria branches: Smouha, San Stefano Mall",
     },
     "raya": {
         "has_alexandria_branch": True,
         "online_card_checkout": True,
+        "nbe_partner": True,
+        "nbe_connection": "NBE Appliances Directory & store NBE Triple Zero page",
         "note": "Alexandria branches: Smouha, San Stefano/Gleem",
     },
     "cairo_sales": {
         "has_alexandria_branch": True,
         "online_card_checkout": True,
+        "nbe_partner": True,
+        "nbe_connection": "NBE Electronics Directory",
         "note": "Alexandria branch: City Centre Gate 5",
     },
     "games2egypt": {
         "has_alexandria_branch": True,
         "online_card_checkout": True,
+        "nbe_partner": False,
+        "nbe_connection": "Standard NBE card only (no NBE store deal)",
         "note": "Alexandria branch: City Centre Gate 4",
     },
     "games_world_eg": {
         "has_alexandria_branch": False,
         "online_card_checkout": True,
+        "nbe_partner": True,
+        "nbe_connection": "NBE Electronics Directory (online delivery to Alexandria)",
         "note": "Online delivery to Alexandria — Cairo branches only",
     },
     "elghazawy": {
         "has_alexandria_branch": False,
         "online_card_checkout": True,
+        "nbe_partner": True,
+        "nbe_connection": "NBE Monthly Offers partner (online delivery to Alexandria)",
         "note": "Online delivery to Alexandria — Zagazig/Cairo branches only",
     },
     "raneen": {
         "has_alexandria_branch": True,
         "online_card_checkout": True,
+        "nbe_partner": True,
+        "nbe_connection": "NBE Appliances Directory",
         "note": "Alexandria branches: Mansheya, Karmouz, El Hadara, Agami",
     },
     "miami_center": {
         "has_alexandria_branch": True,
         "online_card_checkout": True,
+        "nbe_partner": True,
+        "nbe_connection": "NBE Electronics Directory",
         "note": "Alexandria branches: City Centre, Smouha, San Stefano, Miami, El Betash",
     },
     "carrefour_eg": {
         "has_alexandria_branch": True,
         "online_card_checkout": True,
+        "nbe_partner": False,
+        "nbe_connection": "Standard NBE card only (no NBE store deal)",
         "note": "Alexandria branches: City Centre & branches",
     },
     "el_hoda_tel": {
         "has_alexandria_branch": False,
         "online_card_checkout": False,
+        "nbe_partner": True,
+        "nbe_connection": "NBE Electronics Directory (Cairo branch only — excluded)",
         "note": "Cairo branch only — no Alexandria branch and no online card checkout",
     },
     "rizkalla": {
         "has_alexandria_branch": True,
         "online_card_checkout": True,
+        "nbe_partner": True,
+        "nbe_connection": "NBE Appliances & Monthly Offers",
         "note": "Alexandria branch: City Centre Alexandria",
     },
     "sharaf_dg": {
         "has_alexandria_branch": False,
         "online_card_checkout": True,
+        "nbe_partner": True,
+        "nbe_connection": "NBE Electronics Directory (online delivery to Alexandria)",
         "note": "Online delivery to Alexandria — Cairo branches only",
     },
     "al_sheikh": {
         "has_alexandria_branch": False,
         "online_card_checkout": True,
+        "nbe_partner": False,
+        "nbe_connection": "Standard NBE card only (no NBE store deal)",
         "note": "Online delivery to Alexandria — Cairo/Giza branches only",
     },
     "elaraby": {
         "has_alexandria_branch": True,
         "online_card_checkout": True,
+        "nbe_partner": False,
+        "nbe_connection": "Standard NBE card only (no NBE store deal)",
         "note": "Alexandria branches: City Centre Gate 2, Attarin",
     },
     "cairo_cart": {
         "has_alexandria_branch": False,
         "online_card_checkout": True,
+        "nbe_partner": False,
+        "nbe_connection": "Standard NBE card only (no NBE store deal)",
         "note": "Online delivery to Alexandria",
     },
     "ehab_center": {
         "has_alexandria_branch": True,
         "online_card_checkout": True,
+        "nbe_partner": False,
+        "nbe_connection": "Standard NBE card only (no NBE store deal)",
         "note": "Alexandria branches: Sporting, Mandara, New Smouha Sky Line",
     },
 }
@@ -614,6 +658,28 @@ def is_offer_accessible_in_alexandria(store_key: str, channel: str = "") -> bool
     if is_branch_only:
         return bool(info["has_alexandria_branch"])
     return bool(info["has_alexandria_branch"] or info["online_card_checkout"])
+
+
+def is_nbe_partner_store(store_key: str) -> bool:
+    """Return True if the store has a verified NBE installment partnership or deal connection."""
+    return bool(STORE_ALEXANDRIA_INFO.get(store_key, {}).get("nbe_partner"))
+
+
+def classify_nbe_buy_direction(
+    store_key: str,
+    price_egp: float | None,
+    card_limit_egp: float = NBE_CREDIT_LIMIT_EGP,
+) -> str | None:
+    """Classify eligible PS5 purchase into Direction 1 (>50K physical Alex) or Direction 2 (<=50K online/Alex)."""
+    if price_egp is None or float(price_egp) <= 0:
+        return None
+    if not is_offer_accessible_in_alexandria(store_key, "online"):
+        return None
+    if float(price_egp) > float(card_limit_egp):
+        if bool(STORE_ALEXANDRIA_INFO.get(store_key, {}).get("has_alexandria_branch")):
+            return "direction_1_physical_alex"
+        return None
+    return "direction_2_card_only"
 
 QNB_DISPLAY_ORDER = [
     ("dubai_phone", "Dubai Phone"),
@@ -2800,6 +2866,16 @@ def build_jarvis_system_prompt(
             price_txt = f"{price:,.0f} EGP" if isinstance(price, (int, float)) else "price unavailable"
             ed_key = info.get("edition")
             ed_txt = f" [{EDITION_LABELS[ed_key]}]" if ed_key in EDITION_LABELS else ""
+            partner_txt = " [NBE Partner]" if (not qnb_enabled and is_nbe_partner_store(key)) else (" [Standard card only]" if not qnb_enabled else "")
+            dir_val = classify_nbe_buy_direction(key, float(price)) if (not qnb_enabled and isinstance(price, (int, float))) else None
+            dir_txt = ""
+            if not qnb_enabled and isinstance(price, (int, float)):
+                if dir_val == "direction_1_physical_alex":
+                    dir_txt = " [Direction 1: Physical Alex + cash]"
+                elif dir_val == "direction_2_card_only":
+                    dir_txt = " [Direction 2: <=50K full card]"
+                else:
+                    dir_txt = " [Excluded: online-only >50K]"
             extra_model_txt = ""
             models_map = info.get("models")
             if isinstance(models_map, dict):
@@ -2813,7 +2889,7 @@ def build_jarvis_system_prompt(
             badge = compute_price_drop_badge(price_history, key, price, today_cairo)
             badge_txt = f" [{badge}]" if badge else ""
             url = info.get("url") or TARGET_STORES.get(key, {}).get("url") or ""
-            in_stock_lines.append((price if isinstance(price, (int, float)) else 9999999, f"- {name}{ed_txt}: {price_txt}{extra_model_txt}{badge_txt} | {url}"))
+            in_stock_lines.append((price if isinstance(price, (int, float)) else 9999999, f"- {name}{ed_txt}{partner_txt}{dir_txt}: {price_txt}{extra_model_txt}{badge_txt} | {url}"))
         else:
             oos_count += 1
     in_stock_lines.sort(key=lambda item: item[0])
@@ -2839,7 +2915,11 @@ def build_jarvis_system_prompt(
         else f"Latest PS5 store check: {checked_at or 'recent'}. Target: brand-new PS5 Slim Disc (CD) 1TB or newer Slim Digital 825GB, bought in Alexandria or delivered online to Alexandria."
     )
     strategy_line = (
-        f"INSTALLMENT & STRATEGY RULES: NBE ONLY (QNB has been dropped completely). Sir's new NBE credit card arrives in 5 to 6 days with a {limit_int:,} EGP credit limit. Up to {limit_int:,} EGP goes on the NBE card (0 cash needed for 50,000 EGP or less); any amount above {limit_int:,} EGP is paid in cash at a physical Alexandria store. Monthly installments on the card are split 50/50 with his brother (strictly under 3,000/mo total, under 1,500 each). On {limit_int:,} EGP, 18M (2,778/mo max) and 24M (2,083/mo max) NBE zero-fee Triple Zero offers qualify; 12M qualifies only under 36,000 EGP. On standard NBE Loan-on-Phone plans (e.g. 24M +26.16%), NBE charges the commission upfront on Month-1 bill. Current goal: have the best live Alexandria offer ready to buy as soon as the NBE card arrives."
+        f"INSTALLMENT & STRATEGY RULES: NBE ONLY (QNB has been dropped completely). Sir's new NBE credit card arrives in 5 to 6 days with a {limit_int:,} EGP credit limit. Two strict directions apply: "
+        f"Direction 1 (Over {limit_int:,} EGP): put {limit_int:,} EGP on the NBE card and pay the rest upfront in cash at a PHYSICAL Alexandria store ONLY (no online-only stores). "
+        f"Direction 2 ({limit_int:,} EGP or less): 0 cash needed, full NBE card payment works at physical Alexandria stores OR online stores delivering to Alexandria. "
+        "MAIN FOCUS: Prioritize verified NBE-connected partner stores first (Alexandria NBE partners: B.TECH, Dubai Phone, 2B Egypt, Dream 2000, Raya Shop, Cairo Sales, Raneen, Miami Center, Rizkalla; Online-only NBE partners for <=50K: Amazon Egypt, Noon Egypt, Games World Egypt, Sharaf DG, Elghazawy). "
+        f"Monthly installments on the card are split 50/50 with his brother (strictly under 3,000/mo total, under 1,500 each). On {limit_int:,} EGP, 18M (2,778/mo max) and 24M (2,083/mo max) NBE zero-fee Triple Zero offers qualify; 12M qualifies only under 36,000 EGP. On standard NBE Loan-on-Phone plans (e.g. 24M +26.16%), NBE charges the commission upfront on Month-1 bill. Current goal: have the best live NBE-partner offer ready in Direction 1 or Direction 2 when the card arrives."
         if not qnb_enabled
         else f"INSTALLMENT & STRATEGY RULES: Option 1 active: NBE credit card limit is {limit_int:,} EGP, Sir pays any cash difference above {limit_int:,} EGP at a physical Alexandria store, and monthly installments on the card are split 50/50 with his brother (under 3,000/mo total, under 1,500 each). On {limit_int:,} EGP, 18M and 24M NBE zero-fee Triple Zero offers qualify (12M qualifies under 36,000 EGP). On standard NBE Loan-on-Phone plans (e.g. 24M +26.16%), NBE charges the commission upfront on Month-1 bill. Current decision: WAITING for the NBE card (arriving in 5 to 6 days) with the best live Alexandria offer ready."
     )
@@ -3953,6 +4033,8 @@ def format_status_message(
     stock = state.get("seen_stock", {})
     matches: list[str] = []
     nbe_std_under_3k: list[tuple[float, str]] = []
+    nbe_dir2_options: list[tuple[int, float, float, str]] = []
+    nbe_dir1_options: list[tuple[int, float, float, str]] = []
     nbe_standard_plans = [
         {"bank": PRIMARY_BANK, "tenure": t, "fee_rate": rate, "is_triple_zero": False}
         for t, rate in NBE_STANDARD_COMMISSION_RATES.items()
@@ -3998,16 +4080,23 @@ def format_status_message(
             q_part = "QNB: No offer"
 
         if nbe_enabled:
+            is_partner = is_nbe_partner_store(store_key)
             n_offer = nbe_qual.get(store_key)
             n_nq = nbe_non_qual.get(store_key)
             if n_offer:
                 t_str = "/".join(map(str, n_offer["tenures"]))
                 exp_str = format_expiry_short(n_offer["expiry"])
                 nbe_note = f"{t_str}M active" if exp_str == "Active" else f"{t_str}M active until {exp_str}"
-                n_part = f"NBE: {nbe_note}"
+                n_part = f"NBE Partner: {nbe_note}" if not qnb_enabled else f"NBE: {nbe_note}"
             elif n_nq:
                 t_str = "/".join(map(str, n_nq["tenures"]))
-                n_part = f"NBE: {t_str}M only"
+                n_part = f"NBE Partner: {t_str}M only" if not qnb_enabled else f"NBE: {t_str}M only"
+            elif not qnb_enabled:
+                n_part = (
+                    "NBE Partner: No active 0% offer yet"
+                    if is_partner
+                    else "No NBE store deal (standard card only)"
+                )
             else:
                 n_part = "NBE: No offer"
             lines.append(
@@ -4036,7 +4125,42 @@ def format_status_message(
                         matches.append(f'<a href="{html.escape(store_url, quote=True)}">{match_text}</a> ✅')
                     else:
                         matches.append(f"{match_text} ✅")
-            if (
+            if not qnb_enabled and in_stock:
+                model_items: list[tuple[str | None, float | None, str]] = []
+                if models_map:
+                    for mk in ("slim_digital_825gb", "slim_disc_1tb"):
+                        mv = models_map.get(mk)
+                        if isinstance(mv, dict) and mv.get("in_stock") and mv.get("price_egp") is not None:
+                            model_items.append((mk, float(mv["price_egp"]), str(mv.get("url") or store_url)))
+                if not model_items and price is not None:
+                    model_items.append((ed_key, float(price), store_url))
+                for m_ed, m_price, m_url in model_items:
+                    if m_price is None or m_price < 30000:
+                        continue
+                    direction = classify_nbe_buy_direction(store_key, m_price)
+                    if direction is None:
+                        continue
+                    m_cap = min(m_price, NBE_CREDIT_LIMIT_EGP)
+                    std_hit = choose_under_3k_plan(m_cap, nbe_standard_plans)
+                    if std_hit is None:
+                        continue
+                    std_t = std_hit["tenure"]
+                    bd = calculate_nbe_split_breakdown(m_price, std_t)
+                    m_ed_badge = f" [{EDITION_LABELS[m_ed]}]" if m_ed in EDITION_LABELS else ""
+                    partner_tag = " [NBE Partner]" if is_partner else " (no NBE store deal)"
+                    opt_txt = (
+                        f"{html.escape(label)}{html.escape(m_ed_badge)}{partner_tag} — {bd['cash_down_payment_egp']:,} cash + {limit_k}K NBE:"
+                        f" {bd['monthly_total_egp']:,}/mo ({bd['monthly_per_person_egp']:,} each) x {std_t}M"
+                        f" + {bd['upfront_fee_egp']:,} EGP Month-1 fee"
+                    )
+                    if m_url:
+                        opt_txt = f'<a href="{html.escape(m_url, quote=True)}">{opt_txt}</a>'
+                    sort_key = (0 if is_partner else 1, float(bd["cash_down_payment_egp"]), m_price, opt_txt)
+                    if direction == "direction_2_card_only":
+                        nbe_dir2_options.append(sort_key)
+                    else:
+                        nbe_dir1_options.append(sort_key)
+            elif (
                 in_stock
                 and price is not None
                 and float(price) >= 30000
@@ -4095,7 +4219,23 @@ def format_status_message(
     else:
         lines.append("Not yet❌")
 
-    if nbe_enabled and nbe_std_under_3k:
+    if nbe_enabled and not qnb_enabled:
+        nbe_dir2_options.sort(key=lambda item: (item[0], item[1], item[2]))
+        lines.extend(["", f"<b>Direction 2 — {int(NBE_CREDIT_LIMIT_EGP):,} EGP or Less (Full NBE Card, 0 Cash — Online or Alexandria Store):</b>"])
+        if nbe_dir2_options:
+            for _, _, _, opt_txt in nbe_dir2_options[:6]:
+                lines.append(f"- {opt_txt}")
+        else:
+            lines.append("- None in stock under 50,000 EGP right now")
+
+        nbe_dir1_options.sort(key=lambda item: (item[0], item[1], item[2]))
+        lines.extend(["", f"<b>Direction 1 — Over {int(NBE_CREDIT_LIMIT_EGP):,} EGP ({limit_k}K NBE Card + Cash Upfront — Physical Alexandria Stores Only):</b>"])
+        if nbe_dir1_options:
+            for _, _, _, opt_txt in nbe_dir1_options[:6]:
+                lines.append(f"- {opt_txt}")
+        else:
+            lines.append("- None in stock above 50,000 EGP at Alexandria branches right now")
+    elif nbe_enabled and nbe_std_under_3k:
         nbe_std_under_3k.sort(key=lambda pair: pair[0])
         lines.extend(["", f"<b>Under 3,000 EGP/mo Options (NBE {limit_k}K Card + Cash in Alexandria):</b>"])
         for _, std_txt in nbe_std_under_3k[:5]:
@@ -7342,6 +7482,13 @@ def main() -> int:
             and st["price_egp"] is not None
             and st["price_egp"] < EARLY_STOCK_MAX_EGP
             and is_offer_accessible_in_alexandria(store_key, "online")
+            and (
+                not (nbe_enabled and not qnb_enabled)
+                or (
+                    is_nbe_partner_store(store_key)
+                    and classify_nbe_buy_direction(store_key, st["price_egp"]) is not None
+                )
+            )
         ):
             early_key = f"{store_key}:{int(st['price_egp'])}"
             if early_key != early_alerted_key:

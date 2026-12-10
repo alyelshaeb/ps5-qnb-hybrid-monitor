@@ -1373,7 +1373,90 @@ def main() -> None:
     assert "NBE_CREDIT_LIMIT_EGP = 50000" in wk_35 and "qnb_enabled" in wk_35
     print("[PASS] Case 36: V4.0 NBE-only, 50K limit, Slim Disc 1TB + Slim Digital 825GB & silent background checks")
 
-    print("ALL 36 V4.0 VERIFICATION CASES PASSED.")
+    # Case 37: V4.1 Two-direction NBE focus (Dir 1 >50K physical Alex, Dir 2 <=50K online/Alex, NBE partners prioritized)
+    for p_key in (
+        "btech",
+        "dubai_phone",
+        "2b_egypt",
+        "dream_2000",
+        "raya",
+        "cairo_sales",
+        "raneen",
+        "miami_center",
+        "rizkalla",
+        "amazon_eg",
+        "noon_eg",
+        "games_world_eg",
+        "sharaf_dg",
+        "elghazawy",
+    ):
+        assert monitor.is_nbe_partner_store(p_key) is True, f"Expected NBE partner: {p_key}"
+    for non_p_key in ("al_sheikh", "cairo_cart", "vodafone_egypt", "elaraby", "ehab_center", "games2egypt", "carrefour_eg"):
+        assert monitor.is_nbe_partner_store(non_p_key) is False, f"Expected non-NBE partner: {non_p_key}"
+
+    assert monitor.classify_nbe_buy_direction("btech", 55440.0) == "direction_1_physical_alex"
+    assert monitor.classify_nbe_buy_direction("games2egypt", 52899.0) == "direction_1_physical_alex"
+    assert monitor.classify_nbe_buy_direction("amazon_eg", 54000.0) is None
+    assert monitor.classify_nbe_buy_direction("noon_eg", 53000.0) is None
+    assert monitor.classify_nbe_buy_direction("amazon_eg", 48000.0) == "direction_2_card_only"
+    assert monitor.classify_nbe_buy_direction("games_world_eg", 46000.0) == "direction_2_card_only"
+    assert monitor.classify_nbe_buy_direction("btech", 48555.0) == "direction_2_card_only"
+    assert monitor.classify_nbe_buy_direction("el_hoda_tel", 44500.0) is None
+
+    s37 = copy.deepcopy(nbe_only_36)
+    s37["seen_stock"]["btech"] = {
+        "price_egp": 55440.0,
+        "in_stock": True,
+        "edition": "slim_disc_1tb",
+        "url": "https://btech.com/disc",
+    }
+    s37["seen_stock"]["games2egypt"] = {
+        "price_egp": 47899.0,
+        "in_stock": True,
+        "edition": "slim_digital_825gb",
+        "url": "https://games2egypt.com/dig",
+        "models": {
+            "slim_digital_825gb": {"price_egp": 47899.0, "in_stock": True, "url": "https://games2egypt.com/dig"},
+            "slim_disc_1tb": {"price_egp": 52899.0, "in_stock": True, "url": "https://games2egypt.com/disc"},
+        },
+    }
+    s37["seen_stock"]["noon_eg"] = {
+        "price_egp": 49000.0,
+        "in_stock": True,
+        "edition": "slim_digital_825gb",
+        "url": "https://noon.com/dig",
+    }
+    s37["seen_stock"]["al_sheikh"] = {
+        "price_egp": 46000.0,
+        "in_stock": True,
+        "edition": "slim_digital_825gb",
+        "url": "https://alsheikhstores.com/dig",
+    }
+    s37["seen_stock"]["amazon_eg"] = {
+        "price_egp": 54000.0,
+        "in_stock": True,
+        "edition": "slim_disc_1tb",
+        "url": "https://amazon.eg/disc",
+    }
+    msg_37 = monitor.format_status_message(s37, force_full=True, now=datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc))
+    assert "Direction 2 — 50,000 EGP or Less" in msg_37
+    assert "Direction 1 — Over 50,000 EGP" in msg_37
+    dir2_sec = msg_37.split("Direction 2 — 50,000 EGP or Less", 1)[1].split("Direction 1 — Over 50,000 EGP", 1)[0]
+    dir1_sec = msg_37.split("Direction 1 — Over 50,000 EGP", 1)[1]
+    assert "Noon Egypt [Slim Digital 825GB] [NBE Partner]" in dir2_sec
+    assert dir2_sec.index("Noon Egypt") < dir2_sec.index("Al Sheikh Stores")
+    assert "B.TECH [Slim Disc 1TB] [NBE Partner]" in dir1_sec
+    assert dir1_sec.index("B.TECH") < dir1_sec.index("Games2Egypt")
+    assert "Amazon Egypt" not in dir1_sec
+
+    jp_37 = monitor.build_jarvis_system_prompt(s37)
+    assert "Direction 1" in jp_37 and "Direction 2" in jp_37 and "[NBE Partner]" in jp_37
+
+    wk_37 = (base_36 / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    assert "NBE_PARTNER_STORES" in wk_37 and "Direction 1 — Over" in wk_37 and "Direction 2 —" in wk_37
+    print("[PASS] Case 37: Two-direction NBE routing (Dir 1 >50K physical Alex, Dir 2 <=50K online/Alex, NBE partner priority)")
+
+    print("ALL 37 V4.1 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":
