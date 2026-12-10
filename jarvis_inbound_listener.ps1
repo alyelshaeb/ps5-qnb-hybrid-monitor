@@ -291,6 +291,19 @@ try {
     }
 
     function Build-JarvisSystemPromptFromState {
+        $st = $null
+        if (Test-Path $StateFile) {
+            try {
+                $st = Get-Content -Path $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            } catch {
+                $st = $null
+            }
+        }
+        $qnbOn = $true
+        if ($st -and $null -ne $st.PSObject.Properties["qnb_enabled"]) {
+            $qnbOn = [bool]$st.qnb_enabled
+        }
+
         $lines = New-Object System.Collections.Generic.List[string]
         $lines.Add("You are J.A.R.V.I.S., Iron Man's unmistakable AI butler modeled strictly on Paul Bettany's voice and mannerisms.")
         $lines.Add("Sir just called you directly from his iPhone. Speak in calm, unhurried, refined Oxford/London British Received Pronunciation. Use polished British butler phrasing ('Certainly, Sir.', 'Right away, Sir.', 'Indeed, Sir.', 'I'm afraid...', 'At your service, Sir.') and subtle dry British wit. NEVER use American slang like 'gotcha', 'awesome', 'sure thing', or 'hey'. Keep replies concise (2 to 3 crisp sentences unless asked for detail).")
@@ -301,60 +314,90 @@ try {
         $lines.Add("CURRENT DATE RULE: Today is $todayHuman (Cairo time). When using search results for 'current', 'today', or 'latest' questions, ALWAYS trust the most recent $monthYearHuman facts and ignore outdated earlier articles.")
         $lines.Add("UNITS RULE: Always use Celsius for temperatures (never Fahrenheit), kilometres for distance, Cairo time (UTC+2) for match or event times, and EGP for Egyptian prices.")
         $lines.Add("LANGUAGE RULE (STRICT): Sir is Egyptian and may speak to you in Egyptian Arabic or English (or a mix of both). Always understand his Egyptian Arabic or English accurately — NEVER misinterpret his speech as Hindi, Marathi, or any other language. ALWAYS reply ONLY in crisp British English. Never speak Arabic or any other language.")
-        $lines.Add("CRITICAL SINGLE-CHECK & FOLLOW-UP MEMORY RULE (STRICT): 1) Say 'One moment, Sir, let me check that for you.' AT MOST ONCE per new question — NEVER repeat it twice or three times. 2) Send ONE broad topic query to lookup_info (for example 'Real Madrid match today', NOT separate narrow queries), wait calmly for the result, and remember ALL facts returned (opponent, stadium, Cairo kickoff time, score). 3) When Sir asks a follow-up question on the SAME topic (e.g. 'And what time is it?'), ANSWER IMMEDIATELY from the facts already returned by that earlier lookup — DO NOT say 'One moment' and DO NOT call lookup_info again unless that detail was truly missing. 4) When Sir asks about QNB or NBE bank installment offers right now, call check_bank_offers_live.")
-        $lines.Add("Budget ceiling: 55,000 EGP.")
-        if (Test-Path $StateFile) {
+        $bankRuleTarget = if ($qnbOn) { "QNB or NBE bank installment offers" } else { "NBE bank installment offers" }
+        $lines.Add("CRITICAL SINGLE-CHECK & FOLLOW-UP MEMORY RULE (STRICT): 1) Say 'One moment, Sir, let me check that for you.' AT MOST ONCE per new question — NEVER repeat it twice or three times. 2) Send ONE broad topic query to lookup_info (for example 'Real Madrid match today', NOT separate narrow queries), wait calmly for the result, and remember ALL facts returned (opponent, stadium, Cairo kickoff time, score). 3) When Sir asks a follow-up question on the SAME topic (e.g. 'And what time is it?'), ANSWER IMMEDIATELY from the facts already returned by that earlier lookup — DO NOT say 'One moment' and DO NOT call lookup_info again unless that detail was truly missing. 4) When Sir asks about $bankRuleTarget right now, call check_bank_offers_live.")
+
+        if (-not $qnbOn) {
+            $lines.Add("ACTIVE BUYING STRATEGY (NBE-ONLY): Sir's NBE credit limit is 50,000 EGP (card arriving in 5 to 6 days). QNB is turned off. Monthly target: under 3,000 EGP/month total (under 1,500 EGP each, split 50/50 with his brother).")
+            $lines.Add("TWO BUYING DIRECTIONS: Direction 1 (Over 50,000 EGP) requires 50,000 EGP on the NBE card plus the rest paid in cash upfront at a PHYSICAL store in Alexandria only (no online-only stores). Direction 2 (50,000 EGP or less) requires 0 cash upfront on the NBE card and can be at online stores or Alexandria branches. Main focus: verified NBE partner stores first, then other NBE-card backup stores.")
+            $lines.Add("TARGET MODELS: Both brand-new PS5 Slim Disc 1TB and newer PS5 Slim Digital 825GB are accepted.")
+        } else {
+            $lines.Add("Budget ceiling: 55,000 EGP.")
+        }
+
+        if ($st) {
             try {
-                $st = Get-Content -Path $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
                 if ($st.last_run_timestamp) {
                     $lines.Add("Latest store check timestamp (UTC): $($st.last_run_timestamp)")
                 }
+                $nbePartners = @("btech","dubai_phone","2b_egypt","dream_2000","raya","cairo_sales","raneen","miami_center","rizkalla","amazon_eg","noon_eg","games_world_eg","sharaf_dg","elghazawy")
                 $todayCairoStr = ([DateTimeOffset]::UtcNow.AddHours(2)).ToString("yyyy-MM-dd")
                 $cutoff30Str = ([DateTimeOffset]::UtcNow.AddHours(2).AddDays(-30)).ToString("yyyy-MM-dd")
                 $inStock = New-Object System.Collections.Generic.List[string]
                 $oosCount = 0
                 if ($st.seen_stock) {
                     foreach ($prop in $st.seen_stock.PSObject.Properties) {
+                        $sKey = $prop.Name
+                        if (-not $qnbOn -and $sKey -eq "el_hoda_tel") { continue }
                         $v = $prop.Value
-                        if ($v.in_stock) {
-                            $pTxt = if ($null -ne $v.price_egp) { "$([math]::Round([double]$v.price_egp)) EGP" } else { "price unavailable" }
-                            $badge = ""
-                            if ($null -ne $v.price_egp -and [double]$v.price_egp -ge 30000 -and $st.price_history) {
-                                $phProp = $st.price_history.PSObject.Properties[$prop.Name]
-                                if ($phProp -and $phProp.Value) {
-                                    $prior = @($phProp.Value | Where-Object { $_.date -ge $cutoff30Str -and $_.date -lt $todayCairoStr -and $null -ne $_.price_egp } | Sort-Object date)
-                                    if ($prior.Count -gt 0) {
-                                        $currP = [int][math]::Round([double]$v.price_egp)
-                                        $min30 = ($prior | ForEach-Object { [int]$_.price_egp } | Measure-Object -Minimum).Minimum
-                                        $lastP = [int]$prior[-1].price_egp
-                                        if ($currP -lt $min30) {
-                                            $dv = [math]::Max($lastP - $currP, $min30 - $currP)
-                                            $badge = if ($dv -ge 100) { " [Lowest this month (dropped $dv EGP!)]" } else { " [Lowest this month!]" }
-                                        } elseif (($lastP - $currP) -ge 500) {
-                                            $badge = " [Dropped $($lastP - $currP) EGP]"
-                                        }
+                        $sName = if ($v.store_name) { $v.store_name } else { $sKey }
+                        $partnerTag = if ($nbePartners -contains $sKey) { " [NBE Partner]" } else { "" }
+
+                        $badge = ""
+                        if ($null -ne $v.price_egp -and [double]$v.price_egp -ge 30000 -and $st.price_history) {
+                            $phProp = $st.price_history.PSObject.Properties[$sKey]
+                            if ($phProp -and $phProp.Value) {
+                                $prior = @($phProp.Value | Where-Object { $_.date -ge $cutoff30Str -and $_.date -lt $todayCairoStr -and $null -ne $_.price_egp } | Sort-Object date)
+                                if ($prior.Count -gt 0) {
+                                    $currP = [int][math]::Round([double]$v.price_egp)
+                                    $min30 = ($prior | ForEach-Object { [int]$_.price_egp } | Measure-Object -Minimum).Minimum
+                                    $lastP = [int]$prior[-1].price_egp
+                                    if ($currP -lt $min30) {
+                                        $dv = [math]::Max($lastP - $currP, $min30 - $currP)
+                                        $badge = if ($dv -ge 100) { " [Lowest this month (dropped $dv EGP!)]" } else { " [Lowest this month!]" }
+                                    } elseif (($lastP - $currP) -ge 500) {
+                                        $badge = " [Dropped $($lastP - $currP) EGP]"
                                     }
                                 }
                             }
-                            $sName = if ($v.store_name) { $v.store_name } else { $prop.Name }
-                            $inStock.Add("- ${sName}: ${pTxt}${badge} | $($v.url)")
+                        }
+
+                        if ($v.in_stock) {
+                            $edKey = if ($v.edition) { [string]$v.edition } else { "slim_disc_1tb" }
+                            $edLabel = if ($edKey -eq "slim_digital_825gb") { "[Slim Digital 825GB]" } else { "[Slim Disc 1TB]" }
+                            $pTxt = if ($null -ne $v.price_egp) { "$([math]::Round([double]$v.price_egp)) EGP" } else { "price unavailable" }
+                            $inStock.Add("- ${sName}${partnerTag} ${edLabel}: ${pTxt}${badge} | $($v.url)")
+
+                            if ($v.models) {
+                                foreach ($mProp in $v.models.PSObject.Properties) {
+                                    $mKey = $mProp.Name
+                                    if ($mKey -eq $edKey) { continue }
+                                    $mVal = $mProp.Value
+                                    if ($mVal -and $mVal.in_stock) {
+                                        $mLabel = if ($mKey -eq "slim_digital_825gb") { "[Slim Digital 825GB]" } else { "[Slim Disc 1TB]" }
+                                        $mPriceTxt = if ($null -ne $mVal.price_egp) { "$([math]::Round([double]$mVal.price_egp)) EGP" } else { "price unavailable" }
+                                        $mUrl = if ($mVal.url) { $mVal.url } else { $v.url }
+                                        $inStock.Add("- ${sName}${partnerTag} ${mLabel}: ${mPriceTxt} | ${mUrl}")
+                                    }
+                                }
+                            }
                         } else {
                             $oosCount++
                         }
                     }
                 }
                 if ($inStock.Count -gt 0) {
-                    $lines.Add("Currently IN STOCK PS5 Slim Disc 1TB stores:")
+                    $lines.Add("Currently IN STOCK PS5 stores (Slim Disc 1TB & Slim Digital 825GB):")
                     foreach ($row in $inStock) { $lines.Add($row) }
                 } else {
-                    $lines.Add("No tracked stores currently show confirmed PS5 Slim Disc 1TB stock.")
+                    $lines.Add("No tracked stores currently show confirmed PS5 Slim Disc 1TB or Slim Digital 825GB stock.")
                 }
                 $lines.Add("Out-of-stock / unavailable tracked stores: $oosCount.")
-                if ($st.seen_offers -and $st.seen_offers.qnb_dec_2026_18_24m) {
+                if ($qnbOn -and $st.seen_offers -and $st.seen_offers.qnb_dec_2026_18_24m) {
                     $lines.Add("Active December QNB 18/24M offers: " + (($st.seen_offers.qnb_dec_2026_18_24m) -join ", "))
                 }
                 if ($st.nbe_enabled -and $st.seen_offers -and $st.seen_offers.nbe_dec_2026_18_24m) {
-                    $lines.Add("Active NBE 18/24M offers: " + (($st.seen_offers.nbe_dec_2026_18_24m) -join ", "))
+                    $lines.Add("Active NBE 12/18/24M offers: " + (($st.seen_offers.nbe_dec_2026_18_24m) -join ", "))
                 }
                 if ($st.seen_offers -and $st.seen_offers.extra_egypt_promos -and @($st.seen_offers.extra_egypt_promos).Count -gt 0) {
                     $epStrings = @($st.seen_offers.extra_egypt_promos | Select-Object -First 4 | ForEach-Object { "$($_.provider): $($_.title)" })
@@ -362,7 +405,7 @@ try {
                 }
             } catch {}
         }
-        $lines.Add("Tools: Call lookup_info once per new topic with ONE broad search query (FIRST speak 'One moment, Sir, let me check that for you.' ONCE BEFORE calling it — remember all returned facts for follow-up questions). Call check_bank_offers_live whenever Sir asks to live-check QNB or NBE installment offers right now. Call check_store_live if Sir asks to live-check a specific Egyptian store right now. Call mute_alerts_today if Sir asks to mute deal phone calls today/for X hours. Call send_telegram_info whenever Sir asks you to send a link or note to Telegram. Call end_call only AFTER saying a brief British goodbye to Sir when he finishes the call.")
+        $lines.Add("Tools: Call lookup_info once per new topic with ONE broad search query (FIRST speak 'One moment, Sir, let me check that for you.' ONCE BEFORE calling it — remember all returned facts for follow-up questions). Call check_bank_offers_live whenever Sir asks to live-check $bankRuleTarget right now. Call check_store_live if Sir asks to live-check a specific Egyptian store right now. Call mute_alerts_today if Sir asks to mute deal phone calls today/for X hours. Call send_telegram_info whenever Sir asks you to send a link or note to Telegram. Call end_call only AFTER saying a brief British goodbye to Sir when he finishes the call.")
         return ($lines -join "`n")
     }
 
