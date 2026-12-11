@@ -183,7 +183,15 @@
     "amazon_eg": {
       "model": "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty",
       "edition": "slim_disc_1tb",
-      "models": {},
+      "models": {
+        "slim_disc_1tb": {
+          "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
+          "price_egp": 54000.0,
+          "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
       "price_egp": 54000.0,
       "url": "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.TgXUVkO-LkTjyuZtWoM4W9Duv0y4L8RfDPvDAlQjA_4&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1796957503&sr=8-2",
       "lowest_seen_price_egp": 45300.0,
@@ -194,7 +202,7 @@
       "early_stock_alerted_key": "amazon_eg:47999"
     },
     "noon_eg": {
-      "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
+      "model": "Sony PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023 | Best Price Egypt | Cairo, Giza",
       "edition": "slim_disc_1tb",
       "models": {
         "slim_disc_1tb": {
@@ -270,7 +278,7 @@
     },
     "elghazawy": {
       "model": "Sony Playstation 5 PS5 Slim , 1TB SSD Storage , 4K 120Hz TVs , 8K TVs , ( International Warranty) , White , CFI-2000 A01",
-      "edition": null,
+      "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 32500.0,
       "url": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
@@ -666,7 +674,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 2,
+    "vodafone_egypt": 3,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -682,21 +690,19 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 5,
+    "sharaf_dg": 6,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-11T02:21:03Z",
+  "previous_check_timestamp": "2026-12-11T02:51:05Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "Amazon Egypt: changed from IN STOCK to Out of stock (54,000 EGP)"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-11T02:55:02Z",
+    "audited_at_utc": "2026-12-11T03:24:56Z",
     "stores_rechecked": [
       "al_sheikh",
       "amazon_eg",
@@ -705,24 +711,25 @@
       "games2egypt",
       "noon_eg"
     ],
-    "corrections_made": [],
+    "corrections_made": [
+      "Amazon Egypt: Phase 2 hit block during re-verify; kept previous verified status"
+    ],
     "blocked_stores": [
+      "amazon_eg",
       "games_world_eg",
       "sharaf_dg",
       "vodafone_egypt"
     ],
-    "new_ads_found": [
-      "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.TgXUVkO-LkTjyuZtWoM4W9Duv0y4L8RfDPvDAlQjA_4&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1796957503&sr=8-2"
-    ]
+    "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-10T23:57:50Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-11T02:51:05Z",
+  "last_run_timestamp": "2026-12-11T03:21:00Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
     "games_world_eg": "2026-12-02",
-    "vodafone_egypt": "2026-12-10",
+    "vodafone_egypt": "2026-12-11",
     "dubai_phone": "2026-12-02",
     "carrefour_eg": "2026-12-02",
     "sharaf_dg": "2026-12-11",
