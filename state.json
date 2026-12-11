@@ -215,21 +215,14 @@
       "models": {
         "slim_disc_1tb": {
           "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
-          "price_egp": 54000.0,
-          "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/",
-          "in_stock": true,
-          "stock_channel": "Online / Alexandria Delivery"
-        },
-        "slim_disc_1tb_2c": {
-          "model": "Sony PlayStation 5 Slim Disc Console With Extra Wireless Controller - Grey Camouflage | Best Price Egypt | Cairo, Giza",
-          "price_egp": 65999.0,
-          "url": "https://www.noon.com/egypt-en/playstation-5-slim-disc-console-with-extra-wireless-controller-grey-camouflage/N70051818V/p/",
+          "price_egp": 53000.0,
+          "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 54000.0,
-      "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/",
+      "price_egp": 53000.0,
+      "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
       "lowest_seen_price_egp": 46882.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": true,
@@ -293,7 +286,7 @@
     },
     "elghazawy": {
       "model": "Sony Playstation 5 PS5 Slim , 1TB SSD Storage , 4K 120Hz TVs , 8K TVs , ( International Warranty) , White , CFI-2000 A01",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 32500.0,
       "url": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
@@ -413,7 +406,7 @@
     },
     "elaraby": {
       "model": "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
-      "edition": null,
+      "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 43499.0,
       "url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
@@ -695,8 +688,8 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 5,
-    "2b_egypt": 0,
+    "vodafone_egypt": 6,
+    "2b_egypt": 1,
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
@@ -706,39 +699,41 @@
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
-    "raneen": 0,
+    "raneen": 1,
     "miami_center": 0,
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 7,
+    "sharaf_dg": 8,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-11T16:50:56Z",
+  "previous_check_timestamp": "2026-12-11T17:21:02Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "Noon Egypt: price changed from 54,000 EGP to 53,000 EGP"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-11T17:24:00Z",
+    "audited_at_utc": "2026-12-11T17:55:33Z",
     "stores_rechecked": [
-      "2b_egypt",
       "al_sheikh",
+      "amazon_eg",
       "btech",
       "el_hoda_tel",
-      "games2egypt"
+      "games2egypt",
+      "noon_eg"
     ],
     "corrections_made": [
-      "Amazon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)",
-      "Noon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
+      "2B Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
-      "amazon_eg",
+      "2b_egypt",
       "games_world_eg",
-      "noon_eg",
+      "raneen",
       "sharaf_dg",
       "vodafone_egypt"
     ],
@@ -746,7 +741,7 @@
   },
   "last_laptop_heartbeat": "2026-12-11T12:58:23Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-11T17:21:02Z",
+  "last_run_timestamp": "2026-12-11T17:51:22Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
