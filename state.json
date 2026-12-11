@@ -183,7 +183,15 @@
     "amazon_eg": {
       "model": "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty",
       "edition": "slim_disc_1tb",
-      "models": {},
+      "models": {
+        "slim_disc_1tb": {
+          "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
+          "price_egp": 54000.0,
+          "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
       "price_egp": 54000.0,
       "url": "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.IiqXoc_6AdXouBWTL-S2DoKuT7GWwWKCuQHA_6pj1mU&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1796971949&sr=8-2",
       "lowest_seen_price_egp": 45300.0,
@@ -666,7 +674,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 1,
+    "vodafone_egypt": 2,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -682,28 +690,32 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 15,
+    "sharaf_dg": 16,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-11T07:20:53Z",
+  "previous_check_timestamp": "2026-12-11T07:50:58Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-11T07:55:07Z",
+    "audited_at_utc": "2026-12-11T08:24:28Z",
     "stores_rechecked": [
       "al_sheikh",
+      "amazon_eg",
       "btech",
       "el_hoda_tel",
       "games2egypt",
       "noon_eg"
     ],
-    "corrections_made": [],
+    "corrections_made": [
+      "Amazon Egypt: Phase 2 hit block during re-verify; kept previous verified status"
+    ],
     "blocked_stores": [
+      "amazon_eg",
       "games_world_eg",
       "sharaf_dg",
       "vodafone_egypt"
@@ -712,7 +724,7 @@
   },
   "last_laptop_heartbeat": "2026-12-10T23:57:50Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-11T07:50:58Z",
+  "last_run_timestamp": "2026-12-11T08:20:52Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
