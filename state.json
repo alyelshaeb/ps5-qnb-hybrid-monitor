@@ -191,7 +191,15 @@
     "amazon_eg": {
       "model": "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty",
       "edition": "slim_disc_1tb",
-      "models": {},
+      "models": {
+        "slim_disc_1tb": {
+          "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
+          "price_egp": 54000.0,
+          "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
       "price_egp": 54000.0,
       "url": "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.w_gKPFSyXI52WlroxhN5TFOTA_ofNIuo1NEBeyPf3Qo&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1797027813&sr=8-2",
       "lowest_seen_price_egp": 45300.0,
@@ -398,7 +406,7 @@
     },
     "elaraby": {
       "model": "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 43499.0,
       "url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
@@ -704,7 +712,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 0,
+    "vodafone_egypt": 1,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -715,50 +723,47 @@
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
-    "raneen": 2,
+    "raneen": 0,
     "miami_center": 0,
     "carrefour_eg": 0,
-    "el_hoda_tel": 1,
+    "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 18,
+    "sharaf_dg": 19,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-11T21:51:26Z",
+  "previous_check_timestamp": "2026-12-11T22:21:10Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "Amazon Egypt: changed from IN STOCK to Out of stock (54,000 EGP)"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-11T22:25:13Z",
+    "audited_at_utc": "2026-12-11T22:54:23Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
       "amazon_eg",
       "btech",
+      "el_hoda_tel",
       "games2egypt",
       "noon_eg"
     ],
     "corrections_made": [
-      "El-Hoda Tel: prevented false flip on blocked/failed fetch (kept IN STOCK)"
+      "Amazon Egypt: Phase 2 hit block during re-verify; kept previous verified status"
     ],
     "blocked_stores": [
-      "el_hoda_tel",
+      "amazon_eg",
       "games_world_eg",
-      "raneen",
-      "sharaf_dg"
+      "sharaf_dg",
+      "vodafone_egypt"
     ],
-    "new_ads_found": [
-      "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.w_gKPFSyXI52WlroxhN5TFOTA_ofNIuo1NEBeyPf3Qo&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1797027813&sr=8-2"
-    ]
+    "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-11T12:58:23Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-11T22:21:10Z",
+  "last_run_timestamp": "2026-12-11T22:50:48Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
