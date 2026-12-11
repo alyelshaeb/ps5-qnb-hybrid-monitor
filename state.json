@@ -182,21 +182,13 @@
     },
     "amazon_eg": {
       "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
-      "edition": "slim_disc_1tb",
-      "models": {
-        "slim_disc_1tb": {
-          "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
-          "price_egp": 54000.0,
-          "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
-          "in_stock": true,
-          "stock_channel": "Online / Alexandria Delivery"
-        }
-      },
+      "edition": null,
+      "models": {},
       "price_egp": 54000.0,
       "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
       "lowest_seen_price_egp": 45300.0,
       "last_price_drop_alerted_egp": null,
-      "in_stock": true,
+      "in_stock": false,
       "last_alerted_key": null,
       "nbe_last_alerted_key": null,
       "early_stock_alerted_key": "amazon_eg:47999"
@@ -398,7 +390,7 @@
     },
     "elaraby": {
       "model": "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 43499.0,
       "url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
@@ -685,46 +677,44 @@
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
-    "raneen": 1,
+    "raneen": 0,
     "miami_center": 0,
     "carrefour_eg": 0,
-    "el_hoda_tel": 1,
+    "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 1,
+    "sharaf_dg": 2,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-11T10:57:01Z",
+  "previous_check_timestamp": "2026-12-11T12:21:16Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "Amazon Egypt: changed from IN STOCK to Out of stock (54,000 EGP)"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-11T12:25:00Z",
+    "audited_at_utc": "2026-12-11T12:54:32Z",
     "stores_rechecked": [
       "al_sheikh",
       "amazon_eg",
       "btech",
+      "el_hoda_tel",
       "games2egypt",
       "noon_eg"
     ],
-    "corrections_made": [
-      "El-Hoda Tel: prevented false flip on blocked/failed fetch (kept IN STOCK)"
-    ],
+    "corrections_made": [],
     "blocked_stores": [
-      "amazon_eg",
-      "el_hoda_tel",
       "games_world_eg",
-      "raneen",
       "sharaf_dg"
     ],
     "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-11T10:57:01Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-11T12:21:16Z",
+  "last_run_timestamp": "2026-12-11T12:50:50Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
