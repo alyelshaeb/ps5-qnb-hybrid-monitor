@@ -286,7 +286,7 @@
     },
     "elghazawy": {
       "model": "Sony Playstation 5 PS5 Slim , 1TB SSD Storage , 4K 120Hz TVs , 8K TVs , ( International Warranty) , White , CFI-2000 A01",
-      "edition": null,
+      "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 32500.0,
       "url": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
@@ -406,7 +406,7 @@
     },
     "elaraby": {
       "model": "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 43499.0,
       "url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
@@ -688,8 +688,8 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 6,
-    "2b_egypt": 1,
+    "vodafone_egypt": 7,
+    "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
@@ -699,41 +699,38 @@
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
-    "raneen": 1,
+    "raneen": 0,
     "miami_center": 0,
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 8,
+    "sharaf_dg": 9,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-11T17:21:02Z",
+  "previous_check_timestamp": "2026-12-11T17:51:22Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "Noon Egypt: price changed from 54,000 EGP to 53,000 EGP"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-11T17:55:33Z",
+    "audited_at_utc": "2026-12-11T18:24:28Z",
     "stores_rechecked": [
+      "2b_egypt",
       "al_sheikh",
       "amazon_eg",
       "btech",
       "el_hoda_tel",
-      "games2egypt",
-      "noon_eg"
+      "games2egypt"
     ],
     "corrections_made": [
-      "2B Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
+      "Noon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
-      "2b_egypt",
       "games_world_eg",
-      "raneen",
+      "noon_eg",
       "sharaf_dg",
       "vodafone_egypt"
     ],
@@ -741,7 +738,7 @@
   },
   "last_laptop_heartbeat": "2026-12-11T12:58:23Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-11T17:51:22Z",
+  "last_run_timestamp": "2026-12-11T18:21:05Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
