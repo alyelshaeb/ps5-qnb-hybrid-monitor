@@ -72,7 +72,9 @@
       "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
     ],
     "nbe_dec_2026_18_24m": [],
-    "nbe_dec_2026_non_qualifying": [],
+    "nbe_dec_2026_non_qualifying": [
+      "dubai_phone:2026-12-31:6"
+    ],
     "nbe_news_alerts": [],
     "nbe_page_hashes": {
       "nbe_monthly": "591E26960667121E1FAFE1F17DE18DFD6F6127B3C3047D7B66DDD405281F9A35"
@@ -182,13 +184,21 @@
     },
     "amazon_eg": {
       "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
-      "edition": null,
-      "models": {},
+      "edition": "slim_disc_1tb",
+      "models": {
+        "slim_disc_1tb": {
+          "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
+          "price_egp": 54000.0,
+          "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
       "price_egp": 54000.0,
       "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
       "lowest_seen_price_egp": 45300.0,
       "last_price_drop_alerted_egp": null,
-      "in_stock": false,
+      "in_stock": true,
       "last_alerted_key": null,
       "nbe_last_alerted_key": null,
       "early_stock_alerted_key": "amazon_eg:47999"
@@ -296,7 +306,7 @@
     },
     "miami_center": {
       "model": "PlayStation 5 Digital 825GB",
-      "edition": null,
+      "edition": "slim_digital_825gb",
       "models": {},
       "price_egp": 55450.0,
       "url": "https://miamicenters.com/product/playstation-5-digital-825gb/",
@@ -390,7 +400,7 @@
     },
     "elaraby": {
       "model": "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
-      "edition": null,
+      "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 43499.0,
       "url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
@@ -671,7 +681,7 @@
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
-    "amazon_eg": 2,
+    "amazon_eg": 0,
     "noon_eg": 0,
     "cairo_sales": 0,
     "games2egypt": 0,
@@ -682,39 +692,37 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 2,
+    "sharaf_dg": 0,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-11T12:21:16Z",
+  "previous_check_timestamp": "2026-12-11T12:50:50Z",
   "nbe_enabled": true,
   "last_changes": [
-    "Amazon Egypt: changed from IN STOCK to Out of stock (54,000 EGP)"
+    "Amazon Egypt: back IN STOCK — 54,000 EGP"
   ],
   "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-11T12:54:32Z",
+    "audited_at_utc": "2026-12-11T13:04:02Z",
     "stores_rechecked": [
       "al_sheikh",
       "amazon_eg",
       "btech",
       "el_hoda_tel",
       "games2egypt",
-      "noon_eg"
+      "noon_eg",
+      "vodafone_egypt"
     ],
     "corrections_made": [],
-    "blocked_stores": [
-      "games_world_eg",
-      "sharaf_dg"
-    ],
+    "blocked_stores": [],
     "new_ads_found": []
   },
-  "last_laptop_heartbeat": "2026-12-11T10:57:01Z",
-  "last_run_source": "github",
-  "last_run_timestamp": "2026-12-11T12:50:50Z",
+  "last_laptop_heartbeat": "2026-12-11T12:58:23Z",
+  "last_run_source": "laptop",
+  "last_run_timestamp": "2026-12-11T12:58:23Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
