@@ -723,7 +723,7 @@
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
-    "amazon_eg": 0,
+    "amazon_eg": 1,
     "noon_eg": 0,
     "cairo_sales": 0,
     "games2egypt": 0,
@@ -740,30 +740,33 @@
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-12T13:21:01Z",
+  "previous_check_timestamp": "2026-12-12T13:31:43Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-12T13:37:08Z",
+    "audited_at_utc": "2026-12-12T14:02:10Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
-      "amazon_eg",
       "btech",
       "el_hoda_tel",
       "games2egypt",
       "noon_eg",
       "vodafone_egypt"
     ],
-    "corrections_made": [],
-    "blocked_stores": [],
+    "corrections_made": [
+      "Amazon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
+    ],
+    "blocked_stores": [
+      "amazon_eg"
+    ],
     "new_ads_found": []
   },
-  "last_laptop_heartbeat": "2026-12-12T13:31:43Z",
+  "last_laptop_heartbeat": "2026-12-12T13:57:36Z",
   "last_run_source": "laptop",
-  "last_run_timestamp": "2026-12-12T13:31:43Z",
+  "last_run_timestamp": "2026-12-12T13:57:36Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
