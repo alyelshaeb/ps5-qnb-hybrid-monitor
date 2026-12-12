@@ -190,8 +190,16 @@
     },
     "amazon_eg": {
       "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
-      "edition": null,
-      "models": {},
+      "edition": "slim_disc_1tb",
+      "models": {
+        "slim_disc_1tb": {
+          "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
+          "price_egp": 54000.0,
+          "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
       "price_egp": 54000.0,
       "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
       "lowest_seen_price_egp": 45300.0,
@@ -278,7 +286,7 @@
     },
     "elghazawy": {
       "model": "Sony Playstation 5 PS5 Slim , 1TB SSD Storage , 4K 120Hz TVs , 8K TVs , ( International Warranty) , White , CFI-2000 A01",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 32500.0,
       "url": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
@@ -708,7 +716,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 4,
+    "vodafone_egypt": 0,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -722,43 +730,46 @@
     "raneen": 0,
     "miami_center": 0,
     "carrefour_eg": 0,
-    "el_hoda_tel": 0,
+    "el_hoda_tel": 1,
     "rizkalla": 0,
-    "sharaf_dg": 27,
+    "sharaf_dg": 28,
     "al_sheikh": 0,
     "elaraby": 0,
-    "cairo_cart": 0,
+    "cairo_cart": 1,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-12T02:20:54Z",
+  "previous_check_timestamp": "2026-12-12T02:50:55Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "Amazon Egypt: changed from IN STOCK to Out of stock (54,000 EGP)"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-12T02:55:00Z",
+    "audited_at_utc": "2026-12-12T03:24:17Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
       "amazon_eg",
       "btech",
-      "el_hoda_tel",
-      "games2egypt",
-      "noon_eg"
+      "games2egypt"
     ],
-    "corrections_made": [],
+    "corrections_made": [
+      "Amazon Egypt: Phase 2 hit block during re-verify; kept previous verified status",
+      "Noon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)",
+      "El-Hoda Tel: prevented false flip on blocked/failed fetch (kept IN STOCK)"
+    ],
     "blocked_stores": [
+      "amazon_eg",
+      "cairo_cart",
+      "el_hoda_tel",
       "games_world_eg",
-      "sharaf_dg",
-      "vodafone_egypt"
+      "noon_eg",
+      "sharaf_dg"
     ],
     "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-11T12:58:23Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-12T02:50:55Z",
+  "last_run_timestamp": "2026-12-12T03:20:53Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
