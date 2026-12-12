@@ -210,11 +210,11 @@
       "early_stock_alerted_key": "amazon_eg:47999"
     },
     "noon_eg": {
-      "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
+      "model": "Sony PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023 | Best Price Egypt | Cairo, Giza",
       "edition": "slim_disc_1tb",
       "models": {
         "slim_disc_1tb": {
-          "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
+          "model": "Sony PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023 | Best Price Egypt | Cairo, Giza",
           "price_egp": 53000.0,
           "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
           "in_stock": true,
@@ -286,7 +286,7 @@
     },
     "elghazawy": {
       "model": "Sony Playstation 5 PS5 Slim , 1TB SSD Storage , 4K 120Hz TVs , 8K TVs , ( International Warranty) , White , CFI-2000 A01",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 32500.0,
       "url": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
@@ -716,7 +716,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 1,
+    "vodafone_egypt": 2,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -732,19 +732,19 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 32,
+    "sharaf_dg": 33,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-12T04:50:54Z",
+  "previous_check_timestamp": "2026-12-12T05:20:47Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-12T05:24:13Z",
+    "audited_at_utc": "2026-12-12T05:54:41Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -756,6 +756,7 @@
     ],
     "corrections_made": [],
     "blocked_stores": [
+      "amazon_eg",
       "games_world_eg",
       "sharaf_dg",
       "vodafone_egypt"
@@ -764,7 +765,7 @@
   },
   "last_laptop_heartbeat": "2026-12-11T12:58:23Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-12T05:20:47Z",
+  "last_run_timestamp": "2026-12-12T05:50:53Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
