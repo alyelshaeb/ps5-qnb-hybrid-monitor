@@ -109,12 +109,20 @@
     "2b_egypt": {
       "model": "Sony Playstation 5 Standard Slim  (1 year warranty)",
       "edition": "slim_disc_1tb",
-      "models": {},
+      "models": {
+        "slim_disc_1tb": {
+          "model": "Sony Playstation 5 Standard Slim  (1 year warranty)",
+          "price_egp": 59999.0,
+          "url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
       "price_egp": 59999.0,
       "url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
       "lowest_seen_price_egp": 48999.0,
       "last_price_drop_alerted_egp": null,
-      "in_stock": false,
+      "in_stock": true,
       "last_alerted_key": null,
       "nbe_last_alerted_key": null,
       "early_stock_alerted_key": null
@@ -700,7 +708,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 2,
+    "vodafone_egypt": 0,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -716,20 +724,23 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 2,
+    "sharaf_dg": 3,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-12T16:20:51Z",
+  "previous_check_timestamp": "2026-12-12T16:50:46Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "2B Egypt: back IN STOCK — 59,999 EGP"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-12T16:54:51Z",
+    "audited_at_utc": "2026-12-12T17:24:26Z",
     "stores_rechecked": [
+      "2b_egypt",
       "al_sheikh",
       "btech",
       "el_hoda_tel",
@@ -738,15 +749,16 @@
     ],
     "corrections_made": [],
     "blocked_stores": [
+      "amazon_eg",
       "games_world_eg",
-      "sharaf_dg",
-      "vodafone_egypt"
+      "noon_eg",
+      "sharaf_dg"
     ],
     "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-12T14:57:40Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-12T16:50:46Z",
+  "last_run_timestamp": "2026-12-12T17:20:53Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
