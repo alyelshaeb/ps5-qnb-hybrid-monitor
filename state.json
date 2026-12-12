@@ -1,5 +1,5 @@
 {
-  "last_daily_ping_date": "2026-12-11",
+  "last_daily_ping_date": "2026-12-12",
   "consecutive_degraded_runs": 0,
   "last_health_alert_date": null,
   "telegram_last_update_id": 976413512,
@@ -716,7 +716,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 1,
+    "vodafone_egypt": 2,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -732,19 +732,19 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 35,
+    "sharaf_dg": 36,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-12T06:21:11Z",
+  "previous_check_timestamp": "2026-12-12T06:51:06Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-12T06:55:06Z",
+    "audited_at_utc": "2026-12-12T07:24:18Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -765,7 +765,7 @@
   },
   "last_laptop_heartbeat": "2026-12-11T12:58:23Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-12T06:51:06Z",
+  "last_run_timestamp": "2026-12-12T07:20:46Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
