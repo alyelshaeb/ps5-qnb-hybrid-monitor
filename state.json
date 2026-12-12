@@ -215,14 +215,14 @@
       "models": {
         "slim_disc_1tb": {
           "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
-          "price_egp": 53678.3,
-          "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/",
+          "price_egp": 53000.0,
+          "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 53678.3,
-      "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/",
+      "price_egp": 53000.0,
+      "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
       "lowest_seen_price_egp": 46882.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": true,
@@ -716,7 +716,7 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 2,
+    "vodafone_egypt": 3,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
@@ -732,32 +732,32 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 42,
+    "sharaf_dg": 43,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-12T09:50:51Z",
+  "previous_check_timestamp": "2026-12-12T09:57:46Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "Noon Egypt: price changed from 53,678 EGP to 53,000 EGP"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-12T10:01:39Z",
+    "audited_at_utc": "2026-12-12T10:24:53Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
+      "amazon_eg",
       "btech",
       "el_hoda_tel",
       "games2egypt",
       "noon_eg"
     ],
-    "corrections_made": [
-      "Amazon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
-    ],
+    "corrections_made": [],
     "blocked_stores": [
-      "amazon_eg",
       "games_world_eg",
       "sharaf_dg",
       "vodafone_egypt"
@@ -766,7 +766,7 @@
   },
   "last_laptop_heartbeat": "2026-12-11T12:58:23Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-12T09:57:46Z",
+  "last_run_timestamp": "2026-12-12T10:20:55Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
