@@ -153,8 +153,8 @@
         },
         "slim_digital_825gb": {
           "model": "Sony Playstation 5 Slim Digital Edition 825 GB ,1 Controllers ,White",
-          "price_egp": 43775.0,
-          "url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=58b7af55-cc54-4792-9294-c8b7fa4df703",
+          "price_egp": 50999.0,
+          "url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=3d0575c0-9b05-44ff-a78c-cfd431a3c7b3",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         },
@@ -166,14 +166,14 @@
           "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 43775.0,
-      "url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=58b7af55-cc54-4792-9294-c8b7fa4df703",
+      "price_egp": 50999.0,
+      "url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=3d0575c0-9b05-44ff-a78c-cfd431a3c7b3",
       "lowest_seen_price_egp": 43775.0,
       "last_price_drop_alerted_egp": 43775,
       "in_stock": true,
       "last_alerted_key": null,
       "nbe_last_alerted_key": null,
-      "early_stock_alerted_key": "btech:43775"
+      "early_stock_alerted_key": "btech:50999"
     },
     "raya": {
       "model": "No PS5 Slim Disc 1TB listed",
@@ -207,13 +207,13 @@
       "models": {
         "slim_disc_1tb": {
           "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
-          "price_egp": 55000.0,
+          "price_egp": 53000.0,
           "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 55000.0,
+      "price_egp": 53000.0,
       "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
       "lowest_seen_price_egp": 46882.0,
       "last_price_drop_alerted_egp": null,
@@ -748,21 +748,22 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 4,
+    "sharaf_dg": 5,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-12T23:20:43Z",
+  "previous_check_timestamp": "2026-12-12T23:50:45Z",
   "nbe_enabled": true,
   "last_changes": [
-    "Noon Egypt: price changed from 53,000 EGP to 55,000 EGP"
+    "B.TECH: price changed from 43,775 EGP to 50,999 EGP",
+    "Noon Egypt: price changed from 55,000 EGP to 53,000 EGP"
   ],
   "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-12T23:54:22Z",
+    "audited_at_utc": "2026-12-13T00:24:39Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -776,11 +777,13 @@
       "games_world_eg",
       "sharaf_dg"
     ],
-    "new_ads_found": []
+    "new_ads_found": [
+      "B.TECH: https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=3d0575c0-9b05-44ff-a78c-cfd431a3c7b3"
+    ]
   },
   "last_laptop_heartbeat": "2026-12-12T20:52:14Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-12T23:50:45Z",
+  "last_run_timestamp": "2026-12-13T00:20:53Z",
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
     "noon_eg": "2026-12-02",
