@@ -307,46 +307,24 @@ async function dispatchGitHubWorkflow(
 
 async function getSystemPowerState(env) {
   try {
-    const resp = await fetch(
-      "https://api.github.com/repos/alyelshaeb/ps5-qnb-hybrid-monitor/actions/workflows/ps5_monitor.yml",
-      {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-          Accept: "application/vnd.github+json",
-          "User-Agent": "ps5-qnb-monitor-worker",
-          "X-GitHub-Api-Version": "2022-11-28",
-          "Cache-Control": "no-cache",
-        },
-      }
-    );
-    if (!resp.ok) {
-      return { ok: false, isOn: true, state: "unknown", status: resp.status };
+    if (!env.POWER_KV) {
+      return { ok: false, isOn: true, state: "no_kv", status: 500 };
     }
-    const data = await resp.json();
-    const state = String(data?.state || "unknown");
-    return { ok: true, isOn: state === "active", state, status: resp.status };
+    const raw = await env.POWER_KV.get("power");
+    const state = raw === "OFF" ? "OFF" : "ON";
+    return { ok: true, isOn: state === "ON", state, status: 200 };
   } catch {
     return { ok: false, isOn: true, state: "error", status: 0 };
   }
 }
 
 async function setSystemPowerState(env, turnOn) {
-  const action = turnOn ? "enable" : "disable";
   try {
-    const resp = await fetch(
-      `https://api.github.com/repos/alyelshaeb/ps5-qnb-hybrid-monitor/actions/workflows/ps5_monitor.yml/${action}`,
-      {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-          Accept: "application/vnd.github+json",
-          "User-Agent": "ps5-qnb-monitor-worker",
-          "X-GitHub-Api-Version": "2022-11-28",
-        },
-      }
-    );
-    return { ok: resp.ok || resp.status === 204, status: resp.status };
+    if (!env.POWER_KV) {
+      return { ok: false, status: 500 };
+    }
+    await env.POWER_KV.put("power", turnOn ? "ON" : "OFF");
+    return { ok: true, status: 200 };
   } catch {
     return { ok: false, status: 0 };
   }
@@ -1071,6 +1049,28 @@ export default {
         version: "v2.15",
         focus: "nbe-alexandria-50k",
       });
+    }
+
+    if (request.method === "GET" && url.pathname === "/power-status") {
+      const pwr = await getSystemPowerState(env);
+      return Response.json(
+        { ok: pwr.ok, power: pwr.isOn ? "ON" : "OFF" },
+        { status: pwr.ok ? 200 : 500, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    if (request.method === "POST" && url.pathname === "/power-status") {
+      const providedToken = url.searchParams.get("token") || request.headers.get("X-Jarvis-Token") || "";
+      const validPower = await timingSafeSecretMatch(providedToken, env.CALL_TRIGGER_TOKEN || "");
+      if (!validPower) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const nextState = String(url.searchParams.get("state") || "").toUpperCase();
+      if (nextState !== "ON" && nextState !== "OFF") {
+        return Response.json({ ok: false, error: "Expected state=ON or state=OFF" }, { status: 400 });
+      }
+      const setRes = await setSystemPowerState(env, nextState === "ON");
+      return Response.json({ ok: setRes.ok, power: nextState }, { status: setRes.ok ? 200 : 500 });
     }
 
     if ((request.method === "GET" || request.method === "POST") && url.pathname === "/morning-briefing") {

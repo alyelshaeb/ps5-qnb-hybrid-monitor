@@ -1,24 +1,27 @@
 $ErrorActionPreference = "SilentlyContinue"
 $RepoRoot = $PSScriptRoot
 $FlagFile = Join-Path $RepoRoot "SYSTEM_PAUSED.flag"
-$env:PATH = "$env:LOCALAPPDATA\Programs\MinGit\cmd;$env:LOCALAPPDATA\Programs\gh\bin;$env:PATH"
+$PowerUrl = "https://ps5-qnb-monitor-worker.alyelshaeb.workers.dev/power-status"
 
-$wfState = ""
+$remotePower = ""
 try {
-    $wfState = (gh api /repos/alyelshaeb/ps5-qnb-hybrid-monitor/actions/workflows/ps5_monitor.yml --jq .state 2>$null | Out-String).Trim()
+    $resp = Invoke-RestMethod -Uri $PowerUrl -Method Get -TimeoutSec 6
+    if ($resp -and $resp.ok -and $resp.power) {
+        $remotePower = ([string]$resp.power).ToUpper()
+    }
 } catch {
-    $wfState = ""
+    $remotePower = ""
 }
 
-if ($wfState -eq "active") {
+if ($remotePower -eq "ON") {
     if (Test-Path $FlagFile) {
         Remove-Item -Path $FlagFile -Force -ErrorAction SilentlyContinue
     }
     Write-Output "ON"
     exit 0
-} elseif ($wfState) {
+} elseif ($remotePower -eq "OFF") {
     $ts = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
-    [System.IO.File]::WriteAllText($FlagFile, "Synced OFF ($wfState) on $ts`n", (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText($FlagFile, "Synced OFF on $ts`n", (New-Object System.Text.UTF8Encoding($false)))
     Write-Output "OFF"
     exit 0
 }

@@ -8,15 +8,25 @@ $ErrorActionPreference = "Continue"
 $RepoRoot = $PSScriptRoot
 $FlagFile = Join-Path $RepoRoot "SYSTEM_PAUSED.flag"
 $PowerScript = Join-Path $RepoRoot "check_power_state.ps1"
+$EnvFile = Join-Path $RepoRoot ".env"
 $LogDir = Join-Path $RepoRoot "logs"
 $StatusLog = Join-Path $LogDir "toggle_status.txt"
 $SilentVbs = Join-Path $RepoRoot "run_silent.vbs"
 $ListenerScript = Join-Path $RepoRoot "jarvis_inbound_listener.ps1"
-
-$env:PATH = "$env:LOCALAPPDATA\Programs\MinGit\cmd;$env:LOCALAPPDATA\Programs\gh\bin;$env:PATH"
+$PowerUrl = "https://ps5-qnb-monitor-worker.alyelshaeb.workers.dev/power-status"
 
 if (-not (Test-Path $LogDir)) {
     New-Item -ItemType Directory -Path $LogDir -Force | Out-Null
+}
+
+function Set-RemotePower {
+    param([ValidateSet("ON", "OFF")] [string]$TargetState)
+    try {
+        if (-not (Test-Path $EnvFile)) { return }
+        $callTok = ((Get-Content $EnvFile | Where-Object { $_ -match '^CALL_TRIGGER_TOKEN=' } | Select-Object -First 1) -replace '^CALL_TRIGGER_TOKEN=','').Trim().Trim('"').Trim("'")
+        if (-not $callTok) { return }
+        Invoke-RestMethod -Uri "${PowerUrl}?state=${TargetState}" -Method Post -Headers @{ "X-Jarvis-Token" = $callTok } -TimeoutSec 10 | Out-Null
+    } catch {}
 }
 
 if ($Action -eq "Toggle") {
@@ -59,7 +69,7 @@ if ($Action -eq "Off") {
         Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
     }
 
-    try { gh workflow disable 434752403 | Out-Null } catch {}
+    Set-RemotePower -TargetState "OFF"
 
     [System.IO.File]::WriteAllText($StatusLog, "[$ts] OFF (Paused)`n", (New-Object System.Text.UTF8Encoding($false)))
     Write-Output "OFF"
@@ -71,7 +81,7 @@ if ($Action -eq "On") {
         Remove-Item -Path $FlagFile -Force -ErrorAction SilentlyContinue
     }
 
-    try { gh workflow enable 434752403 | Out-Null } catch {}
+    Set-RemotePower -TargetState "ON"
 
     Enable-ScheduledTask -TaskName "PS5_Jarvis_Inbound_Listener" -ErrorAction SilentlyContinue | Out-Null
     if ((Test-Path $SilentVbs) -and (Test-Path $ListenerScript)) {

@@ -62,6 +62,7 @@ jobs:
           python3 - <<'PY'
           import json
           import os
+          import urllib.request
           from datetime import datetime, timedelta, timezone
 
           force = os.environ.get("FORCE_RUN", "").lower() == "true"
@@ -71,7 +72,25 @@ jobs:
           morning_briefing = os.environ.get("MORNING_BRIEFING", "").lower() == "true"
           run_live = True
 
-          if morning_briefing:
+          power_off = False
+          if not run_tests and not test_call and not talk_call:
+              try:
+                  req = urllib.request.Request(
+                      "https://ps5-qnb-monitor-worker.alyelshaeb.workers.dev/power-status",
+                      headers={"User-Agent": "ps5-monitor-ci", "Cache-Control": "no-cache"},
+                  )
+                  with urllib.request.urlopen(req, timeout=8) as r:
+                      pwr = json.loads(r.read().decode("utf-8"))
+                  if str(pwr.get("power", "")).upper() == "OFF":
+                      power_off = True
+              except Exception as exc:
+                  print(f"Power status lookup warning: {exc}")
+
+          if power_off:
+              run_live = False
+              morning_briefing = False
+              print("Master power switch is OFF (Paused); skipping cloud fallback run.")
+          elif morning_briefing:
               run_live = False
               print("Morning briefing call requested; skipping browser setup and store scraping.")
           elif talk_call:
