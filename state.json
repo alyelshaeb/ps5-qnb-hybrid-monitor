@@ -190,7 +190,7 @@
     },
     "amazon_eg": {
       "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
-      "edition": null,
+      "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 54000.0,
       "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
@@ -278,7 +278,7 @@
     },
     "elghazawy": {
       "model": "Sony Playstation 5 PS5 Slim , 1TB SSD Storage , 4K 120Hz TVs , 8K TVs , ( International Warranty) , White , CFI-2000 A01",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 32500.0,
       "url": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
@@ -772,19 +772,19 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 27,
+    "sharaf_dg": 28,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-14T08:50:48Z",
+  "previous_check_timestamp": "2026-12-14T09:20:52Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-14T09:23:20Z",
+    "audited_at_utc": "2026-12-14T09:53:37Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -795,7 +795,6 @@
     ],
     "corrections_made": [],
     "blocked_stores": [
-      "amazon_eg",
       "games_world_eg",
       "sharaf_dg"
     ],
@@ -803,7 +802,7 @@
   },
   "last_laptop_heartbeat": "2026-12-13T19:11:25Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-14T09:20:52Z",
+  "last_run_timestamp": "2026-12-14T09:50:52Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
