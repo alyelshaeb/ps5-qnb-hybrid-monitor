@@ -206,7 +206,7 @@
       "edition": "slim_disc_1tb",
       "models": {
         "slim_disc_1tb": {
-          "model": "Sony PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023 | Best Price Egypt | Cairo, Giza",
+          "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
           "price_egp": 55000.0,
           "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
           "in_stock": true,
@@ -278,7 +278,7 @@
     },
     "elghazawy": {
       "model": "Sony Playstation 5 PS5 Slim , 1TB SSD Storage , 4K 120Hz TVs , 8K TVs , ( International Warranty) , White , CFI-2000 A01",
-      "edition": null,
+      "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 32500.0,
       "url": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
@@ -772,19 +772,19 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 12,
+    "sharaf_dg": 13,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-14T01:50:47Z",
+  "previous_check_timestamp": "2026-12-14T02:20:52Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-14T02:23:18Z",
+    "audited_at_utc": "2026-12-14T02:53:29Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -802,7 +802,7 @@
   },
   "last_laptop_heartbeat": "2026-12-13T19:11:25Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-14T02:20:52Z",
+  "last_run_timestamp": "2026-12-14T02:50:48Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
