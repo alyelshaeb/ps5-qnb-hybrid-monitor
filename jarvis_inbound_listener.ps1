@@ -1,6 +1,7 @@
 ﻿$ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-if (Test-Path (Join-Path $ScriptDir "SYSTEM_PAUSED.flag")) { exit 0 }
+$powerCheckScript = Join-Path $ScriptDir "check_power_state.ps1"
+if ((Test-Path $powerCheckScript) -and ((& $powerCheckScript | Select-Object -Last 1) -eq "OFF")) { exit 0 }
 $EnvFile = Join-Path $ScriptDir ".env"
 $BridgeCsFile = Join-Path $ScriptDir "jarvis_live_bridge.cs"
 $StateFile = Join-Path $ScriptDir "state.json"

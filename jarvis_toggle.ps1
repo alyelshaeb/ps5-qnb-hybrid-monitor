@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = "Continue"
 $RepoRoot = $PSScriptRoot
 $FlagFile = Join-Path $RepoRoot "SYSTEM_PAUSED.flag"
-$StateFile = Join-Path $RepoRoot "state.json"
+$PowerScript = Join-Path $RepoRoot "check_power_state.ps1"
 $LogDir = Join-Path $RepoRoot "logs"
 $StatusLog = Join-Path $LogDir "toggle_status.txt"
 $SilentVbs = Join-Path $RepoRoot "run_silent.vbs"
@@ -19,42 +19,16 @@ if (-not (Test-Path $LogDir)) {
     New-Item -ItemType Directory -Path $LogDir -Force | Out-Null
 }
 
-function Set-PausedStateInJson {
-    param([bool]$IsPaused)
-    try {
-        if (-not (Test-Path $StateFile)) { return }
-        $raw = [System.IO.File]::ReadAllText($StateFile, [System.Text.Encoding]::UTF8)
-        $obj = $raw | ConvertFrom-Json
-        if ($null -eq $obj.PSObject.Properties["system_paused"]) {
-            $obj | Add-Member -NotePropertyName "system_paused" -NotePropertyValue $IsPaused
-        } else {
-            $obj.system_paused = $IsPaused
-        }
-        $json = $obj | ConvertTo-Json -Depth 15
-        [System.IO.File]::WriteAllText($StateFile, $json + "`n", (New-Object System.Text.UTF8Encoding($false)))
-
-        Push-Location $RepoRoot
-        try {
-            git add state.json | Out-Null
-            $diffCheck = git diff --cached --name-only -- state.json
-            if ($diffCheck) {
-                $label = if ($IsPaused) { "Pause" } else { "Resume" }
-                git commit -m "${label}: Set system_paused=$IsPaused" | Out-Null
-                git pull --rebase --autostash origin main | Out-Null
-                git push origin main | Out-Null
-            }
-        } finally {
-            Pop-Location
-        }
-    } catch {}
-}
-
 if ($Action -eq "Toggle") {
-    $Action = if (Test-Path $FlagFile) { "On" } else { "Off" }
+    $cur = if (Test-Path $PowerScript) { (& $PowerScript | Select-Object -Last 1) } elseif (Test-Path $FlagFile) { "OFF" } else { "ON" }
+    $Action = if ($cur -eq "OFF") { "On" } else { "Off" }
 }
 
 if ($Action -eq "Status") {
-    if (Test-Path $FlagFile) {
+    if (Test-Path $PowerScript) {
+        $res = (& $PowerScript | Select-Object -Last 1)
+        Write-Output $res
+    } elseif (Test-Path $FlagFile) {
         Write-Output "OFF"
     } else {
         Write-Output "ON"
@@ -65,7 +39,7 @@ if ($Action -eq "Status") {
 $ts = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
 
 if ($Action -eq "Off") {
-    $flagMsg = "All JARVIS, PS5, and SSD systems paused via ON/OFF button on $ts."
+    $flagMsg = "All JARVIS, PS5, and SSD systems paused on $ts."
     [System.IO.File]::WriteAllText($FlagFile, $flagMsg + "`n", (New-Object System.Text.UTF8Encoding($false)))
 
     Stop-ScheduledTask -TaskName "PS5_Jarvis_Inbound_Listener" -ErrorAction SilentlyContinue
@@ -86,7 +60,6 @@ if ($Action -eq "Off") {
     }
 
     try { gh workflow disable 434752403 | Out-Null } catch {}
-    Set-PausedStateInJson -IsPaused $true
 
     [System.IO.File]::WriteAllText($StatusLog, "[$ts] OFF (Paused)`n", (New-Object System.Text.UTF8Encoding($false)))
     Write-Output "OFF"
@@ -98,13 +71,12 @@ if ($Action -eq "On") {
         Remove-Item -Path $FlagFile -Force -ErrorAction SilentlyContinue
     }
 
+    try { gh workflow enable 434752403 | Out-Null } catch {}
+
     Enable-ScheduledTask -TaskName "PS5_Jarvis_Inbound_Listener" -ErrorAction SilentlyContinue | Out-Null
     if ((Test-Path $SilentVbs) -and (Test-Path $ListenerScript)) {
         Start-Process -FilePath "wscript.exe" -ArgumentList "//B //Nologo `"$SilentVbs`" `"$ListenerScript`"" -WindowStyle Hidden
     }
-
-    try { gh workflow enable 434752403 | Out-Null } catch {}
-    Set-PausedStateInJson -IsPaused $false
 
     [System.IO.File]::WriteAllText($StatusLog, "[$ts] ON (Running)`n", (New-Object System.Text.UTF8Encoding($false)))
     Write-Output "ON"

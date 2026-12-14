@@ -6,7 +6,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = $PSScriptRoot
-if (Test-Path (Join-Path $RepoRoot "SYSTEM_PAUSED.flag")) { exit 0 }
+$powerCheckScript = Join-Path $RepoRoot "check_power_state.ps1"
+if ((Test-Path $powerCheckScript) -and ((& $powerCheckScript | Select-Object -Last 1) -eq "OFF")) { exit 0 }
 $LogDir = Join-Path $RepoRoot "logs"
 $LogFile = Join-Path $LogDir "local_check.log"
 $Phase1Script = Join-Path $RepoRoot "run_local_phase1.ps1"

@@ -1,7 +1,5 @@
 Option Explicit
-Dim shell, args, i, cmd, fso
-Set fso = CreateObject("Scripting.FileSystemObject")
-If fso.FileExists(fso.GetParentFolderName(WScript.ScriptFullName) & "\SYSTEM_PAUSED.flag") Then WScript.Quit 0
+Dim shell, args, i, cmd
 Set shell = CreateObject("WScript.Shell")
 Set args = WScript.Arguments
 If args.Count < 1 Then WScript.Quit 1

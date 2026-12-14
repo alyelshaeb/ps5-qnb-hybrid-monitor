@@ -211,6 +211,15 @@ const INLINE_BUTTONS = {
   ],
 };
 
+const POWER_BUTTONS = {
+  inline_keyboard: [
+    [
+      { text: "🟢 Turn ON", callback_data: "cmd_power_on" },
+      { text: "🔴 Turn OFF", callback_data: "cmd_power_off" },
+    ],
+  ],
+};
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function escapeHtml(value) {
@@ -242,8 +251,10 @@ async function sendTelegram(env, text, withButtons = false) {
     parse_mode: "HTML",
     disable_web_page_preview: true,
   };
-  if (withButtons) {
+  if (withButtons === true) {
     payload.reply_markup = INLINE_BUTTONS;
+  } else if (withButtons && typeof withButtons === "object") {
+    payload.reply_markup = withButtons;
   }
   const resp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: "POST",
@@ -292,6 +303,68 @@ async function dispatchGitHubWorkflow(
     }
   );
   return { ok: resp.ok, status: resp.status };
+}
+
+async function getSystemPowerState(env) {
+  try {
+    const resp = await fetch(
+      "https://api.github.com/repos/alyelshaeb/ps5-qnb-hybrid-monitor/actions/workflows/ps5_monitor.yml",
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+          Accept: "application/vnd.github+json",
+          "User-Agent": "ps5-qnb-monitor-worker",
+          "X-GitHub-Api-Version": "2022-11-28",
+          "Cache-Control": "no-cache",
+        },
+      }
+    );
+    if (!resp.ok) {
+      return { ok: false, isOn: true, state: "unknown", status: resp.status };
+    }
+    const data = await resp.json();
+    const state = String(data?.state || "unknown");
+    return { ok: true, isOn: state === "active", state, status: resp.status };
+  } catch {
+    return { ok: false, isOn: true, state: "error", status: 0 };
+  }
+}
+
+async function setSystemPowerState(env, turnOn) {
+  const action = turnOn ? "enable" : "disable";
+  try {
+    const resp = await fetch(
+      `https://api.github.com/repos/alyelshaeb/ps5-qnb-hybrid-monitor/actions/workflows/ps5_monitor.yml/${action}`,
+      {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+          Accept: "application/vnd.github+json",
+          "User-Agent": "ps5-qnb-monitor-worker",
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+      }
+    );
+    return { ok: resp.ok || resp.status === 204, status: resp.status };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+
+function formatPowerCard(isOn, note = "") {
+  const statusLine = isOn
+    ? "<b>Current State:</b> 🟢 <b>ON (Running)</b>"
+    : "<b>Current State:</b> 🔴 <b>OFF (Paused)</b>";
+  const detailLine = isOn
+    ? "All watchers, Jarvis alerts, and online backup checks are active."
+    : "All laptop watchers, online backup checks, and automatic alerts are paused.";
+  const lines = ["<b>⚡ JARVIS Master Power Switch</b>", statusLine, detailLine];
+  if (note) {
+    lines.push("", escapeHtml(note));
+  }
+  lines.push("", "<i>Tap a button below anytime to switch ON or OFF from your phone.</i>");
+  return lines.join("\n");
 }
 
 async function fetchLiveState(env) {
@@ -825,13 +898,47 @@ function formatStatusV2Auto(state, nowMs = Date.now()) {
 }
 
 async function handleTelegramCommand(env, cmd) {
+  if (cmd === "power" || cmd === "/power") {
+    const pwr = await getSystemPowerState(env);
+    await sendTelegram(env, formatPowerCard(pwr.isOn), POWER_BUTTONS);
+    return;
+  }
+
+  if (cmd === "power_on" || cmd === "on" || cmd === "/on" || cmd === "resume" || cmd === "/resume") {
+    const res = await setSystemPowerState(env, true);
+    if (res.ok) {
+      await sendTelegram(
+        env,
+        formatPowerCard(true, "Turned ON! Laptop checks and online backup will resume on schedule (you can also tap Check Now for an instant scan)."),
+        POWER_BUTTONS
+      );
+    } else {
+      await sendTelegram(env, `Sorry, could not turn systems ON right now (code ${res.status}).`, POWER_BUTTONS);
+    }
+    return;
+  }
+
+  if (cmd === "power_off" || cmd === "off" || cmd === "/off" || cmd === "pause" || cmd === "/pause") {
+    const res = await setSystemPowerState(env, false);
+    if (res.ok) {
+      await sendTelegram(
+        env,
+        formatPowerCard(false, "Turned OFF! Everything on your laptop and online backup is now paused until you tap Turn ON."),
+        POWER_BUTTONS
+      );
+    } else {
+      await sendTelegram(env, `Sorry, could not turn systems OFF right now (code ${res.status}).`, POWER_BUTTONS);
+    }
+    return;
+  }
+
   if (cmd === "status" || cmd === "/status") {
     try {
-      const state = await fetchLiveState(env);
+      const [state, pwr] = await Promise.all([fetchLiveState(env), getSystemPowerState(env)]);
       const statusHtml = formatStatusV2Auto(state, Date.now());
       const prefix =
-        state?.system_paused === true
-          ? "<i>⏸ System is currently PAUSED (OFF). Double-click JARVIS_ON_OFF on your laptop to turn it back ON.</i>\n\n"
+        pwr.ok && !pwr.isOn
+          ? "<i>⏸ System is currently PAUSED (OFF). Tap /power anytime to turn it back ON.</i>\n\n"
           : "";
       await sendTelegram(env, prefix + statusHtml);
     } catch (err) {
@@ -911,6 +1018,7 @@ async function handleTelegramCommand(env, cmd) {
       env,
       [
         "<b>PS5 &amp; NBE Watcher Commands</b>",
+        "- Send <b>/power</b> for the 1-tap ON / OFF switch.",
         "- Send <b>/talk</b> to start a live two-way voice conversation with Jarvis.",
         "- Send <b>/status</b> for the latest update (short summary if nothing changed).",
         "- Send <b>/full</b> for the full store-by-store table anytime.",
@@ -997,6 +1105,10 @@ export default {
       if (liveState?.last_morning_briefing_date === todayCairo) {
         return Response.json({ ok: true, skipped: true, reason: "already_sent_today", date: todayCairo });
       }
+      const pwrMorning = await getSystemPowerState(env);
+      if (pwrMorning.ok && !pwrMorning.isOn) {
+        return Response.json({ ok: true, skipped: true, reason: "system_paused" });
+      }
       const res = await dispatchGitHubWorkflow(env, { morningBriefing: true });
       return Response.json(
         {
@@ -1053,6 +1165,8 @@ export default {
           cmd_status: "status",
           cmd_full: "full",
           cmd_check: "check",
+          cmd_power_on: "power_on",
+          cmd_power_off: "power_off",
         };
         const mappedCmd = cbMap[String(cb.data || "").trim()];
         ctx.waitUntil(
@@ -1096,9 +1210,9 @@ export default {
       })
     );
     try {
-      const preState = await fetchLiveState(env);
-      if (preState && preState.system_paused === true) {
-        console.log(JSON.stringify({ event: "cron_skipped_paused" }));
+      const pwr = await getSystemPowerState(env);
+      if (pwr.ok && !pwr.isOn) {
+        console.log(JSON.stringify({ event: "cron_skipped_paused", workflowState: pwr.state }));
         return;
       }
     } catch {}
