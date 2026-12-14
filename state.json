@@ -109,20 +109,12 @@
     "2b_egypt": {
       "model": "Sony Playstation 5 Standard Slim  (1 year warranty)",
       "edition": "slim_disc_1tb",
-      "models": {
-        "slim_disc_1tb": {
-          "model": "Sony Playstation 5 Standard Slim  (1 year warranty)",
-          "price_egp": 59999.0,
-          "url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
-          "in_stock": true,
-          "stock_channel": "Online / Alexandria Delivery"
-        }
-      },
+      "models": {},
       "price_egp": 59999.0,
       "url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
       "lowest_seen_price_egp": 48999.0,
       "last_price_drop_alerted_egp": null,
-      "in_stock": true,
+      "in_stock": false,
       "last_alerted_key": null,
       "nbe_last_alerted_key": null,
       "early_stock_alerted_key": null
@@ -190,7 +182,7 @@
     },
     "amazon_eg": {
       "model": "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 54000.0,
       "url": "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.wlIWYjtYA8r6Q8dsRhOMIVzphDlrNrmO3U392Y_5y20&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1797245492&sr=8-2",
@@ -772,21 +764,21 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 33,
+    "sharaf_dg": 34,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-14T11:50:52Z",
+  "previous_check_timestamp": "2026-12-14T12:20:48Z",
   "nbe_enabled": true,
   "last_changes": [
-    "Games2Egypt: price changed from 47,899 EGP to 51,999 EGP"
+    "2B Egypt: changed from IN STOCK to Out of stock (59,999 EGP)"
   ],
   "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-14T12:23:25Z",
+    "audited_at_utc": "2026-12-14T12:53:48Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -805,7 +797,7 @@
   },
   "last_laptop_heartbeat": "2026-12-13T19:11:25Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-14T12:20:48Z",
+  "last_run_timestamp": "2026-12-14T12:50:56Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
