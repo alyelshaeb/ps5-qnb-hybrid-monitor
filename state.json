@@ -94,10 +94,10 @@
       "early_stock_alerted_key": "dubai_phone:51999"
     },
     "vodafone_egypt": {
-      "model": "No PS5 Slim Disc 1TB listed",
-      "edition": null,
+      "model": "PlayStation 5 Slim Edition Console - 1 Year Warranty",
+      "edition": "slim_disc_1tb",
       "models": {},
-      "price_egp": 49999,
+      "price_egp": 49999.0,
       "url": "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty",
       "lowest_seen_price_egp": 49999,
       "last_price_drop_alerted_egp": null,
@@ -153,21 +153,21 @@
         },
         "slim_digital_825gb": {
           "model": "Sony Playstation 5 Slim Digital Edition 825 GB ,1 Controllers ,White",
-          "price_egp": 50999.0,
-          "url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=3d0575c0-9b05-44ff-a78c-cfd431a3c7b3",
+          "price_egp": 57333.0,
+          "url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=43f26ce5-9675-4e56-b371-0b14226522b6",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         },
         "slim_disc_1tb_2c": {
           "model": "Sony Playstation 5 Slim Disc Version 1 TB ,2 Controllers ,White",
-          "price_egp": 69999.0,
-          "url": "https://btech.com/en/p/sony-playstation-5-slim-disc-version-1-tb-2-controllers-white?offering_id=66bf2844-3ffd-41ad-b6ac-b167f69623d1",
+          "price_egp": 71999.0,
+          "url": "https://btech.com/en/p/sony-playstation-5-slim-disc-version-1-tb-2-controllers-white?offering_id=c307625c-90ea-4bc1-82a5-606c732044e4",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 50999.0,
-      "url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=3d0575c0-9b05-44ff-a78c-cfd431a3c7b3",
+      "price_egp": 57333.0,
+      "url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=43f26ce5-9675-4e56-b371-0b14226522b6",
       "lowest_seen_price_egp": 43775.0,
       "last_price_drop_alerted_egp": 43775,
       "in_stock": true,
@@ -772,19 +772,21 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 7,
+    "sharaf_dg": 8,
     "al_sheikh": 0,
     "elaraby": 0,
-    "cairo_cart": 0,
+    "cairo_cart": 1,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-13T23:20:48Z",
+  "previous_check_timestamp": "2026-12-13T23:50:56Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "B.TECH: price changed from 50,999 EGP to 57,333 EGP"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-13T23:54:54Z",
+    "audited_at_utc": "2026-12-14T00:23:51Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -795,6 +797,7 @@
     ],
     "corrections_made": [],
     "blocked_stores": [
+      "cairo_cart",
       "games_world_eg",
       "sharaf_dg"
     ],
@@ -802,7 +805,7 @@
   },
   "last_laptop_heartbeat": "2026-12-13T19:11:25Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-13T23:50:56Z",
+  "last_run_timestamp": "2026-12-14T00:20:57Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
