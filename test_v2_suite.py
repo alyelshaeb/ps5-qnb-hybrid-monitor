@@ -375,7 +375,7 @@ def main() -> None:
     assert "<i>Double-checked by Phase 2 (online blocked: Amazon Egypt — kept last confirmed status)</i>" in full_12_blocked
     s12["last_audit"] = {"phase2_passed": True, "blocked_stores": []}
     full_12_clean = monitor.format_status_message(s12, force_full=True, now=nov30_utc)
-    assert "<i>Double-checked by Phase 2 (all 22 stores verified)</i>" in full_12_clean
+    assert "<i>Double-checked by Phase 2 (all 23 stores verified)</i>" in full_12_clean
     print("[PASS] Case 12: Phase 2 audit line in full message while preserving compact 3-line message")
 
     # Case 13: Games2Egypt 38699 footer trap & explicit OutOfStock + Notify me rejection vs real Alexandria pickup
@@ -1130,16 +1130,16 @@ def main() -> None:
     assert "run_marker.json" in retry_src_31 and "retry_state.json" in retry_src_31
     assert "local_check.lock" in retry_src_31 and "run_local_check.ps1" in retry_src_31
     assert "[STEP] Checking QNB bank flyers" in mon_src_31
-    assert "[STEP] Checking all 22 target stores" in mon_src_31
+    assert "[STEP] Checking all 23 target stores" in mon_src_31
     assert "[STEP] Running Phase 2 independent verification audit" in mon_src_31
     assert "_BLOCKED_ASSET_URL_RE" in mon_src_31 and "unroute_all" in mon_src_31
     print("[PASS] Case 31: 10m retry watchdog, streaming logs, step markers & native interrupt audit")
 
-    # Case 32: V3.2 Full NBE/QNB audit grid (22 stores), NBE Primary priority & under-3K fee-inclusive plan selector
-    assert len(monitor.TARGET_STORES) == 22, f"Expected 22 stores, got {len(monitor.TARGET_STORES)}"
-    assert len(monitor.STORE_DISPLAY_ORDER) == 22
+    # Case 32: V3.2 Full NBE/QNB audit grid (23 stores), NBE Primary priority & under-3K fee-inclusive plan selector
+    assert len(monitor.TARGET_STORES) == 23, f"Expected 23 stores, got {len(monitor.TARGET_STORES)}"
+    assert len(monitor.STORE_DISPLAY_ORDER) == 23
     assert monitor.PRIMARY_BANK == "NBE"
-    for new_k in ("el_hoda_tel", "rizkalla", "sharaf_dg", "al_sheikh", "elaraby", "cairo_cart", "ehab_center"):
+    for new_k in ("el_hoda_tel", "rizkalla", "sharaf_dg", "al_sheikh", "elaraby", "cairo_cart", "ehab_center", "shamy_stores"):
         assert new_k in monitor.TARGET_STORES, f"Missing audited store: {new_k}"
         assert new_k in dict(monitor.QNB_DISPLAY_ORDER)
     assert monitor.resolve_nbe_merchant_key("El-Hoda Tel") == "el_hoda_tel"
@@ -1181,10 +1181,10 @@ def main() -> None:
 
     wk_32 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     ps1_32 = (Path(monitor.__file__).resolve().parent / "run_local_check.ps1").read_text(encoding="utf-8")
-    assert "all 22 stores verified" in wk_32 and "all 22 stores and bank offers right now" in wk_32
+    assert "all 23 stores verified" in wk_32 and "all 23 stores and bank offers right now" in wk_32
     assert "NBE + QNB" in wk_32 and "NBE_STANDARD_COMMISSION_RATES" in wk_32
-    assert "all 22 stores verified" in ps1_32 and '"ehab_center"' in ps1_32
-    print("[PASS] Case 32: 22-store audit grid, NBE primary priority, Geidea/Installments portal & under-3K fee selector")
+    assert "all 23 stores verified" in ps1_32 and '"shamy_stores"' in ps1_32
+    print("[PASS] Case 32: 23-store audit grid, NBE primary priority, Geidea/Installments portal & under-3K fee selector")
 
     # Case 33: V3.3 Disc-only enforcement, Alexandria store/channel guard & Amazon buybox isolation
     for bad_dig in (
@@ -1197,7 +1197,7 @@ def main() -> None:
     assert monitor.is_valid_ps5_slim_disc_1tb("Sony PlayStation 5 Slim Disc 1TB (NO DIGITAL GAME CODE)") is True
 
     assert set(monitor.STORE_ALEXANDRIA_INFO.keys()) == set(monitor.TARGET_STORES.keys())
-    for alex_k in ("btech", "games2egypt", "ehab_center"):
+    for alex_k in ("btech", "games2egypt", "ehab_center", "shamy_stores"):
         assert monitor.is_offer_accessible_in_alexandria(alex_k, "Branches") is True
     for cairo_online_k in ("sharaf_dg", "al_sheikh", "games_world_eg"):
         assert monitor.is_offer_accessible_in_alexandria(cairo_online_k, "Branches") is False
@@ -1392,7 +1392,7 @@ def main() -> None:
         "elghazawy",
     ):
         assert monitor.is_nbe_partner_store(p_key) is True, f"Expected NBE partner: {p_key}"
-    for non_p_key in ("al_sheikh", "cairo_cart", "vodafone_egypt", "elaraby", "ehab_center", "games2egypt", "carrefour_eg"):
+    for non_p_key in ("al_sheikh", "cairo_cart", "vodafone_egypt", "elaraby", "ehab_center", "shamy_stores", "games2egypt", "carrefour_eg"):
         assert monitor.is_nbe_partner_store(non_p_key) is False, f"Expected non-NBE partner: {non_p_key}"
 
     assert monitor.classify_nbe_buy_direction("btech", 55440.0) == "direction_1_physical_alex"
@@ -1534,7 +1534,69 @@ def main() -> None:
     assert "slim_digital_825gb_2c" in wk_39 and "BUNDLE_STEAL_MAX_EXTRA_EGP" in wk_39 and "2-CONTROLLER STEAL!" in wk_39
     print("[PASS] Case 39: 2-controller PS5 bundle detection & steal highlighting")
 
-    print("ALL 39 V4.4 VERIFICATION CASES PASSED.")
+    # Case 40: V4.5 Shamy Stores (Store #23, 4 Alexandria branches) via Shopify suggest.json
+    shamy_cfg = monitor.TARGET_STORES["shamy_stores"]
+    assert shamy_cfg.get("shopify_suggest_only") is True
+    assert monitor.STORE_ALEXANDRIA_INFO["shamy_stores"]["has_alexandria_branch"] is True
+    assert monitor.STORE_ALEXANDRIA_INFO["shamy_stores"]["nbe_partner"] is False
+    assert monitor.is_offer_accessible_in_alexandria("shamy_stores", "Branches") is True
+    assert monitor.classify_nbe_buy_direction("shamy_stores", 50990.0) == "direction_1_physical_alex"
+
+    mock_shopify_payload = {
+        "resources": {
+            "results": {
+                "products": [
+                    {
+                        "title": "PlayStation 5 Slim Matte 825GB – Digital Edition 1 Year Warranty",
+                        "url": "/products/ps5-slim-digital-825gb?_pos=1&_psq=playstation+5+slim&_ss=e&_v=1.0",
+                        "price": "50990.00",
+                        "available": True,
+                    },
+                    {
+                        "title": "PlayStation 5 Slim – Disc Edition (Matte) 1Y Warranty",
+                        "url": "/products/ps5-slim-disc-matte-1y-warranty?_pos=2",
+                        "price": "56990.00",
+                        "available": True,
+                    },
+                    {
+                        "title": "Disc Drive for PS5 Digital Edition Consoles",
+                        "url": "/products/disc-drive-for-ps5",
+                        "price": "8490.00",
+                        "available": True,
+                    },
+                    {
+                        "title": "PlayStation 5 Pro Console 2TB",
+                        "url": "/products/ps5-pro-2tb",
+                        "price": "79990.00",
+                        "available": True,
+                    },
+                    {
+                        "title": "EA Sports FC 26 - PS5",
+                        "url": "/products/fc-26-ps5",
+                        "price": "3200.00",
+                        "available": True,
+                    },
+                ]
+            }
+        }
+    }
+    shamy_res = monitor.parse_shopify_suggest_products(
+        mock_shopify_payload,
+        store_key="shamy_stores",
+        store_name="Shamy Stores",
+        base_url="https://shamystores.com",
+        direct_urls=(shamy_cfg["direct_digital_url"], shamy_cfg["direct_url"]),
+    )
+    assert shamy_res["in_stock"] is True and shamy_res["valid_model"] is True
+    assert shamy_res["edition"] == "slim_digital_825gb"
+    assert shamy_res["price_egp"] == 50990.0
+    assert shamy_res["url"] == "https://shamystores.com/products/ps5-slim-digital-825gb"
+    assert "models" in shamy_res and len(shamy_res["models"]) == 2
+    assert shamy_res["models"]["slim_disc_1tb"]["price_egp"] == 56990.0
+    assert '"shamy_stores"' in wk_32 and "Shamy Stores" in wk_32 and '"shamy_stores"' in ps1_32
+    print("[PASS] Case 40: Shamy Stores Shopify JSON extraction, filtering & 23-store integration")
+
+    print("ALL 40 V4.5 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

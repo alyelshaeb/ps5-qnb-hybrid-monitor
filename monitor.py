@@ -421,6 +421,17 @@ TARGET_STORES = {
         ],
         "slow_site": False,
     },
+    "shamy_stores": {
+        "name": "Shamy Stores",
+        "direct_url": "https://shamystores.com/products/ps5-slim-disc-matte-1y-warranty",
+        "direct_digital_url": "https://shamystores.com/products/ps5-slim-digital-825gb",
+        "search_url": "https://shamystores.com/search/suggest.json?q=playstation+5+slim&resources[type]=product&resources[limit]=10",
+        "search_urls": [
+            "https://shamystores.com/search/suggest.json?q=playstation+5+slim&resources[type]=product&resources[limit]=10",
+        ],
+        "shopify_suggest_only": True,
+        "slow_site": False,
+    },
 }
 
 STORE_DEFAULT_URLS = {
@@ -446,6 +457,7 @@ STORE_DEFAULT_URLS = {
     "elaraby": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
     "cairo_cart": "https://cairocart.com/en/catalogsearch/result/?q=playstation+5",
     "ehab_center": "https://ehabcenter.com/ar/product/%D8%B3%D9%88%D9%86%D9%8A-%D8%A8%D9%84%D8%A7%D9%8A%D8%B3%D8%AA%D9%8A%D8%B4%D9%86-5-%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-%D8%B3%D9%84%D9%8A%D9%85-%D9%85%D8%B9-%D8%B6%D9%85%D8%A7%D9%86-12-%D8%B4%D9%87%D8%B1-i/",
+    "shamy_stores": "https://shamystores.com/products/ps5-slim-digital-825gb",
 }
 
 STORE_QNB_OFFER_PAGES = {
@@ -494,6 +506,7 @@ STORE_DISPLAY_ORDER = [
     ("elaraby", "El Araby Group"),
     ("cairo_cart", "Cairo Cart"),
     ("ehab_center", "Ehab Center"),
+    ("shamy_stores", "Shamy Stores"),
 ]
 
 STORE_ALEXANDRIA_INFO: dict[str, dict[str, Any]] = {
@@ -651,6 +664,13 @@ STORE_ALEXANDRIA_INFO: dict[str, dict[str, Any]] = {
         "nbe_connection": "Standard NBE card only (no NBE store deal)",
         "note": "Alexandria branches: Sporting, Mandara, New Smouha Sky Line",
     },
+    "shamy_stores": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "nbe_partner": False,
+        "nbe_connection": "Standard NBE card only (no NBE store deal)",
+        "note": "4 Alexandria branches: Smouha, San Stefano, City Centre Gate 3, Raml Station",
+    },
 }
 
 
@@ -799,6 +819,7 @@ QNB_DISPLAY_ORDER = [
     ("elaraby", "El Araby Group"),
     ("cairo_cart", "Cairo Cart"),
     ("ehab_center", "Ehab Center"),
+    ("shamy_stores", "Shamy Stores"),
 ]
 
 NBE_PORTAL_PAGES = {
@@ -4381,7 +4402,7 @@ def format_status_message(
                 ]
             )
         else:
-            lines.extend(["", "<i>Double-checked by Phase 2 (all 22 stores verified)</i>"])
+            lines.extend(["", "<i>Double-checked by Phase 2 (all 23 stores verified)</i>"])
 
     return "\n".join(lines)
 
@@ -6260,6 +6281,211 @@ def discover_search_candidates(
     return reachable, candidates
 
 
+def parse_shopify_suggest_products(
+    payload: dict[str, Any],
+    store_key: str,
+    store_name: str,
+    base_url: str,
+    direct_urls: tuple[str, ...] = (),
+) -> dict[str, Any]:
+    """Parse a Shopify /search/suggest.json response into standard store stock/edition results."""
+    products = (
+        payload.get("resources", {}).get("results", {}).get("products", [])
+        if isinstance(payload, dict)
+        else []
+    )
+    if not isinstance(products, list):
+        products = []
+
+    direct_norm = {u.split("#")[0].split("?")[0] for u in direct_urls if u}
+    reject_title_terms = (
+        "disc drive",
+        "faceplate",
+        "console cover",
+        "dualsense",
+        "headset",
+        "portal",
+        "charging station",
+        "vertical stand",
+        "ps5 pro",
+        "playstation 5 pro",
+        "ps4",
+    )
+
+    inspected: list[dict[str, Any]] = []
+    for item in products:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "").strip()
+        if not title:
+            continue
+        title_lower = title.lower()
+        if any(bad in title_lower for bad in reject_title_terms):
+            continue
+
+        raw_rel_url = str(item.get("url") or "").split("?")[0].split("#")[0].strip()
+        prod_url = urljoin(base_url, raw_rel_url) if raw_rel_url else base_url
+        is_verified = prod_url.split("#")[0].split("?")[0] in direct_norm
+
+        edition = classify_ps5_target_model(
+            f"{title} {prod_url}",
+            is_verified_direct=is_verified,
+            store_key=store_key,
+        )
+        if edition is None:
+            continue
+
+        price_val: float | None = None
+        raw_price = item.get("price")
+        if raw_price is not None:
+            try:
+                parsed = float(str(raw_price).replace(",", "").strip())
+                if 30000 <= parsed <= 120000:
+                    price_val = round(parsed, 2)
+            except ValueError:
+                price_val = None
+        if price_val is None:
+            continue
+
+        in_stock = bool(item.get("available"))
+        stock_channel = "Online / Alexandria Delivery" if in_stock else "Out of stock"
+        inspected.append(
+            {
+                "store_name": store_name,
+                "url": prod_url,
+                "reachable": True,
+                "fetch_status": "ok",
+                "model": title,
+                "edition": edition,
+                "valid_model": True,
+                "in_stock": in_stock,
+                "stock_channel": stock_channel,
+                "price_egp": price_val,
+                "price_sources": {"json_ld": price_val, "meta": None, "dom": None},
+                "is_new_ad": False,
+                "evidence_note": f"shopify_suggest_json={len(products)}",
+            }
+        )
+
+    edition_priority = {
+        "slim_digital_825gb": 0,
+        "slim_digital_825gb_2c": 1,
+        "slim_disc_1tb": 2,
+        "slim_disc_1tb_2c": 3,
+    }
+    valid_in_stock = [x for x in inspected if x.get("in_stock")]
+    if valid_in_stock:
+        models_map: dict[str, dict[str, Any]] = {}
+        for item in valid_in_stock:
+            ed = item.get("edition")
+            if not ed:
+                continue
+            p_val = item["price_egp"] if item.get("price_egp") is not None else 999999.0
+            cur_best = models_map.get(ed)
+            if cur_best is None or p_val < (cur_best["price_egp"] if cur_best.get("price_egp") is not None else 999999.0):
+                models_map[ed] = {
+                    "model": item.get("model"),
+                    "price_egp": item.get("price_egp"),
+                    "url": item.get("url"),
+                    "in_stock": True,
+                    "stock_channel": item.get("stock_channel"),
+                }
+        best = copy.deepcopy(
+            min(
+                valid_in_stock,
+                key=lambda x: (
+                    edition_priority.get(x.get("edition") or "", 9),
+                    x["price_egp"] if x["price_egp"] is not None else 999999.0,
+                ),
+            )
+        )
+        if models_map:
+            best["models"] = models_map
+        return best
+
+    if inspected:
+        return copy.deepcopy(
+            min(
+                inspected,
+                key=lambda x: (
+                    edition_priority.get(x.get("edition") or "", 9),
+                    x["price_egp"] if x["price_egp"] is not None else 999999.0,
+                ),
+            )
+        )
+
+    return {
+        "store_name": store_name,
+        "url": next((u for u in direct_urls if u), base_url),
+        "reachable": True,
+        "fetch_status": "ok",
+        "model": "No PS5 Slim Disc 1TB / Digital 825GB listed",
+        "edition": None,
+        "valid_model": False,
+        "in_stock": False,
+        "stock_channel": "Out of stock",
+        "price_egp": None,
+        "price_sources": {"json_ld": None, "meta": None, "dom": None},
+        "is_new_ad": False,
+        "evidence_note": f"shopify_suggest_json={len(products)}",
+    }
+
+
+def inspect_shopify_suggest_store(
+    session: requests.Session,
+    store_key: str,
+    store_name: str,
+    suggest_url: str,
+    direct_urls: tuple[str, ...] = (),
+) -> dict[str, Any]:
+    """Fetch a single Shopify /search/suggest.json request with rate-limit retry to avoid 429 blocks."""
+    parsed_u = urlparse(suggest_url)
+    base_url = f"{parsed_u.scheme}://{parsed_u.netloc}" if parsed_u.scheme and parsed_u.netloc else suggest_url
+    fallback_url = next((u for u in direct_urls if u), base_url)
+    headers = {
+        "Accept": "application/json,text/javascript,*/*;q=0.1",
+        "Referer": base_url + "/",
+    }
+    last_status = 0
+    for attempt in range(2):
+        if attempt > 0:
+            time.sleep(1.5)
+        try:
+            resp = session.get(suggest_url, headers=headers, timeout=10)
+            last_status = resp.status_code
+            if resp.status_code == 429:
+                continue
+            resp.raise_for_status()
+            payload = resp.json()
+            return parse_shopify_suggest_products(
+                payload,
+                store_key=store_key,
+                store_name=store_name,
+                base_url=base_url,
+                direct_urls=direct_urls,
+            )
+        except Exception:
+            if last_status == 429 and attempt == 0:
+                continue
+            break
+
+    return {
+        "store_name": store_name,
+        "url": fallback_url,
+        "reachable": False,
+        "fetch_status": "blocked" if last_status in (403, 429) else "error",
+        "model": None,
+        "edition": None,
+        "valid_model": False,
+        "in_stock": False,
+        "stock_channel": "Out of stock",
+        "price_egp": None,
+        "price_sources": {"json_ld": None, "meta": None, "dom": None},
+        "is_new_ad": False,
+        "evidence_note": f"shopify_suggest_http_{last_status or 'error'}",
+    }
+
+
 def check_stores(
     session: requests.Session,
     browser: BrowserFetcher,
@@ -6271,6 +6497,8 @@ def check_stores(
 
     initial_urls: list[str] = []
     for store_key, cfg in TARGET_STORES.items():
+        if cfg.get("shopify_suggest_only"):
+            continue
         search_urls_cfg = list(cfg.get("search_urls") or ([cfg["search_url"]] if cfg.get("search_url") else []))
         search_norm_cfg = {u.split("#")[0] for u in search_urls_cfg}
         if cfg.get("direct_url"):
@@ -6287,6 +6515,17 @@ def check_stores(
     print(f"[INFO] Parallel HTTP prefetch succeeded for {http_ok_count}/{len(set(initial_urls))} store URLs.")
 
     for store_key, cfg in TARGET_STORES.items():
+        if cfg.get("shopify_suggest_only"):
+            suggest_url = cfg.get("search_url") or ""
+            direct_refs = tuple(u for u in (cfg.get("direct_digital_url"), cfg.get("direct_url")) if u)
+            results[store_key] = inspect_shopify_suggest_store(
+                session,
+                store_key,
+                cfg["name"],
+                suggest_url,
+                direct_urls=direct_refs,
+            )
+            continue
         slow_site = bool(cfg.get("slow_site"))
         direct_url = cfg.get("direct_url")
         direct_digital_url = cfg.get("direct_digital_url")
@@ -6517,6 +6756,19 @@ def run_phase2_audit(
                 s_key: str, s_name: str, s_url: str, slow: bool, verified_direct: bool
             ) -> dict[str, Any]:
                 assert session2 is not None and browser2 is not None
+                s_cfg = TARGET_STORES.get(s_key, {})
+                if s_cfg.get("shopify_suggest_only"):
+                    time.sleep(1.5)
+                    direct_refs = tuple(
+                        u for u in (s_cfg.get("direct_digital_url"), s_cfg.get("direct_url")) if u
+                    )
+                    return inspect_shopify_suggest_store(
+                        session2,
+                        s_key,
+                        s_name,
+                        s_cfg.get("search_url") or s_url,
+                        direct_urls=direct_refs,
+                    )
                 return inspect_product_url(
                     session2,
                     browser2,
@@ -6634,6 +6886,8 @@ def run_phase2_audit(
             st["valid_model"] = p2_valid
             if p2.get("model"):
                 st["model"] = p2["model"]
+            if p2.get("models"):
+                st["models"] = p2["models"]
 
             if is_new_ad and st.get("valid_model"):
                 new_ads_found.append(f"{store_name}: {target_url}")
@@ -7122,7 +7376,7 @@ def main() -> int:
             nbe_data = check_nbe_offers(session, browser, now)
             store_nbe = check_store_nbe_pages(session, browser, now)
             nbe_news = check_nbe_news_announcements(session)
-        print("[STEP] Checking all 22 target stores...")
+        print("[STEP] Checking all 23 target stores...")
         stores = check_stores(session, browser, prev_stock=prev_state.get("seen_stock"))
     finally:
         browser.close()
