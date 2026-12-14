@@ -772,21 +772,19 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 8,
+    "sharaf_dg": 9,
     "al_sheikh": 0,
     "elaraby": 0,
-    "cairo_cart": 1,
+    "cairo_cart": 0,
     "ehab_center": 0
   },
-  "previous_check_timestamp": "2026-12-13T23:50:56Z",
+  "previous_check_timestamp": "2026-12-14T00:20:57Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "B.TECH: price changed from 50,999 EGP to 57,333 EGP"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-14T00:23:51Z",
+    "audited_at_utc": "2026-12-14T00:53:37Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -797,7 +795,6 @@
     ],
     "corrections_made": [],
     "blocked_stores": [
-      "cairo_cart",
       "games_world_eg",
       "sharaf_dg"
     ],
@@ -805,7 +802,7 @@
   },
   "last_laptop_heartbeat": "2026-12-13T19:11:25Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-14T00:20:57Z",
+  "last_run_timestamp": "2026-12-14T00:50:54Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
