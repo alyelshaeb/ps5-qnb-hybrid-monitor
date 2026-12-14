@@ -375,7 +375,7 @@ def main() -> None:
     assert "<i>Double-checked by Phase 2 (online blocked: Amazon Egypt — kept last confirmed status)</i>" in full_12_blocked
     s12["last_audit"] = {"phase2_passed": True, "blocked_stores": []}
     full_12_clean = monitor.format_status_message(s12, force_full=True, now=nov30_utc)
-    assert "<i>Double-checked by Phase 2 (all 23 stores verified)</i>" in full_12_clean
+    assert "<i>Double-checked by Phase 2 (all 24 stores verified)</i>" in full_12_clean
     print("[PASS] Case 12: Phase 2 audit line in full message while preserving compact 3-line message")
 
     # Case 13: Games2Egypt 38699 footer trap & explicit OutOfStock + Notify me rejection vs real Alexandria pickup
@@ -1130,16 +1130,16 @@ def main() -> None:
     assert "run_marker.json" in retry_src_31 and "retry_state.json" in retry_src_31
     assert "local_check.lock" in retry_src_31 and "run_local_check.ps1" in retry_src_31
     assert "[STEP] Checking QNB bank flyers" in mon_src_31
-    assert "[STEP] Checking all 23 target stores" in mon_src_31
+    assert "[STEP] Checking all 24 target stores" in mon_src_31
     assert "[STEP] Running Phase 2 independent verification audit" in mon_src_31
     assert "_BLOCKED_ASSET_URL_RE" in mon_src_31 and "unroute_all" in mon_src_31
     print("[PASS] Case 31: 10m retry watchdog, streaming logs, step markers & native interrupt audit")
 
-    # Case 32: V3.2 Full NBE/QNB audit grid (23 stores), NBE Primary priority & under-3K fee-inclusive plan selector
-    assert len(monitor.TARGET_STORES) == 23, f"Expected 23 stores, got {len(monitor.TARGET_STORES)}"
-    assert len(monitor.STORE_DISPLAY_ORDER) == 23
+    # Case 32: V3.2 Full NBE/QNB audit grid (24 stores), NBE Primary priority & under-3K fee-inclusive plan selector
+    assert len(monitor.TARGET_STORES) == 24, f"Expected 24 stores, got {len(monitor.TARGET_STORES)}"
+    assert len(monitor.STORE_DISPLAY_ORDER) == 24
     assert monitor.PRIMARY_BANK == "NBE"
-    for new_k in ("el_hoda_tel", "rizkalla", "sharaf_dg", "al_sheikh", "elaraby", "cairo_cart", "ehab_center", "shamy_stores"):
+    for new_k in ("el_hoda_tel", "rizkalla", "sharaf_dg", "al_sheikh", "elaraby", "cairo_cart", "ehab_center", "shamy_stores", "taha_game_shop"):
         assert new_k in monitor.TARGET_STORES, f"Missing audited store: {new_k}"
         assert new_k in dict(monitor.QNB_DISPLAY_ORDER)
     assert monitor.resolve_nbe_merchant_key("El-Hoda Tel") == "el_hoda_tel"
@@ -1181,10 +1181,10 @@ def main() -> None:
 
     wk_32 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     ps1_32 = (Path(monitor.__file__).resolve().parent / "run_local_check.ps1").read_text(encoding="utf-8")
-    assert "all 23 stores verified" in wk_32 and "all 23 stores and bank offers right now" in wk_32
+    assert "all 24 stores verified" in wk_32 and "all 24 stores and bank offers right now" in wk_32
     assert "NBE + QNB" in wk_32 and "NBE_STANDARD_COMMISSION_RATES" in wk_32
-    assert "all 23 stores verified" in ps1_32 and '"shamy_stores"' in ps1_32
-    print("[PASS] Case 32: 23-store audit grid, NBE primary priority, Geidea/Installments portal & under-3K fee selector")
+    assert "all 24 stores verified" in ps1_32 and '"taha_game_shop"' in ps1_32
+    print("[PASS] Case 32: 24-store audit grid, NBE primary priority, Geidea/Installments portal & under-3K fee selector")
 
     # Case 33: V3.3 Disc-only enforcement, Alexandria store/channel guard & Amazon buybox isolation
     for bad_dig in (
@@ -1197,7 +1197,7 @@ def main() -> None:
     assert monitor.is_valid_ps5_slim_disc_1tb("Sony PlayStation 5 Slim Disc 1TB (NO DIGITAL GAME CODE)") is True
 
     assert set(monitor.STORE_ALEXANDRIA_INFO.keys()) == set(monitor.TARGET_STORES.keys())
-    for alex_k in ("btech", "games2egypt", "ehab_center", "shamy_stores"):
+    for alex_k in ("btech", "games2egypt", "ehab_center", "shamy_stores", "taha_game_shop"):
         assert monitor.is_offer_accessible_in_alexandria(alex_k, "Branches") is True
     for cairo_online_k in ("sharaf_dg", "al_sheikh", "games_world_eg"):
         assert monitor.is_offer_accessible_in_alexandria(cairo_online_k, "Branches") is False
@@ -1392,7 +1392,7 @@ def main() -> None:
         "elghazawy",
     ):
         assert monitor.is_nbe_partner_store(p_key) is True, f"Expected NBE partner: {p_key}"
-    for non_p_key in ("al_sheikh", "cairo_cart", "vodafone_egypt", "elaraby", "ehab_center", "shamy_stores", "games2egypt", "carrefour_eg"):
+    for non_p_key in ("al_sheikh", "cairo_cart", "vodafone_egypt", "elaraby", "ehab_center", "shamy_stores", "taha_game_shop", "games2egypt", "carrefour_eg"):
         assert monitor.is_nbe_partner_store(non_p_key) is False, f"Expected non-NBE partner: {non_p_key}"
 
     assert monitor.classify_nbe_buy_direction("btech", 55440.0) == "direction_1_physical_alex"
@@ -1594,9 +1594,77 @@ def main() -> None:
     assert "models" in shamy_res and len(shamy_res["models"]) == 2
     assert shamy_res["models"]["slim_disc_1tb"]["price_egp"] == 56990.0
     assert '"shamy_stores"' in wk_32 and "Shamy Stores" in wk_32 and '"shamy_stores"' in ps1_32
-    print("[PASS] Case 40: Shamy Stores Shopify JSON extraction, filtering & 23-store integration")
+    print("[PASS] Case 40: Shamy Stores Shopify JSON extraction, filtering & 24-store integration")
 
-    print("ALL 40 V4.5 VERIFICATION CASES PASSED.")
+    # Case 41: V4.6 Taha Game Shop (Store #24, 3 Alexandria branches) via WooCommerce Store API
+    taha_cfg = monitor.TARGET_STORES["taha_game_shop"]
+    assert taha_cfg.get("wc_store_api_only") is True
+    assert monitor.STORE_ALEXANDRIA_INFO["taha_game_shop"]["has_alexandria_branch"] is True
+    assert monitor.STORE_ALEXANDRIA_INFO["taha_game_shop"]["nbe_partner"] is False
+    assert monitor.is_offer_accessible_in_alexandria("taha_game_shop", "Branches") is True
+    assert monitor.classify_nbe_buy_direction("taha_game_shop", 47000.0) == "direction_2_card_only"
+
+    mock_wc_products = [
+        {
+            "id": 17109,
+            "name": "PlayStation 5 Slim Console Digital Edition EA SPORTS FC 26 Bundle 825GB 3 Months Warranty",
+            "permalink": "https://tahagame.com/product/playstation-5-slim-console-digital-edition-ea-sports-fc-26-bundle-3-months-warranty/",
+            "prices": {"price": "47000", "currency_minor_unit": 0},
+            "is_in_stock": True,
+        },
+        {
+            "id": 17172,
+            "name": "PlayStation 5 Slim Console Digital Edition 825GB 3 Months Warranty",
+            "permalink": "https://tahagame.com/product/playstation-5-slim-console-digital-edition-825gb-3-months-warranty/",
+            "prices": {"price": "47000", "currency_minor_unit": 0},
+            "is_in_stock": True,
+        },
+        {
+            "id": 12604,
+            "name": "PlayStation 5 Slim Console Disc Edition 3 Months Warranty",
+            "permalink": "https://tahagame.com/product/playstation-5-slim-console-1-year-warranty-ibs/",
+            "prices": {"price": "51800", "currency_minor_unit": 0},
+            "is_in_stock": True,
+        },
+        {
+            "id": 15937,
+            "name": "PlayStation 5 Slim Console Disc USED",
+            "permalink": "https://tahagame.com/product/playstation-5-slim-console-disc-used/",
+            "prices": {"price": "42000", "currency_minor_unit": 0},
+            "is_in_stock": True,
+        },
+        {
+            "id": 99999,
+            "name": "Custom Faceplate PS5 Slim Console",
+            "permalink": "https://tahagame.com/product/faceplate/",
+            "prices": {"price": "1800", "currency_minor_unit": 0},
+            "is_in_stock": True,
+        },
+        {
+            "id": 88888,
+            "name": "PlayStation 5 Pro Console 2TB",
+            "permalink": "https://tahagame.com/product/ps5-pro-2tb/",
+            "prices": {"price": "79990", "currency_minor_unit": 0},
+            "is_in_stock": True,
+        },
+    ]
+    taha_res = monitor.parse_wc_store_products(
+        mock_wc_products,
+        store_key="taha_game_shop",
+        store_name="Taha Game Shop",
+        direct_urls=(taha_cfg["direct_digital_url"], taha_cfg["direct_url"]),
+        fallback_url=taha_cfg["direct_digital_url"],
+    )
+    assert taha_res["in_stock"] is True and taha_res["valid_model"] is True
+    assert taha_res["edition"] == "slim_digital_825gb"
+    assert taha_res["price_egp"] == 47000.0
+    assert taha_res["url"] == taha_cfg["direct_digital_url"]
+    assert "models" in taha_res and len(taha_res["models"]) == 2
+    assert taha_res["models"]["slim_disc_1tb"]["price_egp"] == 51800.0
+    assert '"taha_game_shop"' in wk_32 and "Taha Game Shop" in wk_32 and '"taha_game_shop"' in ps1_32
+    print("[PASS] Case 41: Taha Game Shop WooCommerce JSON extraction, filtering & 24-store integration")
+
+    print("ALL 41 V4.6 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

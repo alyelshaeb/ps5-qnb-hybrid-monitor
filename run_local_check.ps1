@@ -456,6 +456,7 @@ function Format-V2FullStatusHtml {
         "cairo_cart"     = "https://cairocart.com/en/catalogsearch/result/?q=playstation+5"
         "ehab_center"    = "https://ehabcenter.com/ar/product/%D8%B3%D9%88%D9%86%D9%8A-%D8%A8%D9%84%D8%A7%D9%8A%D8%B3%D8%AA%D9%8A%D8%B4%D9%86-5-%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-%D8%B3%D9%84%D9%8A%D9%85-%D9%85%D8%B9-%D8%B6%D9%85%D8%A7%D9%86-12-%D8%B4%D9%87%D8%B1-i/"
         "shamy_stores"   = "https://shamystores.com/products/ps5-slim-digital-825gb"
+        "taha_game_shop" = "https://tahagame.com/product/playstation-5-slim-console-digital-edition-825gb-3-months-warranty/"
     }
     $storeOrder = [ordered]@{
         "btech"          = "B.TECH"
@@ -481,6 +482,7 @@ function Format-V2FullStatusHtml {
         "cairo_cart"     = "Cairo Cart"
         "ehab_center"    = "Ehab Center"
         "shamy_stores"   = "Shamy Stores"
+        "taha_game_shop" = "Taha Game Shop"
     }
     $qnbOrder = [ordered]@{
         "dubai_phone"      = "Dubai Phone"
@@ -509,6 +511,7 @@ function Format-V2FullStatusHtml {
         "cairo_cart"       = "Cairo Cart"
         "ehab_center"      = "Ehab Center"
         "shamy_stores"     = "Shamy Stores"
+        "taha_game_shop"   = "Taha Game Shop"
     }
 
     $nbeOn = $EnableNbe -or ($StateObj -and $StateObj.PSObject.Properties["nbe_enabled"] -and $StateObj.nbe_enabled -eq $true)
@@ -753,7 +756,7 @@ function Format-V2FullStatusHtml {
         if ($blockedList.Count -gt 0) {
             $lines.Add("<i>Double-checked by Phase 2 (online blocked: $(Escape-HtmlText ($blockedList -join ', ')) — kept last confirmed status)</i>")
         } else {
-            $lines.Add("<i>Double-checked by Phase 2 (all 23 stores verified)</i>")
+            $lines.Add("<i>Double-checked by Phase 2 (all 24 stores verified)</i>")
         }
     }
     return ($lines -join "`n")
@@ -872,6 +875,7 @@ function Get-StateChanges {
         "cairo_cart"     = "Cairo Cart"
         "ehab_center"    = "Ehab Center"
         "shamy_stores"   = "Shamy Stores"
+        "taha_game_shop" = "Taha Game Shop"
     }
 
     foreach ($k in $storeOrder.Keys) {
@@ -927,6 +931,7 @@ function Get-StateChanges {
         "cairo_cart"       = "Cairo Cart"
         "ehab_center"      = "Ehab Center"
         "shamy_stores"     = "Shamy Stores"
+        "taha_game_shop"   = "Taha Game Shop"
     }
     $prevQ = Get-ActiveQnbMap -StateObj $Prev -TodayCairo $TodayCairo
     $currQ = Get-ActiveQnbMap -StateObj $Curr -TodayCairo $TodayCairo
@@ -1106,7 +1111,7 @@ try {
             exit 1
         }
 
-        Write-Log "Step 2: Capturing live home-IP snapshot of NBE, QNB, store bank pages, and all 23 stores..."
+        Write-Log "Step 2: Capturing live home-IP snapshot of NBE, QNB, store bank pages, and all 24 stores..."
         $SnapshotScript = Join-Path $RepoRoot "fetch_local_snapshot.ps1"
         if (Test-Path $SnapshotScript) {
             $snapExit = Invoke-Native -FilePath "powershell.exe" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $SnapshotScript) -LogPrefix "snapshot"
@@ -1180,7 +1185,7 @@ try {
             "btech", "amazon_eg", "noon_eg", "dubai_phone", "vodafone_egypt", "2b_egypt",
             "dream_2000", "raya", "cairo_sales", "games2egypt", "games_world_eg", "elghazawy",
             "raneen", "miami_center", "carrefour_eg", "el_hoda_tel", "rizkalla", "sharaf_dg",
-            "al_sheikh", "elaraby", "cairo_cart", "ehab_center", "shamy_stores"
+            "al_sheikh", "elaraby", "cairo_cart", "ehab_center", "shamy_stores", "taha_game_shop"
         )
         $sanityOk = $true
         foreach ($rk in $requiredStores) {
