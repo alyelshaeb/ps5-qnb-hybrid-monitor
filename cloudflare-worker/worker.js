@@ -828,7 +828,12 @@ async function handleTelegramCommand(env, cmd) {
   if (cmd === "status" || cmd === "/status") {
     try {
       const state = await fetchLiveState(env);
-      await sendTelegram(env, formatStatusV2Auto(state, Date.now()));
+      const statusHtml = formatStatusV2Auto(state, Date.now());
+      const prefix =
+        state?.system_paused === true
+          ? "<i>⏸ System is currently PAUSED (OFF). Double-click JARVIS_ON_OFF on your laptop to turn it back ON.</i>\n\n"
+          : "";
+      await sendTelegram(env, prefix + statusHtml);
     } catch (err) {
       console.log(JSON.stringify({ event: "status_fetch_error", error: String(err) }));
       await sendTelegram(
@@ -1090,6 +1095,13 @@ export default {
         scheduledTime: controller.scheduledTime,
       })
     );
+    try {
+      const preState = await fetchLiveState(env);
+      if (preState && preState.system_paused === true) {
+        console.log(JSON.stringify({ event: "cron_skipped_paused" }));
+        return;
+      }
+    } catch {}
     const res = await dispatchGitHubWorkflow(env, { force: false, notifyStatus: false });
     if (!res.ok) {
       console.log(JSON.stringify({ event: "cron_dispatch_failed", status: res.status }));

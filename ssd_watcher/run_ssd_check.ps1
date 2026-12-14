@@ -1,6 +1,7 @@
 $ErrorActionPreference = "Stop"
 $SsdDir = $PSScriptRoot
 $RepoRoot = Split-Path -Parent $SsdDir
+if (Test-Path (Join-Path $RepoRoot "SYSTEM_PAUSED.flag")) { exit 0 }
 $PythonExe = Join-Path $RepoRoot ".venv\Scripts\python.exe"
 $MonitorScript = Join-Path $SsdDir "ssd_monitor.py"
 $LogFile = Join-Path $SsdDir "ssd_watcher.log"

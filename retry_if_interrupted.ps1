@@ -3,6 +3,7 @@ param()
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = $PSScriptRoot
+if (Test-Path (Join-Path $RepoRoot "SYSTEM_PAUSED.flag")) { exit 0 }
 $LogDir = Join-Path $RepoRoot "logs"
 $LogFile = Join-Path $LogDir "local_check.log"
 $LockFile = Join-Path $LogDir "local_check.lock"

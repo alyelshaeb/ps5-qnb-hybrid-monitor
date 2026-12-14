@@ -1,5 +1,6 @@
 ﻿$ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+if (Test-Path (Join-Path $ScriptDir "SYSTEM_PAUSED.flag")) { exit 0 }
 $EnvFile = Join-Path $ScriptDir ".env"
 $BridgeCsFile = Join-Path $ScriptDir "jarvis_live_bridge.cs"
 $StateFile = Join-Path $ScriptDir "state.json"
