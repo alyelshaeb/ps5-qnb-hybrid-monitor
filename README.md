@@ -1,41 +1,69 @@
-# PS5 Slim & QNB December 2026 Hybrid Monitor
+# PS5, NBE/QNB & Internal SSD Hybrid Monitor
 
-24/7 hybrid monitoring system combining **Google Antigravity** (live AI browser check when your laptop is on) and **GitHub Actions** (hourly Playwright Chromium cloud fallback when your laptop is asleep/off), coordinated via `state.json` and **Telegram** alerts.
+24/7 hybrid monitoring system combining **local laptop checks** (`run_local_check.ps1` + headless browser/AI verification), **GitHub Actions** (`.github/workflows/ps5_monitor.yml` Playwright Chromium cloud fallback), **Cloudflare Worker** (`cloudflare-worker/worker.js` Telegram webhook & remote power switch), and the standalone **PS5 Internal SSD Cash Watcher** (`ssd_watcher/`), coordinated via `state.json` and **Telegram** alerts.
 
-## Monitored Stores (Both Direct Pages & Live Store Search)
-1. **Dubai Phone**
-2. **Vodafone Egypt Online Store**
-3. **2B Egypt**
-4. **Dream 2000**
-5. **B.TECH**
-6. **Raya Shop**
-7. **Amazon Egypt**
-8. **Noon Egypt**
-9. **Cairo Sales**
-10. **QNB Egypt Free Installments + Early News Watcher** (tracks official pages/PDFs plus early December 2026 news announcements)
+## Project Layout (`ps5-qnb-hybrid-monitor/`)
+- `monitor.py` — Unified 24-store PS5 monitor (Slim Digital 825GB primary + Slim Disc 1TB & 2-controller bundles), NBE/QNB installment engine, Telegram alerts, and SIP/Gemini voice bridge.
+- `monitor_config.json` — Feature flags (`enable_nbe_monitoring`, `enable_qnb_monitoring`).
+- `state.json` — Shared laptop/cloud monitor state and heartbeats.
+- `ssd_watcher/` — Standalone PS5 M.2 NVMe Gen4 (built-in heatsink, 1TB/2TB under 10,000 EGP) cash watcher (`ssd_monitor.py`, `run_ssd_check.ps1`, `test_ssd_watcher.py`).
+- `cloudflare-worker/worker.js` — 24/7 Telegram bot command webhook, remote pause/resume switch, and GitHub Actions dispatch proxy.
+- `run_local_check.ps1`, `retry_if_interrupted.ps1`, `check_power_state.ps1`, `jarvis_toggle.ps1`, `JARVIS_ON_OFF.vbs`, `run_silent.vbs` — Local orchestration and silent execution wrappers.
+- `setup_windows_tasks.ps1` & `make_tasks_silent.ps1` — Path-independent (`$PSScriptRoot`) Windows Task Scheduler setup & silent-execution configurators for all 5 `PS5_*` tasks.
+- `test_v2_suite.py` — Automated verification suite for the core PS5/NBE/QNB monitor.
 
-## Monitoring Criteria (Strict)
-- **Product:** Brand-new Sony PlayStation 5 Slim Disc (CD) Edition 1TB ONLY (standalone consoles and brand-new 1TB Disc bundles with extra controller or free games; no Digital, 825GB, used, refurbished, or accessories).
-- **Card:** QNB Egypt Visa Platinum Credit Card (QNB First).
-- **Financing:** Strictly Triple Zero (0% interest, 0% admin fees, 0% down payment) on 18 or 24 months.
-- **Budget Cap:** Monthly payment strictly under 3,000 EGP/month (`Total Price / Tenure < 3,000`).
-- **Location:** Delivery to Alexandria, Egypt or **in-store pickup at any Alexandria branch**.
+## Monitored Stores (24 Egypt Retailers)
+1. **Dubai Phone** (`dubai_phone`)
+2. **Vodafone Egypt** (`vodafone_egypt`)
+3. **2B Egypt** (`2b_egypt`)
+4. **Dream 2000** (`dream_2000`)
+5. **B.TECH** (`btech`)
+6. **Raya Shop** (`raya`)
+7. **Amazon Egypt** (`amazon_eg`)
+8. **Noon Egypt** (`noon_eg`)
+9. **Cairo Sales** (`cairo_sales`)
+10. **Games 2 Egypt** (`games2egypt`)
+11. **Games World Egypt** (`games_world_eg`)
+12. **Elghazawy** (`elghazawy`)
+13. **Raneen** (`raneen`)
+14. **Miami Center** (`miami_center`)
+15. **Carrefour Egypt** (`carrefour_eg`)
+16. **Tradeline** (`tradeline`)
+17. **Switch Plus** (`switch_plus`)
+18. **2B Gaming** / **Egypt Game Store** (`egypt_game_store`)
+19. **Smartech** (`smartech`)
+20. **CompuMarts** (`compumarts`)
+21. **Ehab Group** (`ehab_group`)
+22. **XPRS** (`xprs`)
+23. **Shamy Stores** (`shamy_stores`)
+24. **Taha Game Shop** (`taha_game_shop`)
 
-## Telegram Commands & Extra Alerts
-- Message your bot **`status`** anytime for the latest stock & prices across all 9 stores.
-- Message **`check`** to run a fresh live check right away.
-- Message **`help`** to see available commands.
-- **Big Price Drop Alerts:** Instant Telegram alert if any in-stock store drops its price by **2,000 EGP or more**.
-- **Daily Check-In & Health Watchdog:** One short check-in every morning around 9:00 AM Cairo time, plus automatic health alerts if checks stall or fail repeatedly.
+Plus `ssd_watcher/` scanning **El Badr Group**, **El Nekhely Technology**, **CompuMarts Egypt**, **Maximum Hardware**, and **Amazon Egypt**.
+
+## Monitoring Criteria
+- **Consoles:** Brand-new Sony PlayStation 5 Slim Digital Edition 825GB (primary) and PS5 Slim Disc Edition 1TB (plus 2-controller bundles), excluding used/refurbished/open-box/PS5 Pro.
+- **Financing:** NBE (National Bank of Egypt, 50,000 EGP limit with Direction 1 Alexandria cash-split & Direction 2 full-card routing) and optional QNB Egypt Triple Zero offers, honoring Alexandria availability.
+- **SSD Watcher:** Brand-new PS5-compatible Gen4 NVMe M.2 1TB/2TB SSDs with built-in heatsink under 10,000 EGP cash.
+
+## Telegram Commands & Alerts
+- `/status` or `status` — Latest stock & installment summary.
+- `/full` or `full` — Full 24-store breakdown.
+- `/check` or `check` — Trigger an immediate cloud/local check.
+- `/power_on`, `/power_off` — Remote pause/resume toggle.
 
 ## Setup
-1. **Install Antigravity CLI (`agy`)**:
+1. **Python Environment:**
    ```powershell
-   irm https://antigravity.google/cli/install.ps1 | iex
+   python -m venv .venv
+   .\.venv\Scripts\pip.exe install -r requirements.txt
    ```
-2. **Local `.env`:** Copy `.env.example` to `.env` (gitignored) and set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
-3. **GitHub Secrets:** In your public GitHub repository, go to **Settings -> Secrets and variables -> Actions** and add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
+2. **Local `.env`:** Copy `.env.example` to `.env` (gitignored) and configure your local credentials.
+3. **GitHub Secrets:** Configure repository secrets in **Settings -> Secrets and variables -> Actions** for cloud fallback workflows.
 4. **Windows Scheduled Tasks** (run PowerShell as Administrator):
    ```powershell
    powershell -ExecutionPolicy Bypass -File "D:\My Files\Work\JARVIS\ps5-qnb-hybrid-monitor\setup_windows_tasks.ps1"
+   ```
+   Or update existing tasks to silent `$PSScriptRoot` paths:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File "D:\My Files\Work\JARVIS\ps5-qnb-hybrid-monitor\make_tasks_silent.ps1"
    ```

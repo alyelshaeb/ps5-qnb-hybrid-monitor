@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -116,7 +118,44 @@ def main() -> None:
 
     msg = ssd_monitor.format_ssd_telegram_message(verified_drop, alert_reasons=alerts3)
     assert "Under 10,000 EGP" in msg and "9,100 EGP" in msg and "plug &amp; play" in msg
-    print("ALL 5 SSD CASH WATCHER TESTS PASSED.")
+
+    # 6. Atomic ssd_state.json write & .env quote stripping
+    orig_state_file = ssd_monitor.STATE_FILE
+    orig_env_file = ssd_monitor.ENV_FILE
+    orig_replace = ssd_monitor.os.replace
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_dir = Path(tmpdir)
+        ssd_monitor.STATE_FILE = tmp_dir / "ssd_state.json"
+        ssd_monitor.ENV_FILE = tmp_dir / ".env"
+        try:
+            ssd_monitor.save_state({"best_1tb": None, "step": 1})
+            assert json.loads(ssd_monitor.STATE_FILE.read_text(encoding="utf-8"))["step"] == 1
+            assert list(tmp_dir.glob("ssd_state.json.tmp.*")) == []
+
+            def _boom_replace(src, dst):
+                raise OSError("simulated rename failure")
+
+            ssd_monitor.os.replace = _boom_replace
+            try:
+                ssd_monitor.save_state({"best_1tb": None, "step": 2})
+                raise AssertionError("Expected OSError from simulated replace failure")
+            except OSError:
+                pass
+            assert json.loads(ssd_monitor.STATE_FILE.read_text(encoding="utf-8"))["step"] == 1
+            assert list(tmp_dir.glob("ssd_state.json.tmp.*")) == []
+
+            ssd_monitor.ENV_FILE.write_text(
+                '# comment\nTELEGRAM_BOT_TOKEN="tok_quoted_123"\nTELEGRAM_CHAT_ID=\'998877\'\n',
+                encoding="utf-8",
+            )
+            tok, cid = ssd_monitor._read_env_telegram()
+            assert tok == "tok_quoted_123" and cid == "998877"
+        finally:
+            ssd_monitor.os.replace = orig_replace
+            ssd_monitor.STATE_FILE = orig_state_file
+            ssd_monitor.ENV_FILE = orig_env_file
+
+    print("ALL 6 SSD CASH WATCHER TESTS PASSED.")
 
 
 if __name__ == "__main__":

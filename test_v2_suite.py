@@ -6,11 +6,17 @@ import copy
 import inspect
 import os
 import re
+import sys
+import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from bs4 import BeautifulSoup
+
+REPO_DIR = Path(__file__).resolve().parent
+if str(REPO_DIR) not in sys.path:
+    sys.path.insert(0, str(REPO_DIR))
 
 import monitor
 
@@ -776,8 +782,8 @@ def main() -> None:
     print("[PASS] Case 24: British J.A.R.V.I.S. (Sir), Celsius, pre-search filler order & live web lookup")
 
     # 25. V2.15/V2.16 Alnilam Male British Voice, Telephony Clarity Filter, Price Badges, Mute & Extra Promos
-    py_src = Path("monitor.py").read_text(encoding="utf-8")
-    cs_src = Path("jarvis_live_bridge.cs").read_text(encoding="utf-8")
+    py_src = (REPO_DIR / "monitor.py").read_text(encoding="utf-8")
+    cs_src = (REPO_DIR / "jarvis_live_bridge.cs").read_text(encoding="utf-8")
     assert '"voiceName": "Alnilam"' in py_src and "en-gb-concierge-1" not in py_src
     assert '{ "voiceName", "Alnilam" }' in cs_src and "en-gb-concierge-1" not in cs_src
 
@@ -855,8 +861,8 @@ def main() -> None:
     print("[PASS] Case 25: Male Charon British voice, clarity filter, price badges, mute & extra promos")
 
     # 26. V2.15 Morning Briefing Trigger, Live Store/Mute Tools & Cloudflare Worker Route
-    wf_src = Path(".github/workflows/ps5_monitor.yml").read_text(encoding="utf-8")
-    wk_src = Path("cloudflare-worker/worker.js").read_text(encoding="utf-8")
+    wf_src = (REPO_DIR / ".github" / "workflows" / "ps5_monitor.yml").read_text(encoding="utf-8")
+    wk_src = (REPO_DIR / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     assert "--morning-briefing" in py_src and "check_store_live" in py_src and "mute_alerts_today" in py_src
     assert "check_store_live" in cs_src and "mute_alerts_today" in cs_src
     assert "morning_briefing" in wf_src and "--morning-briefing" in wf_src
@@ -1003,9 +1009,9 @@ def main() -> None:
     assert "dubai_phone" not in wd_cloud_state["consecutive_store_failures"]
     assert "noon_eg" not in wd_cloud_state["consecutive_store_failures"]
 
-    listener_src = Path("jarvis_inbound_listener.ps1").read_text(encoding="utf-8")
-    sip_src = Path("send_sip_call.ps1").read_text(encoding="utf-8")
-    local_check_src = Path("run_local_check.ps1").read_text(encoding="utf-8")
+    listener_src = (REPO_DIR / "jarvis_inbound_listener.ps1").read_text(encoding="utf-8")
+    sip_src = (REPO_DIR / "send_sip_call.ps1").read_text(encoding="utf-8")
+    local_check_src = (REPO_DIR / "run_local_check.ps1").read_text(encoding="utf-8")
     assert "TAVILY_API_KEY" in cs_src and "SERPER_API_KEY" in cs_src
     assert "TAVILY_API_KEY" in listener_src and "SERPER_API_KEY" in listener_src
     assert "TAVILY_API_KEY" in sip_src and "SERPER_API_KEY" in sip_src
@@ -1048,8 +1054,8 @@ def main() -> None:
     )
     assert sha_good == hashlib.sha256(real_pdf_bytes).hexdigest().upper()
 
-    snap_src = Path("fetch_local_snapshot.ps1").read_text(encoding="utf-8")
-    p2_src = Path("run_local_phase2.ps1").read_text(encoding="utf-8")
+    snap_src = (REPO_DIR / "fetch_local_snapshot.ps1").read_text(encoding="utf-8")
+    p2_src = (REPO_DIR / "run_local_phase2.ps1").read_text(encoding="utf-8")
     assert "Test-ValidPdfFile" in snap_src and "%PDF-" in snap_src
     assert "Test-ValidPdfFile" in p2_src and "%PDF-" in p2_src
     assert "INVALID_PDF_SKIPPED" in snap_src
@@ -1117,13 +1123,13 @@ def main() -> None:
 
     assert ".venv\\Scripts\\python.exe" in local_check_src
     assert '"monitor.py"), "--local"' in local_check_src
-    assert 'parser.add_argument("--local"' in Path("monitor.py").read_text(encoding="utf-8")
+    assert 'parser.add_argument("--local"' in (REPO_DIR / "monitor.py").read_text(encoding="utf-8")
     print("[PASS] Case 30: Removed-product handling, Gemini PDF OCR + cache, NBE empty-hash guard & unified local runner")
 
     # 31. V3.1 Safeguards: 10-minute retry watchdog, native interrupt signal trap, run marker & step streaming
-    mon_src_31 = Path("monitor.py").read_text(encoding="utf-8")
-    lc_src_31 = Path("run_local_check.ps1").read_text(encoding="utf-8")
-    retry_src_31 = Path("retry_if_interrupted.ps1").read_text(encoding="utf-8")
+    mon_src_31 = (REPO_DIR / "monitor.py").read_text(encoding="utf-8")
+    lc_src_31 = (REPO_DIR / "run_local_check.ps1").read_text(encoding="utf-8")
+    retry_src_31 = (REPO_DIR / "retry_if_interrupted.ps1").read_text(encoding="utf-8")
     assert "Ps5InterruptLogger" in lc_src_31 and "SetConsoleCtrlHandler" in lc_src_31
     assert "interrupt_audit.log" in lc_src_31 and "run_marker.json" in lc_src_31
     assert "-Stream" in lc_src_31 and '"-u"' in lc_src_31
@@ -1664,7 +1670,77 @@ def main() -> None:
     assert '"taha_game_shop"' in wk_32 and "Taha Game Shop" in wk_32 and '"taha_game_shop"' in ps1_32
     print("[PASS] Case 41: Taha Game Shop WooCommerce JSON extraction, filtering & 24-store integration")
 
-    print("ALL 41 V4.6 VERIFICATION CASES PASSED.")
+    # Case 42: Secret redaction in exceptions, Gemini header auth & atomic state.json writes
+    redacted_tg = monitor._sanitize_exception_text(
+        "HTTPSConnectionPool: Max retries exceeded for /bot987654:AAFakeSecretTokenXYZ/sendMessage"
+    )
+    assert "987654:AAFakeSecretTokenXYZ" not in redacted_tg and "bot<REDACTED>" in redacted_tg
+    redacted_url = monitor._sanitize_exception_text(
+        "GET https://api.callmebot.com/start.php?user=@secret_handle&text=hi&key=AIzaFakeKey12345"
+    )
+    assert "@secret_handle" not in redacted_url and "AIzaFakeKey12345" not in redacted_url
+    assert "user=<REDACTED>" in redacted_url and "key=<REDACTED>" in redacted_url
+
+    orig_gem_key = os.environ.get("GEMINI_API_KEY")
+    orig_post_42 = monitor.requests.post
+    captured_ocr_call: dict = {}
+    try:
+        os.environ["GEMINI_API_KEY"] = "AIzaTestHeaderKey999"
+
+        def _mock_ocr_post(url, **kwargs):
+            captured_ocr_call["url"] = url
+            captured_ocr_call["params"] = kwargs.get("params")
+            captured_ocr_call["headers"] = kwargs.get("headers")
+
+            class _Resp42:
+                status_code = 200
+
+                @staticmethod
+                def json():
+                    return {"candidates": [{"content": {"parts": [{"text": "OCR OK"}]}}]}
+
+            return _Resp42()
+
+        monitor.requests.post = _mock_ocr_post
+        ocr_out = monitor._ocr_pdf_with_gemini(b"%PDF-1.7\n" + (b"X" * 11000), label="test.pdf")
+        assert ocr_out == "OCR OK"
+        assert captured_ocr_call["params"] is None
+        assert captured_ocr_call["headers"] == {"x-goog-api-key": "AIzaTestHeaderKey999"}
+        assert "AIzaTestHeaderKey999" not in captured_ocr_call["url"]
+    finally:
+        monitor.requests.post = orig_post_42
+        if orig_gem_key is None:
+            os.environ.pop("GEMINI_API_KEY", None)
+        else:
+            os.environ["GEMINI_API_KEY"] = orig_gem_key
+
+    orig_state_file = monitor.STATE_FILE
+    orig_replace = monitor.os.replace
+    with tempfile.TemporaryDirectory() as tmpdir_42:
+        tmp_state_path = Path(tmpdir_42) / "state.json"
+        monitor.STATE_FILE = tmp_state_path
+        try:
+            monitor.save_state({"ok": True, "count": 1})
+            assert monitor.json.loads(tmp_state_path.read_text(encoding="utf-8")) == {"ok": True, "count": 1}
+            assert list(Path(tmpdir_42).glob("state.json.tmp.*")) == []
+
+            def _boom_replace(src, dst):
+                raise OSError("simulated rename failure")
+
+            monitor.os.replace = _boom_replace
+            try:
+                monitor.save_state({"ok": False, "count": 2})
+                raise AssertionError("Expected OSError from simulated replace failure")
+            except OSError:
+                pass
+            assert monitor.json.loads(tmp_state_path.read_text(encoding="utf-8")) == {"ok": True, "count": 1}
+            assert list(Path(tmpdir_42).glob("state.json.tmp.*")) == []
+        finally:
+            monitor.os.replace = orig_replace
+            monitor.STATE_FILE = orig_state_file
+
+    print("[PASS] Case 42: Exception URL secret redaction, Gemini header auth & atomic state.json writes")
+    print("ALL 42 V4.6 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

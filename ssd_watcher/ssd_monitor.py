@@ -7,8 +7,10 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 import html
 import json
+import os
 from pathlib import Path
 import re
+import threading
 from typing import Any
 from urllib.parse import quote_plus, urljoin
 
@@ -365,48 +367,74 @@ def verify_candidate_page(session: requests.Session, cand: dict[str, Any]) -> di
 
 def scan_all_stores(session: requests.Session | None = None) -> dict[str, list[dict[str, Any]]]:
     """Scan all 5 Egypt PC stores in parallel and return verified 1TB and 2TB cash listings."""
-    sess = session or requests.Session()
+    thread_local = threading.local()
+    created_sessions: list[requests.Session] = []
+    sessions_lock = threading.Lock()
+
+    def _get_session() -> requests.Session:
+        if session is not None:
+            return session
+        sess = getattr(thread_local, "session", None)
+        if sess is None:
+            sess = requests.Session()
+            thread_local.session = sess
+            with sessions_lock:
+                created_sessions.append(sess)
+        return sess
+
+    def _query_worker(sk: str, q: str) -> list[dict[str, Any]]:
+        return fetch_store_query(_get_session(), sk, q)
+
+    def _verify_worker(cand: dict[str, Any]) -> dict[str, Any] | None:
+        return verify_candidate_page(_get_session(), cand)
+
     raw_by_url: dict[str, dict[str, Any]] = {}
+    try:
+        tasks = [(sk, q) for sk in STORE_NAMES for q in QUERIES]
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = {pool.submit(_query_worker, sk, q): (sk, q) for sk, q in tasks}
+            for fut in as_completed(futures):
+                try:
+                    for item in fut.result():
+                        cur = raw_by_url.get(item["url"])
+                        if cur is None or item["price_egp"] < cur["price_egp"]:
+                            raw_by_url[item["url"]] = item
+                except Exception:
+                    continue
 
-    tasks = [(sk, q) for sk in STORE_NAMES for q in QUERIES]
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        futures = {pool.submit(fetch_store_query, sess, sk, q): (sk, q) for sk, q in tasks}
-        for fut in as_completed(futures):
+        by_cap_raw: dict[str, list[dict[str, Any]]] = {"1TB": [], "2TB": []}
+        for item in raw_by_url.values():
+            by_cap_raw[item["capacity"]].append(item)
+
+        to_verify: list[dict[str, Any]] = []
+        for cap in ("1TB", "2TB"):
+            by_cap_raw[cap].sort(key=lambda x: (0 if x["has_heatsink"] else 1, x["price_egp"]))
+            cheapest_any = sorted(by_cap_raw[cap], key=lambda x: x["price_egp"])[:4]
+            seen_v = {x["url"] for x in cheapest_any}
+            combined_cap = list(cheapest_any)
+            for item in by_cap_raw[cap]:
+                if item["url"] not in seen_v and len(combined_cap) < 6:
+                    seen_v.add(item["url"])
+                    combined_cap.append(item)
+            to_verify.extend(combined_cap)
+
+        verified: dict[str, list[dict[str, Any]]] = {"1TB": [], "2TB": []}
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            v_futures = [pool.submit(_verify_worker, c) for c in to_verify]
+            for fut in as_completed(v_futures):
+                res = fut.result()
+                if res:
+                    verified[res["capacity"]].append(res)
+
+        for cap in ("1TB", "2TB"):
+            verified[cap].sort(key=lambda x: (x["price_egp"], 0 if x["has_heatsink"] else 1))
+        return verified
+    finally:
+        for sess in created_sessions:
             try:
-                for item in fut.result():
-                    cur = raw_by_url.get(item["url"])
-                    if cur is None or item["price_egp"] < cur["price_egp"]:
-                        raw_by_url[item["url"]] = item
+                sess.close()
             except Exception:
-                continue
-
-    by_cap_raw: dict[str, list[dict[str, Any]]] = {"1TB": [], "2TB": []}
-    for item in raw_by_url.values():
-        by_cap_raw[item["capacity"]].append(item)
-
-    to_verify: list[dict[str, Any]] = []
-    for cap in ("1TB", "2TB"):
-        by_cap_raw[cap].sort(key=lambda x: (0 if x["has_heatsink"] else 1, x["price_egp"]))
-        cheapest_any = sorted(by_cap_raw[cap], key=lambda x: x["price_egp"])[:4]
-        seen_v = {x["url"] for x in cheapest_any}
-        combined_cap = list(cheapest_any)
-        for item in by_cap_raw[cap]:
-            if item["url"] not in seen_v and len(combined_cap) < 6:
-                seen_v.add(item["url"])
-                combined_cap.append(item)
-        to_verify.extend(combined_cap)
-
-    verified: dict[str, list[dict[str, Any]]] = {"1TB": [], "2TB": []}
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        v_futures = [pool.submit(verify_candidate_page, sess, c) for c in to_verify]
-        for fut in as_completed(v_futures):
-            res = fut.result()
-            if res:
-                verified[res["capacity"]].append(res)
-
-    for cap in ("1TB", "2TB"):
-        verified[cap].sort(key=lambda x: (x["price_egp"], 0 if x["has_heatsink"] else 1))
-    return verified
+                pass
 
 
 def evaluate_alerts(
@@ -479,16 +507,37 @@ def format_ssd_telegram_message(
     return "\n".join(lines)
 
 
+def save_state(state: dict[str, Any]) -> None:
+    """Persist ssd_state.json atomically via sibling .tmp + fsync + os.replace."""
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = STATE_FILE.with_name(f"{STATE_FILE.name}.tmp.{os.getpid()}.{threading.get_ident()}")
+    payload = json.dumps(state, indent=2, ensure_ascii=False) + "\n"
+    try:
+        with tmp_path.open("w", encoding="utf-8") as fh:
+            fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, STATE_FILE)
+    finally:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+
+
 def _read_env_telegram() -> tuple[str, str]:
     token = ""
     chat_id = ""
     if ENV_FILE.exists():
         for raw_line in ENV_FILE.read_text(encoding="utf-8").splitlines():
             line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
             if line.startswith("TELEGRAM_BOT_TOKEN="):
-                token = line.split("=", 1)[1].strip()
+                token = line.split("=", 1)[1].strip().strip('"').strip("'")
             elif line.startswith("TELEGRAM_CHAT_ID="):
-                chat_id = line.split("=", 1)[1].strip()
+                chat_id = line.split("=", 1)[1].strip().strip('"').strip("'")
     return token, chat_id
 
 
@@ -539,7 +588,7 @@ def main() -> int:
         "best_seen_egp": meta["best_seen_egp"],
         "alerted_keys": meta["alerted_keys"],
     }
-    STATE_FILE.write_text(json.dumps(new_state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    save_state(new_state)
 
     if args.report:
         print(json.dumps({"best_1tb": new_state["best_1tb"], "best_2tb": new_state["best_2tb"], "all_1tb": new_state["all_verified_1tb"], "all_2tb": new_state["all_verified_2tb"]}, indent=2, ensure_ascii=False))

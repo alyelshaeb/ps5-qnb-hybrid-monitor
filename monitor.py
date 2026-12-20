@@ -24,6 +24,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 import xml.etree.ElementTree as ET
@@ -1225,11 +1226,37 @@ def load_state() -> dict[str, Any]:
     return data
 
 
+def _sanitize_exception_text(exc: BaseException | str) -> str:
+    """Redact bot tokens, API keys, and query credentials before logging exception strings."""
+    msg = str(exc or "")
+    msg = re.sub(r"\bbot\d+:[0-9A-Za-z_-]+", "bot<REDACTED>", msg)
+    msg = re.sub(r"\bbot[0-9A-Za-z_:-]{12,}", "bot<REDACTED>", msg)
+    msg = re.sub(
+        r"((?:^|[?&\s'\"])(?:key|user|token|api_key)=)[^&\s'\"]+",
+        r"\1<REDACTED>",
+        msg,
+        flags=re.IGNORECASE,
+    )
+    return msg
+
+
 def save_state(state: dict[str, Any]) -> None:
-    """Persist state.json with consistent formatting."""
-    with STATE_FILE.open("w", encoding="utf-8") as fh:
-        json.dump(state, fh, indent=2, ensure_ascii=False)
-        fh.write("\n")
+    """Persist state.json atomically via sibling .tmp + fsync + os.replace."""
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = STATE_FILE.with_name(f"{STATE_FILE.name}.tmp.{os.getpid()}.{threading.get_ident()}")
+    payload = json.dumps(state, indent=2, ensure_ascii=False) + "\n"
+    try:
+        with tmp_path.open("w", encoding="utf-8") as fh:
+            fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, STATE_FILE)
+    finally:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
 
 
 def build_session() -> requests.Session:
@@ -1313,7 +1340,7 @@ def _ocr_pdf_with_gemini(pdf_bytes: bytes, label: str = "") -> str:
     try:
         resp = requests.post(
             endpoint,
-            params={"key": api_key},
+            headers={"x-goog-api-key": api_key},
             json=payload,
             timeout=35,
         )
@@ -1331,7 +1358,7 @@ def _ocr_pdf_with_gemini(pdf_bytes: bytes, label: str = "") -> str:
             print(f"[INFO] Gemini Vision OCR read {len(transcript)} chars from scanned PDF {label or 'flyer'}.")
         return transcript
     except Exception as exc:
-        print(f"[INFO] Gemini PDF OCR skipped for {label or 'flyer'}: {exc}")
+        print(f"[INFO] Gemini PDF OCR skipped for {label or 'flyer'}: {_sanitize_exception_text(exc)}")
         return ""
 
 
@@ -1583,7 +1610,7 @@ def send_telegram_message(text: str, with_buttons: bool = False) -> bool:
         resp.raise_for_status()
         return True
     except requests.RequestException as exc:
-        print(f"[WARN] Telegram delivery failed: {exc}")
+        print(f"[WARN] Telegram delivery failed: {_sanitize_exception_text(exc)}")
         return False
 
 
@@ -1623,7 +1650,7 @@ def send_telegram_photo(
         resp.raise_for_status()
         return True
     except requests.RequestException as exc:
-        print(f"[WARN] Telegram sendPhoto failed ({exc}); falling back to text.")
+        print(f"[WARN] Telegram sendPhoto failed ({_sanitize_exception_text(exc)}); falling back to text.")
         if len(caption) <= 1000:
             return send_telegram_message(caption, with_buttons=with_buttons)
         return True
@@ -1657,7 +1684,7 @@ def send_callmebot_voice_alert(message: str) -> bool:
         print(f"[INFO] CallMeBot voice call alert triggered (status={resp.status_code}).")
         return bool(resp.ok)
     except requests.RequestException as exc:
-        print(f"[WARN] CallMeBot voice call alert failed: {exc}")
+        print(f"[WARN] CallMeBot voice call alert failed: {_sanitize_exception_text(exc)}")
         return False
 
 
@@ -3610,7 +3637,7 @@ def _run_gemini_live_srtp_bridge(
     try:
         return asyncio.run(_bridge())
     except Exception as exc:
-        print(f"[WARN] Gemini Live bridge failed ({exc})")
+        print(f"[WARN] Gemini Live bridge failed ({_sanitize_exception_text(exc)})")
         return False, False
 
 
@@ -4450,7 +4477,7 @@ def process_telegram_commands(
         resp.raise_for_status()
         updates = resp.json().get("result", [])
     except Exception as exc:
-        print(f"[WARN] Telegram getUpdates failed: {exc}")
+        print(f"[WARN] Telegram getUpdates failed: {_sanitize_exception_text(exc)}")
         return False, False
 
     max_id = int(state.get("telegram_last_update_id") or 0)

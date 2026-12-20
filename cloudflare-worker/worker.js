@@ -531,6 +531,9 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
   const nbeStdUnder3k = [];
   const nbeDir2Options = [];
   const nbeDir1Options = [];
+  const cairoBadgeFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" });
+  const todayBadge = cairoBadgeFmt.format(new Date());
+  const cutoffBadge = cairoBadgeFmt.format(new Date(Date.now() - 30 * 86400000));
 
   for (const [key, label] of STORE_ORDER) {
     const entry = stock[key];
@@ -558,10 +561,6 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
     }
     let badgeStr = "";
     if (inStock && price !== null && price !== undefined && Number(price) >= 30000) {
-      const todayBadge = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
-      const cutoffBadge = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(
-        new Date(Date.now() - 30 * 86400000)
-      );
       const rawHist = Array.isArray(state?.price_history?.[key]) ? state.price_history[key] : [];
       const prior = rawHist
         .filter((e) => e && typeof e.date === "string" && e.date >= cutoffBadge && e.date < todayBadge && Number.isFinite(Number(e.price_egp)))
@@ -1158,7 +1157,7 @@ export default {
       const cb = update?.callback_query;
       if (cb) {
         const cbChatId = String(cb.message?.chat?.id ?? cb.from?.id ?? "");
-        if (cbChatId !== String(env.TELEGRAM_CHAT_ID ?? "")) {
+        if (!env.TELEGRAM_CHAT_ID || cbChatId !== String(env.TELEGRAM_CHAT_ID)) {
           return new Response("OK", { status: 200 });
         }
         const cbMap = {
@@ -1186,7 +1185,7 @@ export default {
         return new Response("OK", { status: 200 });
       }
 
-      if (String(msg.chat?.id ?? "") !== String(env.TELEGRAM_CHAT_ID ?? "")) {
+      if (!env.TELEGRAM_CHAT_ID || String(msg.chat?.id ?? "") !== String(env.TELEGRAM_CHAT_ID)) {
         return new Response("OK", { status: 200 });
       }
 
