@@ -1,1024 +1,962 @@
 {
-    "last_daily_ping_date":  "2026-12-14",
-    "consecutive_degraded_runs":  0,
-    "last_health_alert_date":  "2026-12-20",
-    "telegram_last_update_id":  976413512,
-    "pending_github_alert":  true,
-    "last_github_alert_summary":  "New Dec 2026 NBE offer at Dubai Phone (24M)",
-    "seen_offers":  {
-                        "qnb_dec_2026_18_24m":  [
-
-                                                ],
-                        "qnb_nov_2026_18_24m":  [
-
-                                                ],
-                        "qnb_dec_2026_non_qualifying":  [
-                                                            "amazon_eg:unknown:6",
-                                                            "dubai_phone:unknown:6",
-                                                            "elaraby:2026-12-31:6,12",
-                                                            "enelaraby:2026-12-31:6,12"
-                                                        ],
-                        "qnb_news_alerts":  [
-                                                "https://news.google.com/rss/articles/CBMipwJBVV95cUxNRWFPYnB2Y0J2WFNlYzRGVjI5WTVXR2hSQ1pKVmU0QlI0OS13UW1BV3QyQUpZWjVjS09YSDdyZDR5QlJJbVBUelg1cF91S25OeFp6WHZicEZpMzR3MjZTUEpvb3V2cXM0YWg4UUE3RE5RSkh6TGJMNlpJQmlfR3EyLUtqa2FVaHBnNk1NODIyQlltaDVGYk1PNUw0dHZocDRqSnFUc2tWUWw0VXlhcHdhTEpXdVFscjY2MGdxeEpHaGh1b2h1ZDNxeGoyZlpXVGFqZjlveS1RMV9VVlRKbnI2bF9URko3VlNMaWppQlNRemJpLWZILTFWTzIzYUhvTkVhUW0wSmhMWUlUakZaTlZYMC1rY2RmdWt5Z1FEc2ZSOFpETmhOSEZn?oc=5"
-                                            ],
-                        "extra_egypt_promos":  [
-
-                                               ],
-                        "qnb_pdf_hashes":  {
-                                               "enfreeinstallment":  "2CCFE1FCF02FE7A1F68C33ED4907E082E22F161C32C3A126BACCC462ACE3E09D",
-                                               "envodaf":  "A724DD13B3B6FEE933DB19D90C02886F2D517011E760652B8EFEC673B1E57A54",
-                                               "endubaiphone":  "1C2E2971FAA0E61C4DEA3572E4ECB8D18CEB235AED2013DD465DE53638A219AF",
-                                               "endream2000":  "F34A7E426811FEC1A1CD9AFDB99F1D4638812770A401266142EF07691EC15758",
-                                               "en2B":  "7038D4CCF2E8304FAAB6EA095612E7EFA11E77D9E3F859EF320FB2AAC8A711AB",
-                                               "enraya":  "B840B3D7443964AAE63FA5682FC95B163916C6D009ADCC9E3822B0AD7A2F6056",
-                                               "enbtech":  "358F26806A97D15D03D9C90C94FD40A824B4825089C7E295B74B2C771851A82B",
-                                               "enAmazon":  "E36030367C02C6428C4A8C980A961F7A0C41D792C5E3FE5ACA581C9C5F904199",
-                                               "encairosales":  "89F2F1E72916DCF3E06E2C610A27393F6B4D2AD38FB09D4DB18CAD0DAEFD0602",
-                                               "enSwitchPlus":  "DC5CA4E18012A9F7DBB4228C443FA94B81E59DCBCCFD29340E3B860D256285E8",
-                                               "enraneenn":  "D08056456AD798243041EBC992BA982A8781F1C3E250AB571D1BE77DD1EBA23A",
-                                               "enpaymo":  "FF4E8467F1EC353F85E79BF6519A27F2488BB6FB5FE91E5989745508FE126706",
-                                               "enabdelazizstores":  "8883D5ABAA3599598D151C6A7218F713EE28F50A867D5C9F09D8D04719D10DFF",
-                                               "enMobilaty":  "22E82A738CAA3EC1C51EEBA59DF7E9B1AF345620CE9E03E7FB85F93AEBE76A18",
-                                               "enelaraby":  "FC6E591E8B73EAD3A1A10145005AAEDDC177B84DD74D3F80DC77F0BE9334FF14",
-                                               "enGeideaInstallments":  "A08F765312F28009050334CB3439167B5BF1CFED6A71654A0E217605B6BD8ACE"
-                                           },
-                        "qnb_known_doc_links":  [
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/en2B",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enAmazon",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enDalydress",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enDefacto",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enGeideaInstallments",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enHappyVision",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enLCWaikik",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enLinkem",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enLuxuryfashion",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enMobilaty",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enPremoda",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enSwitchPlus",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enabdelazizstores",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enbtech",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/encairosales",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/endream2000",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/endubaiphone",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enelaraby",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfaces",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfreeinstallment",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfresh",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enhechterparis",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enhyperone",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enikea",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enjolyOptics",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enlazurde",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enmazaya",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enmorshedy",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enraneenn",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enraya",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enricrac",
-                                                    "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
-                                                    "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
-                                                ],
-                        "nbe_dec_2026_18_24m":  [
-
-                                                ],
-                        "nbe_dec_2026_non_qualifying":  [
-
-                                                        ],
-                        "nbe_news_alerts":  [
-
-                                            ],
-                        "nbe_page_hashes":  {
-                                                "nbe_monthly":  "591E26960667121E1FAFE1F17DE18DFD6F6127B3C3047D7B66DDD405281F9A35"
-                                            },
-                        "fee_offer_alerted_keys":  [
-
-                                                   ]
-                    },
-    "seen_stock":  {
-                       "dubai_phone":  {
-                                           "model":  "Sony PlayStation 5 Slim Standard Edition 1TB with Wireless Controller",
-                                           "edition":  null,
-                                           "models":  {
-
-                                                      },
-                                           "price_egp":  51999,
-                                           "url":  "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)",
-                                           "lowest_seen_price_egp":  51999,
-                                           "last_price_drop_alerted_egp":  null,
-                                           "in_stock":  false,
-                                           "last_alerted_key":  "dubai_phone:51999:24",
-                                           "nbe_last_alerted_key":  null,
-                                           "early_stock_alerted_key":  "dubai_phone:51999"
-                                       },
-                       "vodafone_egypt":  {
-                                              "model":  "PlayStation 5 Slim Edition Console - 1 Year Warranty",
-                                              "edition":  "slim_disc_1tb",
-                                              "models":  {
-
-                                                         },
-                                              "price_egp":  49999.0,
-                                              "url":  "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty",
-                                              "lowest_seen_price_egp":  49999,
-                                              "last_price_drop_alerted_egp":  null,
-                                              "in_stock":  false,
-                                              "last_alerted_key":  null,
-                                              "nbe_last_alerted_key":  null,
-                                              "early_stock_alerted_key":  null
-                                          },
-                       "2b_egypt":  {
-                                        "model":  "Sony Playstation 5 Slim Digital Edition 825GB (1 Year Warranty)",
-                                        "edition":  "slim_digital_825gb",
-                                        "models":  {
-                                                       "slim_disc_1tb":  {
-                                                                             "model":  "Sony Playstation 5 Standard Slim  (1 year warranty)",
-                                                                             "price_egp":  59999.0,
-                                                                             "url":  "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
-                                                                             "in_stock":  true,
-                                                                             "stock_channel":  "Online / Alexandria Delivery"
-                                                                         },
-                                                       "slim_digital_825gb":  {
-                                                                                  "model":  "Sony Playstation 5 Slim Digital Edition 825GB (1 Year Warranty)",
-                                                                                  "price_egp":  56999.0,
-                                                                                  "url":  "https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html",
-                                                                                  "in_stock":  true,
-                                                                                  "stock_channel":  "Online / Alexandria Delivery"
-                                                                              }
-                                                   },
-                                        "price_egp":  56999.0,
-                                        "url":  "https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html",
-                                        "lowest_seen_price_egp":  48999.0,
-                                        "last_price_drop_alerted_egp":  null,
-                                        "in_stock":  true,
-                                        "last_alerted_key":  null,
-                                        "nbe_last_alerted_key":  null,
-                                        "early_stock_alerted_key":  null
-                                    },
-                       "dream_2000":  {
-                                          "model":  "Sony PlayStation 5 Slim Edition Console 1TB Hard Disk – CD Version - ibs egypt",
-                                          "edition":  "slim_disc_1tb",
-                                          "models":  {
-
-                                                     },
-                                          "price_egp":  55999.0,
-                                          "url":  "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
-                                          "lowest_seen_price_egp":  57999,
-                                          "last_price_drop_alerted_egp":  null,
-                                          "in_stock":  false,
-                                          "last_alerted_key":  null,
-                                          "nbe_last_alerted_key":  null,
-                                          "early_stock_alerted_key":  null
-                                      },
-                       "btech":  {
-                                     "model":  "Sony Playstation 5 Slim Digital Edition 825 GB ,1 Controllers ,White",
-                                     "edition":  "slim_digital_825gb",
-                                     "models":  {
-                                                    "slim_disc_1tb":  {
-                                                                          "model":  "Sony Playstation 5 Slim 1 TB ,1 Controllers ,White - with DualSense Wireless Controller",
-                                                                          "price_egp":  55410.0,
-                                                                          "url":  "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
-                                                                          "in_stock":  true,
-                                                                          "stock_channel":  "Online / Alexandria Delivery"
-                                                                      },
-                                                    "slim_digital_825gb":  {
-                                                                               "model":  "Sony Playstation 5 Slim Digital Edition 825 GB ,1 Controllers ,White",
-                                                                               "price_egp":  55500.0,
-                                                                               "url":  "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=43f26ce5-9675-4e56-b371-0b14226522b6",
-                                                                               "in_stock":  true,
-                                                                               "stock_channel":  "Online / Alexandria Delivery"
-                                                                           },
-                                                    "slim_disc_1tb_2c":  {
-                                                                             "model":  "Sony Playstation 5 Slim Disc Version 1 TB ,2 Controllers ,White",
-                                                                             "price_egp":  71999.0,
-                                                                             "url":  "https://btech.com/en/p/sony-playstation-5-slim-disc-version-1-tb-2-controllers-white?offering_id=c307625c-90ea-4bc1-82a5-606c732044e4",
-                                                                             "in_stock":  true,
-                                                                             "stock_channel":  "Online / Alexandria Delivery"
-                                                                         }
-                                                },
-                                     "price_egp":  55500.0,
-                                     "url":  "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=43f26ce5-9675-4e56-b371-0b14226522b6",
-                                     "lowest_seen_price_egp":  43775.0,
-                                     "last_price_drop_alerted_egp":  43775,
-                                     "in_stock":  true,
-                                     "last_alerted_key":  null,
-                                     "nbe_last_alerted_key":  null,
-                                     "early_stock_alerted_key":  "btech:50999"
-                                 },
-                       "raya":  {
-                                    "model":  "No PS5 Slim Disc 1TB listed",
-                                    "edition":  null,
-                                    "models":  {
-
-                                               },
-                                    "price_egp":  null,
-                                    "url":  "https://www.rayashop.com/en/game-consoles",
-                                    "lowest_seen_price_egp":  null,
-                                    "last_price_drop_alerted_egp":  null,
-                                    "in_stock":  false,
-                                    "last_alerted_key":  null,
-                                    "nbe_last_alerted_key":  null,
-                                    "early_stock_alerted_key":  null
-                                },
-                       "amazon_eg":  {
-                                         "model":  "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
-                                         "edition":  "slim_disc_1tb",
-                                         "models":  {
-
-                                                    },
-                                         "price_egp":  54000.0,
-                                         "url":  "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
-                                         "lowest_seen_price_egp":  45300.0,
-                                         "last_price_drop_alerted_egp":  null,
-                                         "in_stock":  false,
-                                         "last_alerted_key":  null,
-                                         "nbe_last_alerted_key":  null,
-                                         "early_stock_alerted_key":  "amazon_eg:47999"
-                                     },
-                       "noon_eg":  {
-                                       "model":  "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
-                                       "edition":  "slim_disc_1tb",
-                                       "models":  {
-                                                      "slim_disc_1tb":  {
-                                                                            "model":  "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
-                                                                            "price_egp":  57000.0,
-                                                                            "url":  "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
-                                                                            "in_stock":  true,
-                                                                            "stock_channel":  "Online / Alexandria Delivery"
-                                                                        }
-                                                  },
-                                       "price_egp":  57000.0,
-                                       "url":  "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
-                                       "lowest_seen_price_egp":  46882.0,
-                                       "last_price_drop_alerted_egp":  null,
-                                       "in_stock":  true,
-                                       "last_alerted_key":  null,
-                                       "nbe_last_alerted_key":  null,
-                                       "early_stock_alerted_key":  "noon_eg:53000"
-                                   },
-                       "cairo_sales":  {
-                                           "model":  "No PS5 Slim Disc 1TB listed",
-                                           "edition":  null,
-                                           "models":  {
-
-                                                      },
-                                           "price_egp":  null,
-                                           "url":  "https://cairosales.com/en/find?search_query=PlayStation+5\u0026orderby=quantity\u0026orderway=desc",
-                                           "lowest_seen_price_egp":  null,
-                                           "last_price_drop_alerted_egp":  null,
-                                           "in_stock":  false,
-                                           "last_alerted_key":  null,
-                                           "nbe_last_alerted_key":  null,
-                                           "early_stock_alerted_key":  null
-                                       },
-                       "games2egypt":  {
-                                           "model":  "Sony PlayStation 5 Slim Console (Digital Edition) - 825 GB - 1Y Warranty",
-                                           "edition":  "slim_digital_825gb",
-                                           "models":  {
-                                                          "slim_disc_1tb":  {
-                                                                                "model":  "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1Y Warranty",
-                                                                                "price_egp":  56899.0,
-                                                                                "url":  "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
-                                                                                "in_stock":  true,
-                                                                                "stock_channel":  "Online / Alexandria Delivery"
-                                                                            },
-                                                          "slim_digital_825gb":  {
-                                                                                     "model":  "Sony PlayStation 5 Slim Console (Digital Edition) - 825 GB - 1Y Warranty",
-                                                                                     "price_egp":  53899.0,
-                                                                                     "url":  "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty",
-                                                                                     "in_stock":  true,
-                                                                                     "stock_channel":  "Online / Alexandria Delivery"
-                                                                                 }
-                                                      },
-                                           "price_egp":  53899.0,
-                                           "url":  "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty",
-                                           "lowest_seen_price_egp":  47899.0,
-                                           "last_price_drop_alerted_egp":  null,
-                                           "in_stock":  true,
-                                           "last_alerted_key":  null,
-                                           "nbe_last_alerted_key":  null,
-                                           "early_stock_alerted_key":  "games2egypt:47899"
-                                       },
-                       "games_world_eg":  {
-                                              "model":  "Sony PlayStation 5 Slim Console 825 GB - Digital Edition",
-                                              "edition":  "slim_digital_825gb",
-                                              "models":  {
-                                                             "slim_digital_825gb":  {
-                                                                                        "model":  "Sony PlayStation 5 Slim Console 825 GB - Digital Edition",
-                                                                                        "price_egp":  52499.0,
-                                                                                        "url":  "https://www.gamesworldegypt.com/sony-playstation-5-slim-console-825-gb-digital-edition",
-                                                                                        "in_stock":  true,
-                                                                                        "stock_channel":  "Online / Alexandria Delivery"
-                                                                                    }
-                                                         },
-                                              "price_egp":  52499.0,
-                                              "url":  "https://www.gamesworldegypt.com/sony-playstation-5-slim-console-825-gb-digital-edition",
-                                              "lowest_seen_price_egp":  52499.0,
-                                              "last_price_drop_alerted_egp":  null,
-                                              "in_stock":  true,
-                                              "last_alerted_key":  null,
-                                              "nbe_last_alerted_key":  null,
-                                              "early_stock_alerted_key":  null
-                                          },
-                       "elghazawy":  {
-                                         "model":  "Sony Playstation 5 PS5 Slim , 1TB SSD Storage , 4K 120Hz TVs , 8K TVs , ( International Warranty) , White , CFI-2000 A01",
-                                         "edition":  "slim_disc_1tb",
-                                         "models":  {
-
-                                                    },
-                                         "price_egp":  32500.0,
-                                         "url":  "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
-                                         "lowest_seen_price_egp":  32500,
-                                         "last_price_drop_alerted_egp":  null,
-                                         "in_stock":  false,
-                                         "last_alerted_key":  null,
-                                         "nbe_last_alerted_key":  null,
-                                         "early_stock_alerted_key":  null
-                                     },
-                       "raneen":  {
-                                      "model":  "Sony PlayStation 5 Slim Disc Edition Console with Controller, 1TB SSD, UAE Version, CFI-2000 - White",
-                                      "edition":  "slim_disc_1tb",
-                                      "models":  {
-                                                     "slim_disc_1tb":  {
-                                                                           "model":  "Sony PlayStation 5 Slim Disc Edition Console with Controller, 1TB SSD, UAE Version, CFI-2000 - White",
-                                                                           "price_egp":  54014.0,
-                                                                           "url":  "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white",
-                                                                           "in_stock":  true,
-                                                                           "stock_channel":  "Online / Alexandria Delivery"
-                                                                       }
-                                                 },
-                                      "price_egp":  54014.0,
-                                      "url":  "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white",
-                                      "lowest_seen_price_egp":  49514.0,
-                                      "last_price_drop_alerted_egp":  null,
-                                      "in_stock":  true,
-                                      "last_alerted_key":  null,
-                                      "nbe_last_alerted_key":  null,
-                                      "early_stock_alerted_key":  "raneen:49514"
-                                  },
-                       "miami_center":  {
-                                            "model":  "PlayStation 5 Digital 825GB",
-                                            "edition":  "slim_digital_825gb",
-                                            "models":  {
-
-                                                       },
-                                            "price_egp":  58223.0,
-                                            "url":  "https://miamicenters.com/product/playstation-5-digital-825gb/",
-                                            "lowest_seen_price_egp":  null,
-                                            "last_price_drop_alerted_egp":  null,
-                                            "in_stock":  false,
-                                            "last_alerted_key":  null,
-                                            "nbe_last_alerted_key":  null,
-                                            "early_stock_alerted_key":  null
-                                        },
-                       "carrefour_eg":  {
-                                            "model":  "No PS5 Slim Disc 1TB listed",
-                                            "edition":  null,
-                                            "models":  {
-
-                                                       },
-                                            "price_egp":  null,
-                                            "url":  "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim",
-                                            "lowest_seen_price_egp":  null,
-                                            "last_price_drop_alerted_egp":  null,
-                                            "in_stock":  false,
-                                            "last_alerted_key":  null,
-                                            "nbe_last_alerted_key":  null,
-                                            "early_stock_alerted_key":  null
-                                        },
-                       "el_hoda_tel":  {
-                                           "model":  "Sony PlayStation 5 CD Edition دولي",
-                                           "edition":  "slim_disc_1tb",
-                                           "models":  {
-                                                          "slim_disc_1tb":  {
-                                                                                "model":  "Sony PlayStation 5 CD Edition دولي",
-                                                                                "price_egp":  44500.0,
-                                                                                "url":  "https://elhodatell.com/product/sony-playstation-5-cd-edition-%d8%af%d9%88%d9%84%d9%8a/",
-                                                                                "in_stock":  true,
-                                                                                "stock_channel":  "Online / Alexandria Delivery"
-                                                                            }
-                                                      },
-                                           "price_egp":  44500.0,
-                                           "url":  "https://elhodatell.com/product/sony-playstation-5-cd-edition-%d8%af%d9%88%d9%84%d9%8a/",
-                                           "lowest_seen_price_egp":  44500.0,
-                                           "last_price_drop_alerted_egp":  null,
-                                           "in_stock":  true,
-                                           "last_alerted_key":  null,
-                                           "nbe_last_alerted_key":  null,
-                                           "early_stock_alerted_key":  "el_hoda_tel:44500"
-                                       },
-                       "rizkalla":  {
-                                        "model":  "Sony PlayStation 5 Slim Edition White (IBS)",
-                                        "edition":  "slim_disc_1tb",
-                                        "models":  {
-
-                                                   },
-                                        "price_egp":  51000.0,
-                                        "url":  "https://riz.shop/en/products/sony-playstation-5-slim-digital-edition-825-gb-1-controllers-white",
-                                        "lowest_seen_price_egp":  null,
-                                        "last_price_drop_alerted_egp":  null,
-                                        "in_stock":  false,
-                                        "last_alerted_key":  null,
-                                        "nbe_last_alerted_key":  null,
-                                        "early_stock_alerted_key":  null
-                                    },
-                       "sharaf_dg":  {
-                                         "model":  "Sony PlayStation 5 Slim Console Blu-ray Edition 1TP – White",
-                                         "edition":  "slim_disc_1tb",
-                                         "models":  {
-
-                                                    },
-                                         "price_egp":  31999.0,
-                                         "url":  "https://egypt.sharafdg.com/product/sony-playstation-5-slim-console-blu-ray-edition-1tp-white/",
-                                         "lowest_seen_price_egp":  null,
-                                         "last_price_drop_alerted_egp":  null,
-                                         "in_stock":  false,
-                                         "last_alerted_key":  null,
-                                         "nbe_last_alerted_key":  null,
-                                         "early_stock_alerted_key":  null
-                                     },
-                       "al_sheikh":  {
-                                         "model":  "سوني بلاي ستيشن 5 - إصدار Slim Digital",
-                                         "edition":  "slim_digital_825gb",
-                                         "models":  {
-                                                        "slim_disc_1tb":  {
-                                                                              "model":  "سوني بلاي ستيشن 5 - تخزين 1 تيرابايت - مع CD - إصدار Slim Standard",
-                                                                              "price_egp":  55000.0,
-                                                                              "url":  "https://alsheikhstores.com/products/sony-playstation-5-storage-1tb-with-cd-slim-standard-edition",
-                                                                              "in_stock":  true,
-                                                                              "stock_channel":  "Online / Alexandria Delivery"
-                                                                          },
-                                                        "slim_digital_825gb":  {
-                                                                                   "model":  "سوني بلاي ستيشن 5 - إصدار Slim Digital",
-                                                                                   "price_egp":  51000.0,
-                                                                                   "url":  "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
-                                                                                   "in_stock":  true,
-                                                                                   "stock_channel":  "Online / Alexandria Delivery"
-                                                                               }
-                                                    },
-                                         "price_egp":  51000.0,
-                                         "url":  "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
-                                         "lowest_seen_price_egp":  46000.0,
-                                         "last_price_drop_alerted_egp":  null,
-                                         "in_stock":  true,
-                                         "last_alerted_key":  null,
-                                         "nbe_last_alerted_key":  null,
-                                         "early_stock_alerted_key":  "al_sheikh:46000"
-                                     },
-                       "elaraby":  {
-                                       "model":  "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
-                                       "edition":  "slim_disc_1tb",
-                                       "models":  {
-
-                                                  },
-                                       "price_egp":  43499.0,
-                                       "url":  "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
-                                       "lowest_seen_price_egp":  null,
-                                       "last_price_drop_alerted_egp":  null,
-                                       "in_stock":  false,
-                                       "last_alerted_key":  null,
-                                       "nbe_last_alerted_key":  null,
-                                       "early_stock_alerted_key":  null
-                                   },
-                       "cairo_cart":  {
-                                          "model":  "No PS5 Slim Disc 1TB listed",
-                                          "edition":  null,
-                                          "models":  {
-
-                                                     },
-                                          "price_egp":  null,
-                                          "url":  "https://cairocart.com/en/catalogsearch/result/?q=playstation+5",
-                                          "lowest_seen_price_egp":  null,
-                                          "last_price_drop_alerted_egp":  null,
-                                          "in_stock":  false,
-                                          "last_alerted_key":  null,
-                                          "nbe_last_alerted_key":  null,
-                                          "early_stock_alerted_key":  null
-                                      },
-                       "ehab_center":  {
-                                           "model":  "سوني بلايستيشن 5 إصدار سليم مع ضمان 12 شهر (IBS)",
-                                           "edition":  "slim_disc_1tb",
-                                           "models":  {
-
-                                                      },
-                                           "price_egp":  47999.0,
-                                           "url":  "https://ehabcenter.com/ar/product/%D8%B3%D9%88%D9%86%D9%8A-%D8%A8%D9%84%D8%A7%D9%8A%D8%B3%D8%AA%D9%8A%D8%B4%D9%86-5-%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-%D8%B3%D9%84%D9%8A%D9%85-%D9%85%D8%B9-%D8%B6%D9%85%D8%A7%D9%86-12-%D8%B4%D9%87%D8%B1-i/",
-                                           "lowest_seen_price_egp":  null,
-                                           "last_price_drop_alerted_egp":  null,
-                                           "in_stock":  false,
-                                           "last_alerted_key":  null,
-                                           "nbe_last_alerted_key":  null,
-                                           "early_stock_alerted_key":  null
-                                       },
-                       "shamy_stores":  {
-                                            "model":  "PlayStation 5 Slim Matte 825GB – Digital Edition 1 Year Warranty",
-                                            "edition":  "slim_digital_825gb",
-                                            "models":  {
-                                                           "slim_disc_1tb":  {
-                                                                                 "model":  "PlayStation 5 Slim – Disc Edition (Matte) 1Y Warranty",
-                                                                                 "price_egp":  57990.0,
-                                                                                 "url":  "https://shamystores.com/products/ps5-slim-disc-matte-1y-warranty",
-                                                                                 "in_stock":  true,
-                                                                                 "stock_channel":  "Online / Alexandria Delivery"
-                                                                             },
-                                                           "slim_digital_825gb":  {
-                                                                                      "model":  "PlayStation 5 Slim Matte 825GB – Digital Edition 1 Year Warranty",
-                                                                                      "price_egp":  51990.0,
-                                                                                      "url":  "https://shamystores.com/products/ps5-slim-digital-825gb",
-                                                                                      "in_stock":  true,
-                                                                                      "stock_channel":  "Online / Alexandria Delivery"
-                                                                                  }
-                                                       },
-                                            "price_egp":  51990.0,
-                                            "url":  "https://shamystores.com/products/ps5-slim-digital-825gb",
-                                            "lowest_seen_price_egp":  50990.0,
-                                            "last_price_drop_alerted_egp":  null,
-                                            "in_stock":  true,
-                                            "last_alerted_key":  null,
-                                            "nbe_last_alerted_key":  null,
-                                            "early_stock_alerted_key":  null
-                                        },
-                       "taha_game_shop":  {
-                                              "model":  "PlayStation 5 Slim Console Digital Edition 825GB 3 Months Warranty",
-                                              "edition":  "slim_digital_825gb",
-                                              "models":  {
-                                                             "slim_digital_825gb":  {
-                                                                                        "model":  "PlayStation 5 Slim Console Digital Edition 825GB 3 Months Warranty",
-                                                                                        "price_egp":  51500.0,
-                                                                                        "url":  "https://tahagame.com/product/playstation-5-slim-console-digital-edition-825gb-3-months-warranty/",
-                                                                                        "in_stock":  true,
-                                                                                        "stock_channel":  "Online / Alexandria Delivery"
-                                                                                    },
-                                                             "slim_disc_1tb":  {
-                                                                                   "model":  "PlayStation 5 Slim Console Disc Edition 3 Months Warranty",
-                                                                                   "price_egp":  54500.0,
-                                                                                   "url":  "https://tahagame.com/product/playstation-5-slim-console-1-year-warranty-ibs/",
-                                                                                   "in_stock":  true,
-                                                                                   "stock_channel":  "Online / Alexandria Delivery"
-                                                                               }
-                                                         },
-                                              "price_egp":  51500.0,
-                                              "url":  "https://tahagame.com/product/playstation-5-slim-console-digital-edition-825gb-3-months-warranty/",
-                                              "lowest_seen_price_egp":  47000.0,
-                                              "last_price_drop_alerted_egp":  null,
-                                              "in_stock":  true,
-                                              "last_alerted_key":  null,
-                                              "nbe_last_alerted_key":  null,
-                                              "early_stock_alerted_key":  null
-                                          }
-                   },
-    "call_alerts_muted_until_utc":  null,
-    "last_morning_briefing_date":  "2026-12-02",
-    "price_history":  {
-                          "dubai_phone":  [
-                                              {
-                                                  "date":  "2026-12-02",
-                                                  "price_egp":  51999
-                                              }
-                                          ],
-                          "btech":  [
-                                        {
-                                            "date":  "2026-12-02",
-                                            "price_egp":  49510
-                                        },
-                                        {
-                                            "date":  "2026-12-03",
-                                            "price_egp":  49510
-                                        },
-                                        {
-                                            "date":  "2026-12-04",
-                                            "price_egp":  49510
-                                        },
-                                        {
-                                            "date":  "2026-12-05",
-                                            "price_egp":  49510
-                                        },
-                                        {
-                                            "date":  "2026-12-06",
-                                            "price_egp":  49510
-                                        },
-                                        {
-                                            "date":  "2026-12-07",
-                                            "price_egp":  49510
-                                        },
-                                        {
-                                            "date":  "2026-12-08",
-                                            "price_egp":  49510
-                                        },
-                                        {
-                                            "date":  "2026-12-09",
-                                            "price_egp":  55440
-                                        },
-                                        {
-                                            "date":  "2026-12-10",
-                                            "price_egp":  55440
-                                        },
-                                        {
-                                            "date":  "2026-12-11",
-                                            "price_egp":  50999
-                                        },
-                                        {
-                                            "date":  "2026-12-12",
-                                            "price_egp":  43775
-                                        },
-                                        {
-                                            "date":  "2026-12-13",
-                                            "price_egp":  43775
-                                        },
-                                        {
-                                            "date":  "2026-12-14",
-                                            "price_egp":  50999
-                                        },
-                                        {
-                                            "date":  "2026-12-20",
-                                            "price_egp":  55500
-                                        }
-                                    ],
-                          "amazon_eg":  [
-                                            {
-                                                "date":  "2026-12-02",
-                                                "price_egp":  51000
-                                            },
-                                            {
-                                                "date":  "2026-12-03",
-                                                "price_egp":  45300
-                                            },
-                                            {
-                                                "date":  "2026-12-04",
-                                                "price_egp":  54000
-                                            },
-                                            {
-                                                "date":  "2026-12-05",
-                                                "price_egp":  47999
-                                            },
-                                            {
-                                                "date":  "2026-12-06",
-                                                "price_egp":  54000
-                                            },
-                                            {
-                                                "date":  "2026-12-07",
-                                                "price_egp":  54000
-                                            },
-                                            {
-                                                "date":  "2026-12-08",
-                                                "price_egp":  54000
-                                            },
-                                            {
-                                                "date":  "2026-12-09",
-                                                "price_egp":  54000
-                                            },
-                                            {
-                                                "date":  "2026-12-10",
-                                                "price_egp":  54000
-                                            },
-                                            {
-                                                "date":  "2026-12-11",
-                                                "price_egp":  54000
-                                            },
-                                            {
-                                                "date":  "2026-12-12",
-                                                "price_egp":  54000
-                                            }
-                                        ],
-                          "noon_eg":  [
-                                          {
-                                              "date":  "2026-12-02",
-                                              "price_egp":  48500
-                                          },
-                                          {
-                                              "date":  "2026-12-03",
-                                              "price_egp":  48500
-                                          },
-                                          {
-                                              "date":  "2026-12-04",
-                                              "price_egp":  48500
-                                          },
-                                          {
-                                              "date":  "2026-12-05",
-                                              "price_egp":  53000
-                                          },
-                                          {
-                                              "date":  "2026-12-06",
-                                              "price_egp":  53000
-                                          },
-                                          {
-                                              "date":  "2026-12-07",
-                                              "price_egp":  53000
-                                          },
-                                          {
-                                              "date":  "2026-12-08",
-                                              "price_egp":  53000
-                                          },
-                                          {
-                                              "date":  "2026-12-09",
-                                              "price_egp":  52888
-                                          },
-                                          {
-                                              "date":  "2026-12-10",
-                                              "price_egp":  53000
-                                          },
-                                          {
-                                              "date":  "2026-12-11",
-                                              "price_egp":  53000
-                                          },
-                                          {
-                                              "date":  "2026-12-12",
-                                              "price_egp":  53000
-                                          },
-                                          {
-                                              "date":  "2026-12-13",
-                                              "price_egp":  53000
-                                          },
-                                          {
-                                              "date":  "2026-12-14",
-                                              "price_egp":  55000
-                                          },
-                                          {
-                                              "date":  "2026-12-20",
-                                              "price_egp":  57000
-                                          }
-                                      ],
-                          "games2egypt":  [
-                                              {
-                                                  "date":  "2026-12-02",
-                                                  "price_egp":  48999
-                                              },
-                                              {
-                                                  "date":  "2026-12-03",
-                                                  "price_egp":  52899
-                                              },
-                                              {
-                                                  "date":  "2026-12-04",
-                                                  "price_egp":  52899
-                                              },
-                                              {
-                                                  "date":  "2026-12-05",
-                                                  "price_egp":  52899
-                                              },
-                                              {
-                                                  "date":  "2026-12-06",
-                                                  "price_egp":  52899
-                                              },
-                                              {
-                                                  "date":  "2026-12-07",
-                                                  "price_egp":  52899
-                                              },
-                                              {
-                                                  "date":  "2026-12-08",
-                                                  "price_egp":  52899
-                                              },
-                                              {
-                                                  "date":  "2026-12-09",
-                                                  "price_egp":  52899
-                                              },
-                                              {
-                                                  "date":  "2026-12-10",
-                                                  "price_egp":  47899
-                                              },
-                                              {
-                                                  "date":  "2026-12-11",
-                                                  "price_egp":  47899
-                                              },
-                                              {
-                                                  "date":  "2026-12-12",
-                                                  "price_egp":  47899
-                                              },
-                                              {
-                                                  "date":  "2026-12-13",
-                                                  "price_egp":  47899
-                                              },
-                                              {
-                                                  "date":  "2026-12-14",
-                                                  "price_egp":  47899
-                                              },
-                                              {
-                                                  "date":  "2026-12-20",
-                                                  "price_egp":  53899
-                                              }
-                                          ],
-                          "el_hoda_tel":  [
-                                              {
-                                                  "date":  "2026-12-03",
-                                                  "price_egp":  44500
-                                              },
-                                              {
-                                                  "date":  "2026-12-04",
-                                                  "price_egp":  44500
-                                              },
-                                              {
-                                                  "date":  "2026-12-05",
-                                                  "price_egp":  44500
-                                              },
-                                              {
-                                                  "date":  "2026-12-06",
-                                                  "price_egp":  44500
-                                              },
-                                              {
-                                                  "date":  "2026-12-07",
-                                                  "price_egp":  44500
-                                              },
-                                              {
-                                                  "date":  "2026-12-08",
-                                                  "price_egp":  44500
-                                              },
-                                              {
-                                                  "date":  "2026-12-09",
-                                                  "price_egp":  44500
-                                              },
-                                              {
-                                                  "date":  "2026-12-10",
-                                                  "price_egp":  44500
-                                              },
-                                              {
-                                                  "date":  "2026-12-11",
-                                                  "price_egp":  44500
-                                              },
-                                              {
-                                                  "date":  "2026-12-12",
-                                                  "price_egp":  44500
-                                              },
-                                              {
-                                                  "date":  "2026-12-13",
-                                                  "price_egp":  44500
-                                              },
-                                              {
-                                                  "date":  "2026-12-14",
-                                                  "price_egp":  44500
-                                              },
-                                              {
-                                                  "date":  "2026-12-20",
-                                                  "price_egp":  44500
-                                              }
-                                          ],
-                          "raneen":  [
-                                         {
-                                             "date":  "2026-12-08",
-                                             "price_egp":  55014
-                                         },
-                                         {
-                                             "date":  "2026-12-09",
-                                             "price_egp":  55014
-                                         },
-                                         {
-                                             "date":  "2026-12-20",
-                                             "price_egp":  54014
-                                         }
-                                     ],
-                          "al_sheikh":  [
-                                            {
-                                                "date":  "2026-12-10",
-                                                "price_egp":  46000
-                                            },
-                                            {
-                                                "date":  "2026-12-11",
-                                                "price_egp":  46000
-                                            },
-                                            {
-                                                "date":  "2026-12-12",
-                                                "price_egp":  46000
-                                            },
-                                            {
-                                                "date":  "2026-12-13",
-                                                "price_egp":  48500
-                                            },
-                                            {
-                                                "date":  "2026-12-14",
-                                                "price_egp":  48500
-                                            },
-                                            {
-                                                "date":  "2026-12-20",
-                                                "price_egp":  51000
-                                            }
-                                        ],
-                          "2b_egypt":  [
-                                           {
-                                               "date":  "2026-12-11",
-                                               "price_egp":  59999
-                                           },
-                                           {
-                                               "date":  "2026-12-12",
-                                               "price_egp":  59999
-                                           },
-                                           {
-                                               "date":  "2026-12-13",
-                                               "price_egp":  59999
-                                           },
-                                           {
-                                               "date":  "2026-12-14",
-                                               "price_egp":  59999
-                                           },
-                                           {
-                                               "date":  "2026-12-20",
-                                               "price_egp":  56999
-                                           }
-                                       ],
-                          "shamy_stores":  [
-                                               {
-                                                   "date":  "2026-12-14",
-                                                   "price_egp":  50990
-                                               },
-                                               {
-                                                   "date":  "2026-12-20",
-                                                   "price_egp":  51990
-                                               }
-                                           ],
-                          "taha_game_shop":  [
-                                                 {
-                                                     "date":  "2026-12-14",
-                                                     "price_egp":  47000
-                                                 },
-                                                 {
-                                                     "date":  "2026-12-20",
-                                                     "price_egp":  51500
-                                                 }
-                                             ],
-                          "games_world_eg":  [
-                                                 {
-                                                     "date":  "2026-12-20",
-                                                     "price_egp":  52499
-                                                 }
-                                             ]
-                      },
-    "consecutive_store_failures":  {
-                                       "dubai_phone":  0,
-                                       "vodafone_egypt":  0,
-                                       "2b_egypt":  0,
-                                       "dream_2000":  0,
-                                       "btech":  0,
-                                       "raya":  0,
-                                       "amazon_eg":  0,
-                                       "noon_eg":  0,
-                                       "cairo_sales":  0,
-                                       "games2egypt":  0,
-                                       "games_world_eg":  0,
-                                       "elghazawy":  0,
-                                       "raneen":  0,
-                                       "miami_center":  0,
-                                       "carrefour_eg":  0,
-                                       "el_hoda_tel":  0,
-                                       "rizkalla":  0,
-                                       "sharaf_dg":  0,
-                                       "al_sheikh":  0,
-                                       "elaraby":  0,
-                                       "cairo_cart":  0,
-                                       "ehab_center":  0,
-                                       "shamy_stores":  0,
-                                       "taha_game_shop":  0
-                                   },
-    "previous_check_timestamp":  "2026-12-14T20:07:08Z",
-    "nbe_enabled":  true,
-    "last_changes":  [
-                         "B.TECH: price changed from 50,999 EGP to 55,500 EGP",
-                         "Noon Egypt: price changed from 55,000 EGP to 57,000 EGP",
-                         "2B Egypt: price changed from 59,999 EGP to 56,999 EGP",
-                         "Dream 2000: price changed from 57,999 EGP to 55,999 EGP",
-                         "Games2Egypt: price changed from 51,999 EGP to 53,899 EGP",
-                         "Games World Egypt: back IN STOCK — 52,499 EGP",
-                         "Raneen: back IN STOCK — 54,014 EGP",
-                         "Miami Center: price changed from 55,450 EGP to 58,223 EGP",
-                         "Al Sheikh Stores: price changed from 48,500 EGP to 51,000 EGP",
-                         "Shamy Stores: price changed from 50,990 EGP to 51,990 EGP"
-                     ],
-    "has_changes_from_previous":  true,
-    "last_audit":  {
-                       "phase2_passed":  true,
-                       "audited_at_utc":  "2026-12-20T21:05:19Z",
-                       "stores_rechecked":  [
-                                                "2b_egypt",
-                                                "al_sheikh",
-                                                "btech",
-                                                "dream_2000",
-                                                "el_hoda_tel",
-                                                "games2egypt",
-                                                "games_world_eg",
-                                                "miami_center",
-                                                "noon_eg",
-                                                "raneen",
-                                                "shamy_stores",
-                                                "taha_game_shop"
-                                            ],
-                       "corrections_made":  [
-
-                                            ],
-                       "blocked_stores":  [
-
-                                          ],
-                       "new_ads_found":  [
-                                             "2B Egypt: https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html",
-                                             "Games World Egypt: https://www.gamesworldegypt.com/sony-playstation-5-slim-console-825-gb-digital-edition"
-                                         ]
-                   },
-    "last_laptop_heartbeat":  "2026-12-20T21:00:54Z",
-    "last_run_source":  "laptop",
-    "last_run_timestamp":  "2026-12-20T21:00:54Z",
-    "qnb_enabled":  false,
-    "store_failure_alerted_date":  {
-                                       "amazon_eg":  "2026-12-02",
-                                       "noon_eg":  "2026-12-02",
-                                       "games_world_eg":  "2026-12-02",
-                                       "vodafone_egypt":  "2026-12-13",
-                                       "dubai_phone":  "2026-12-02",
-                                       "carrefour_eg":  "2026-12-02",
-                                       "sharaf_dg":  "2026-12-14",
-                                       "cairo_cart":  "2026-12-04",
-                                       "2b_egypt":  "2026-12-10",
-                                       "raneen":  "2026-12-10"
-                                   }
+  "last_daily_ping_date": "2026-12-20",
+  "consecutive_degraded_runs": 0,
+  "last_health_alert_date": "2026-12-20",
+  "telegram_last_update_id": 976413512,
+  "pending_github_alert": true,
+  "last_github_alert_summary": "New Dec 2026 NBE offer at Dubai Phone (24M)",
+  "seen_offers": {
+    "qnb_dec_2026_18_24m": [],
+    "qnb_nov_2026_18_24m": [],
+    "qnb_dec_2026_non_qualifying": [
+      "amazon_eg:unknown:6",
+      "dubai_phone:unknown:6",
+      "elaraby:2026-12-31:6,12",
+      "enelaraby:2026-12-31:6,12"
+    ],
+    "qnb_news_alerts": [
+      "https://news.google.com/rss/articles/CBMipwJBVV95cUxNRWFPYnB2Y0J2WFNlYzRGVjI5WTVXR2hSQ1pKVmU0QlI0OS13UW1BV3QyQUpZWjVjS09YSDdyZDR5QlJJbVBUelg1cF91S25OeFp6WHZicEZpMzR3MjZTUEpvb3V2cXM0YWg4UUE3RE5RSkh6TGJMNlpJQmlfR3EyLUtqa2FVaHBnNk1NODIyQlltaDVGYk1PNUw0dHZocDRqSnFUc2tWUWw0VXlhcHdhTEpXdVFscjY2MGdxeEpHaGh1b2h1ZDNxeGoyZlpXVGFqZjlveS1RMV9VVlRKbnI2bF9URko3VlNMaWppQlNRemJpLWZILTFWTzIzYUhvTkVhUW0wSmhMWUlUakZaTlZYMC1rY2RmdWt5Z1FEc2ZSOFpETmhOSEZn?oc=5"
+    ],
+    "extra_egypt_promos": [],
+    "qnb_pdf_hashes": {
+      "enfreeinstallment": "2CCFE1FCF02FE7A1F68C33ED4907E082E22F161C32C3A126BACCC462ACE3E09D",
+      "envodaf": "A724DD13B3B6FEE933DB19D90C02886F2D517011E760652B8EFEC673B1E57A54",
+      "endubaiphone": "1C2E2971FAA0E61C4DEA3572E4ECB8D18CEB235AED2013DD465DE53638A219AF",
+      "endream2000": "F34A7E426811FEC1A1CD9AFDB99F1D4638812770A401266142EF07691EC15758",
+      "en2B": "7038D4CCF2E8304FAAB6EA095612E7EFA11E77D9E3F859EF320FB2AAC8A711AB",
+      "enraya": "B840B3D7443964AAE63FA5682FC95B163916C6D009ADCC9E3822B0AD7A2F6056",
+      "enbtech": "358F26806A97D15D03D9C90C94FD40A824B4825089C7E295B74B2C771851A82B",
+      "enAmazon": "E36030367C02C6428C4A8C980A961F7A0C41D792C5E3FE5ACA581C9C5F904199",
+      "encairosales": "89F2F1E72916DCF3E06E2C610A27393F6B4D2AD38FB09D4DB18CAD0DAEFD0602",
+      "enSwitchPlus": "DC5CA4E18012A9F7DBB4228C443FA94B81E59DCBCCFD29340E3B860D256285E8",
+      "enraneenn": "D08056456AD798243041EBC992BA982A8781F1C3E250AB571D1BE77DD1EBA23A",
+      "enpaymo": "FF4E8467F1EC353F85E79BF6519A27F2488BB6FB5FE91E5989745508FE126706",
+      "enabdelazizstores": "8883D5ABAA3599598D151C6A7218F713EE28F50A867D5C9F09D8D04719D10DFF",
+      "enMobilaty": "22E82A738CAA3EC1C51EEBA59DF7E9B1AF345620CE9E03E7FB85F93AEBE76A18",
+      "enelaraby": "FC6E591E8B73EAD3A1A10145005AAEDDC177B84DD74D3F80DC77F0BE9334FF14",
+      "enGeideaInstallments": "A08F765312F28009050334CB3439167B5BF1CFED6A71654A0E217605B6BD8ACE"
+    },
+    "qnb_known_doc_links": [
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/en2B",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enAmazon",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enDalydress",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enDefacto",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enGeideaInstallments",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enHappyVision",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enLCWaikik",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enLinkem",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enLuxuryfashion",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enMobilaty",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enPremoda",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enSwitchPlus",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enabdelazizstores",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enbtech",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/encairosales",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/endream2000",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/endubaiphone",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enelaraby",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfaces",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfreeinstallment",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enfresh",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enhechterparis",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enhyperone",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enikea",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enjolyOptics",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enlazurde",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enmazaya",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enmorshedy",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enraneenn",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enraya",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/enricrac",
+      "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
+      "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
+    ],
+    "nbe_dec_2026_18_24m": [],
+    "nbe_dec_2026_non_qualifying": [],
+    "nbe_news_alerts": [],
+    "nbe_page_hashes": {
+      "nbe_monthly": "591E26960667121E1FAFE1F17DE18DFD6F6127B3C3047D7B66DDD405281F9A35"
+    },
+    "fee_offer_alerted_keys": []
+  },
+  "seen_stock": {
+    "dubai_phone": {
+      "model": "Sony PlayStation 5 Slim Standard Edition 1TB with Wireless Controller",
+      "edition": null,
+      "models": {},
+      "price_egp": 51999,
+      "url": "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)",
+      "lowest_seen_price_egp": 51999,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": "dubai_phone:51999:24",
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": "dubai_phone:51999"
+    },
+    "vodafone_egypt": {
+      "model": "PlayStation 5 Slim Edition Console - 1 Year Warranty",
+      "edition": "slim_disc_1tb",
+      "models": {},
+      "price_egp": 49999.0,
+      "url": "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty",
+      "lowest_seen_price_egp": 49999,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "2b_egypt": {
+      "model": "Sony Playstation 5 Slim Digital Edition 825GB (1 Year Warranty)",
+      "edition": "slim_digital_825gb",
+      "models": {
+        "slim_disc_1tb": {
+          "model": "Sony Playstation 5 Standard Slim  (1 year warranty)",
+          "price_egp": 59999.0,
+          "url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        },
+        "slim_digital_825gb": {
+          "model": "Sony Playstation 5 Slim Digital Edition 825GB (1 Year Warranty)",
+          "price_egp": 56999.0,
+          "url": "https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
+      "price_egp": 56999.0,
+      "url": "https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html",
+      "lowest_seen_price_egp": 48999.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": true,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "dream_2000": {
+      "model": "Sony PlayStation 5 Slim Edition Console 1TB Hard Disk – CD Version - ibs egypt",
+      "edition": "slim_disc_1tb",
+      "models": {},
+      "price_egp": 55999.0,
+      "url": "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
+      "lowest_seen_price_egp": 57999,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "btech": {
+      "model": "Sony Playstation 5 Slim Digital Edition 825 GB ,1 Controllers ,White",
+      "edition": "slim_digital_825gb",
+      "models": {
+        "slim_disc_1tb": {
+          "model": "Sony Playstation 5 Slim 1 TB ,1 Controllers ,White - with DualSense Wireless Controller",
+          "price_egp": 55410.0,
+          "url": "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        },
+        "slim_digital_825gb": {
+          "model": "Sony Playstation 5 Slim Digital Edition 825 GB ,1 Controllers ,White",
+          "price_egp": 55500.0,
+          "url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=43f26ce5-9675-4e56-b371-0b14226522b6",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        },
+        "slim_disc_1tb_2c": {
+          "model": "Sony Playstation 5 Slim Disc Version 1 TB ,2 Controllers ,White",
+          "price_egp": 71999.0,
+          "url": "https://btech.com/en/p/sony-playstation-5-slim-disc-version-1-tb-2-controllers-white?offering_id=c307625c-90ea-4bc1-82a5-606c732044e4",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
+      "price_egp": 55500.0,
+      "url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=43f26ce5-9675-4e56-b371-0b14226522b6",
+      "lowest_seen_price_egp": 43775.0,
+      "last_price_drop_alerted_egp": 43775,
+      "in_stock": true,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": "btech:50999"
+    },
+    "raya": {
+      "model": "No PS5 Slim Disc 1TB listed",
+      "edition": null,
+      "models": {},
+      "price_egp": null,
+      "url": "https://www.rayashop.com/en/game-consoles",
+      "lowest_seen_price_egp": null,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "amazon_eg": {
+      "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
+      "edition": "slim_disc_1tb",
+      "models": {},
+      "price_egp": 54000.0,
+      "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
+      "lowest_seen_price_egp": 45300.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": "amazon_eg:47999"
+    },
+    "noon_eg": {
+      "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
+      "edition": "slim_disc_1tb",
+      "models": {
+        "slim_disc_1tb": {
+          "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
+          "price_egp": 57000.0,
+          "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
+      "price_egp": 57000.0,
+      "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
+      "lowest_seen_price_egp": 46882.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": true,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": "noon_eg:53000"
+    },
+    "cairo_sales": {
+      "model": "No PS5 Slim Disc 1TB listed",
+      "edition": null,
+      "models": {},
+      "price_egp": null,
+      "url": "https://cairosales.com/en/find?search_query=PlayStation+5&orderby=quantity&orderway=desc",
+      "lowest_seen_price_egp": null,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "games2egypt": {
+      "model": "Sony PlayStation 5 Slim Console (Digital Edition) - 825 GB - 1Y Warranty",
+      "edition": "slim_digital_825gb",
+      "models": {
+        "slim_disc_1tb": {
+          "model": "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1Y Warranty",
+          "price_egp": 56899.0,
+          "url": "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        },
+        "slim_digital_825gb": {
+          "model": "Sony PlayStation 5 Slim Console (Digital Edition) - 825 GB - 1Y Warranty",
+          "price_egp": 53899.0,
+          "url": "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
+      "price_egp": 53899.0,
+      "url": "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty",
+      "lowest_seen_price_egp": 47899.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": true,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": "games2egypt:47899"
+    },
+    "games_world_eg": {
+      "model": "Sony PlayStation 5 Slim Console 825 GB - Digital Edition",
+      "edition": "slim_digital_825gb",
+      "models": {
+        "slim_digital_825gb": {
+          "model": "Sony PlayStation 5 Slim Console 825 GB - Digital Edition",
+          "price_egp": 52499.0,
+          "url": "https://www.gamesworldegypt.com/sony-playstation-5-slim-console-825-gb-digital-edition",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
+      "price_egp": 52499.0,
+      "url": "https://www.gamesworldegypt.com/sony-playstation-5-slim-console-825-gb-digital-edition",
+      "lowest_seen_price_egp": 52499.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": true,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "elghazawy": {
+      "model": "Sony Playstation 5 PS5 Slim , 1TB SSD Storage , 4K 120Hz TVs , 8K TVs , ( International Warranty) , White , CFI-2000 A01",
+      "edition": "slim_disc_1tb",
+      "models": {},
+      "price_egp": 32500.0,
+      "url": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
+      "lowest_seen_price_egp": 32500,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "raneen": {
+      "model": "Sony PlayStation 5 Slim Disc Edition Console with Controller, 1TB SSD, UAE Version, CFI-2000 - White",
+      "edition": "slim_disc_1tb",
+      "models": {
+        "slim_disc_1tb": {
+          "model": "Sony PlayStation 5 Slim Disc Edition Console with Controller, 1TB SSD, UAE Version, CFI-2000 - White",
+          "price_egp": 54014.0,
+          "url": "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
+      "price_egp": 54014.0,
+      "url": "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white",
+      "lowest_seen_price_egp": 49514.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": true,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": "raneen:49514"
+    },
+    "miami_center": {
+      "model": "PlayStation 5 Digital 825GB",
+      "edition": "slim_digital_825gb",
+      "models": {},
+      "price_egp": 58223.0,
+      "url": "https://miamicenters.com/product/playstation-5-digital-825gb/",
+      "lowest_seen_price_egp": null,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "carrefour_eg": {
+      "model": "No PS5 Slim Disc 1TB listed",
+      "edition": null,
+      "models": {},
+      "price_egp": null,
+      "url": "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim",
+      "lowest_seen_price_egp": null,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "el_hoda_tel": {
+      "model": "Sony PlayStation 5 CD Edition دولي",
+      "edition": "slim_disc_1tb",
+      "models": {
+        "slim_disc_1tb": {
+          "model": "Sony PlayStation 5 CD Edition دولي",
+          "price_egp": 44500.0,
+          "url": "https://elhodatell.com/product/sony-playstation-5-cd-edition-%d8%af%d9%88%d9%84%d9%8a/",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
+      "price_egp": 44500.0,
+      "url": "https://elhodatell.com/product/sony-playstation-5-cd-edition-%d8%af%d9%88%d9%84%d9%8a/",
+      "lowest_seen_price_egp": 44500.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": true,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": "el_hoda_tel:44500"
+    },
+    "rizkalla": {
+      "model": "Sony PlayStation 5 Slim Edition White (IBS)",
+      "edition": "slim_disc_1tb",
+      "models": {},
+      "price_egp": 51000.0,
+      "url": "https://riz.shop/en/products/sony-playstation-5-slim-digital-edition-825-gb-1-controllers-white",
+      "lowest_seen_price_egp": null,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "sharaf_dg": {
+      "model": "Sony PlayStation 5 Slim Console Blu-ray Edition 1TP – White",
+      "edition": "slim_disc_1tb",
+      "models": {},
+      "price_egp": 31999.0,
+      "url": "https://egypt.sharafdg.com/product/sony-playstation-5-slim-console-blu-ray-edition-1tp-white/",
+      "lowest_seen_price_egp": null,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "al_sheikh": {
+      "model": "سوني بلاي ستيشن 5 - إصدار Slim Digital",
+      "edition": "slim_digital_825gb",
+      "models": {
+        "slim_disc_1tb": {
+          "model": "سوني بلاي ستيشن 5 - تخزين 1 تيرابايت - مع CD - إصدار Slim Standard",
+          "price_egp": 55000.0,
+          "url": "https://alsheikhstores.com/products/sony-playstation-5-storage-1tb-with-cd-slim-standard-edition",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        },
+        "slim_digital_825gb": {
+          "model": "سوني بلاي ستيشن 5 - إصدار Slim Digital",
+          "price_egp": 51000.0,
+          "url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
+      "price_egp": 51000.0,
+      "url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
+      "lowest_seen_price_egp": 46000.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": true,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": "al_sheikh:46000"
+    },
+    "elaraby": {
+      "model": "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
+      "edition": "slim_disc_1tb",
+      "models": {},
+      "price_egp": 43499.0,
+      "url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
+      "lowest_seen_price_egp": null,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "cairo_cart": {
+      "model": "No PS5 Slim Disc 1TB listed",
+      "edition": null,
+      "models": {},
+      "price_egp": null,
+      "url": "https://cairocart.com/en/catalogsearch/result/?q=playstation+5",
+      "lowest_seen_price_egp": null,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "ehab_center": {
+      "model": "سوني بلايستيشن 5 إصدار سليم مع ضمان 12 شهر (IBS)",
+      "edition": "slim_disc_1tb",
+      "models": {},
+      "price_egp": 47999.0,
+      "url": "https://ehabcenter.com/ar/product/%D8%B3%D9%88%D9%86%D9%8A-%D8%A8%D9%84%D8%A7%D9%8A%D8%B3%D8%AA%D9%8A%D8%B4%D9%86-5-%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-%D8%B3%D9%84%D9%8A%D9%85-%D9%85%D8%B9-%D8%B6%D9%85%D8%A7%D9%86-12-%D8%B4%D9%87%D8%B1-i/",
+      "lowest_seen_price_egp": null,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "shamy_stores": {
+      "model": "PlayStation 5 Slim Matte 825GB – Digital Edition 1 Year Warranty",
+      "edition": "slim_digital_825gb",
+      "models": {
+        "slim_disc_1tb": {
+          "model": "PlayStation 5 Slim – Disc Edition (Matte) 1Y Warranty",
+          "price_egp": 57990.0,
+          "url": "https://shamystores.com/products/ps5-slim-disc-matte-1y-warranty",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        },
+        "slim_digital_825gb": {
+          "model": "PlayStation 5 Slim Matte 825GB – Digital Edition 1 Year Warranty",
+          "price_egp": 51990.0,
+          "url": "https://shamystores.com/products/ps5-slim-digital-825gb",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
+      "price_egp": 51990.0,
+      "url": "https://shamystores.com/products/ps5-slim-digital-825gb",
+      "lowest_seen_price_egp": 50990.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": true,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    },
+    "taha_game_shop": {
+      "model": "PlayStation 5 Slim Console Digital Edition 825GB 3 Months Warranty",
+      "edition": "slim_digital_825gb",
+      "models": {
+        "slim_digital_825gb": {
+          "model": "PlayStation 5 Slim Console Digital Edition 825GB 3 Months Warranty",
+          "price_egp": 51500.0,
+          "url": "https://tahagame.com/product/playstation-5-slim-console-digital-edition-825gb-3-months-warranty/",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        },
+        "slim_disc_1tb": {
+          "model": "PlayStation 5 Slim Console Disc Edition 3 Months Warranty",
+          "price_egp": 54500.0,
+          "url": "https://tahagame.com/product/playstation-5-slim-console-1-year-warranty-ibs/",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
+      "price_egp": 51500.0,
+      "url": "https://tahagame.com/product/playstation-5-slim-console-digital-edition-825gb-3-months-warranty/",
+      "lowest_seen_price_egp": 47000.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": true,
+      "last_alerted_key": null,
+      "nbe_last_alerted_key": null,
+      "early_stock_alerted_key": null
+    }
+  },
+  "call_alerts_muted_until_utc": null,
+  "last_morning_briefing_date": "2026-12-02",
+  "price_history": {
+    "dubai_phone": [
+      {
+        "date": "2026-12-02",
+        "price_egp": 51999
+      }
+    ],
+    "btech": [
+      {
+        "date": "2026-12-02",
+        "price_egp": 49510
+      },
+      {
+        "date": "2026-12-03",
+        "price_egp": 49510
+      },
+      {
+        "date": "2026-12-04",
+        "price_egp": 49510
+      },
+      {
+        "date": "2026-12-05",
+        "price_egp": 49510
+      },
+      {
+        "date": "2026-12-06",
+        "price_egp": 49510
+      },
+      {
+        "date": "2026-12-07",
+        "price_egp": 49510
+      },
+      {
+        "date": "2026-12-08",
+        "price_egp": 49510
+      },
+      {
+        "date": "2026-12-09",
+        "price_egp": 55440
+      },
+      {
+        "date": "2026-12-10",
+        "price_egp": 55440
+      },
+      {
+        "date": "2026-12-11",
+        "price_egp": 50999
+      },
+      {
+        "date": "2026-12-12",
+        "price_egp": 43775
+      },
+      {
+        "date": "2026-12-13",
+        "price_egp": 43775
+      },
+      {
+        "date": "2026-12-14",
+        "price_egp": 50999
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 55500
+      }
+    ],
+    "amazon_eg": [
+      {
+        "date": "2026-12-02",
+        "price_egp": 51000
+      },
+      {
+        "date": "2026-12-03",
+        "price_egp": 45300
+      },
+      {
+        "date": "2026-12-04",
+        "price_egp": 54000
+      },
+      {
+        "date": "2026-12-05",
+        "price_egp": 47999
+      },
+      {
+        "date": "2026-12-06",
+        "price_egp": 54000
+      },
+      {
+        "date": "2026-12-07",
+        "price_egp": 54000
+      },
+      {
+        "date": "2026-12-08",
+        "price_egp": 54000
+      },
+      {
+        "date": "2026-12-09",
+        "price_egp": 54000
+      },
+      {
+        "date": "2026-12-10",
+        "price_egp": 54000
+      },
+      {
+        "date": "2026-12-11",
+        "price_egp": 54000
+      },
+      {
+        "date": "2026-12-12",
+        "price_egp": 54000
+      }
+    ],
+    "noon_eg": [
+      {
+        "date": "2026-12-02",
+        "price_egp": 48500
+      },
+      {
+        "date": "2026-12-03",
+        "price_egp": 48500
+      },
+      {
+        "date": "2026-12-04",
+        "price_egp": 48500
+      },
+      {
+        "date": "2026-12-05",
+        "price_egp": 53000
+      },
+      {
+        "date": "2026-12-06",
+        "price_egp": 53000
+      },
+      {
+        "date": "2026-12-07",
+        "price_egp": 53000
+      },
+      {
+        "date": "2026-12-08",
+        "price_egp": 53000
+      },
+      {
+        "date": "2026-12-09",
+        "price_egp": 52888
+      },
+      {
+        "date": "2026-12-10",
+        "price_egp": 53000
+      },
+      {
+        "date": "2026-12-11",
+        "price_egp": 53000
+      },
+      {
+        "date": "2026-12-12",
+        "price_egp": 53000
+      },
+      {
+        "date": "2026-12-13",
+        "price_egp": 53000
+      },
+      {
+        "date": "2026-12-14",
+        "price_egp": 55000
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 57000
+      }
+    ],
+    "games2egypt": [
+      {
+        "date": "2026-12-02",
+        "price_egp": 48999
+      },
+      {
+        "date": "2026-12-03",
+        "price_egp": 52899
+      },
+      {
+        "date": "2026-12-04",
+        "price_egp": 52899
+      },
+      {
+        "date": "2026-12-05",
+        "price_egp": 52899
+      },
+      {
+        "date": "2026-12-06",
+        "price_egp": 52899
+      },
+      {
+        "date": "2026-12-07",
+        "price_egp": 52899
+      },
+      {
+        "date": "2026-12-08",
+        "price_egp": 52899
+      },
+      {
+        "date": "2026-12-09",
+        "price_egp": 52899
+      },
+      {
+        "date": "2026-12-10",
+        "price_egp": 47899
+      },
+      {
+        "date": "2026-12-11",
+        "price_egp": 47899
+      },
+      {
+        "date": "2026-12-12",
+        "price_egp": 47899
+      },
+      {
+        "date": "2026-12-13",
+        "price_egp": 47899
+      },
+      {
+        "date": "2026-12-14",
+        "price_egp": 47899
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 53899
+      }
+    ],
+    "el_hoda_tel": [
+      {
+        "date": "2026-12-03",
+        "price_egp": 44500
+      },
+      {
+        "date": "2026-12-04",
+        "price_egp": 44500
+      },
+      {
+        "date": "2026-12-05",
+        "price_egp": 44500
+      },
+      {
+        "date": "2026-12-06",
+        "price_egp": 44500
+      },
+      {
+        "date": "2026-12-07",
+        "price_egp": 44500
+      },
+      {
+        "date": "2026-12-08",
+        "price_egp": 44500
+      },
+      {
+        "date": "2026-12-09",
+        "price_egp": 44500
+      },
+      {
+        "date": "2026-12-10",
+        "price_egp": 44500
+      },
+      {
+        "date": "2026-12-11",
+        "price_egp": 44500
+      },
+      {
+        "date": "2026-12-12",
+        "price_egp": 44500
+      },
+      {
+        "date": "2026-12-13",
+        "price_egp": 44500
+      },
+      {
+        "date": "2026-12-14",
+        "price_egp": 44500
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 44500
+      }
+    ],
+    "raneen": [
+      {
+        "date": "2026-12-08",
+        "price_egp": 55014
+      },
+      {
+        "date": "2026-12-09",
+        "price_egp": 55014
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 54014
+      }
+    ],
+    "al_sheikh": [
+      {
+        "date": "2026-12-10",
+        "price_egp": 46000
+      },
+      {
+        "date": "2026-12-11",
+        "price_egp": 46000
+      },
+      {
+        "date": "2026-12-12",
+        "price_egp": 46000
+      },
+      {
+        "date": "2026-12-13",
+        "price_egp": 48500
+      },
+      {
+        "date": "2026-12-14",
+        "price_egp": 48500
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 51000
+      }
+    ],
+    "2b_egypt": [
+      {
+        "date": "2026-12-11",
+        "price_egp": 59999
+      },
+      {
+        "date": "2026-12-12",
+        "price_egp": 59999
+      },
+      {
+        "date": "2026-12-13",
+        "price_egp": 59999
+      },
+      {
+        "date": "2026-12-14",
+        "price_egp": 59999
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 56999
+      }
+    ],
+    "shamy_stores": [
+      {
+        "date": "2026-12-14",
+        "price_egp": 50990
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 51990
+      }
+    ],
+    "taha_game_shop": [
+      {
+        "date": "2026-12-14",
+        "price_egp": 47000
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 51500
+      }
+    ],
+    "games_world_eg": [
+      {
+        "date": "2026-12-20",
+        "price_egp": 52499
+      }
+    ]
+  },
+  "consecutive_store_failures": {
+    "dubai_phone": 0,
+    "vodafone_egypt": 0,
+    "2b_egypt": 0,
+    "dream_2000": 0,
+    "btech": 0,
+    "raya": 0,
+    "amazon_eg": 0,
+    "noon_eg": 0,
+    "cairo_sales": 0,
+    "games2egypt": 0,
+    "games_world_eg": 0,
+    "elghazawy": 0,
+    "raneen": 0,
+    "miami_center": 0,
+    "carrefour_eg": 0,
+    "el_hoda_tel": 0,
+    "rizkalla": 0,
+    "sharaf_dg": 0,
+    "al_sheikh": 0,
+    "elaraby": 0,
+    "cairo_cart": 0,
+    "ehab_center": 0,
+    "shamy_stores": 0,
+    "taha_game_shop": 0
+  },
+  "previous_check_timestamp": "2026-12-20T21:00:54Z",
+  "nbe_enabled": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
+  "last_audit": {
+    "phase2_passed": true,
+    "audited_at_utc": "2026-12-20T21:10:54Z",
+    "stores_rechecked": [
+      "2b_egypt",
+      "al_sheikh",
+      "btech",
+      "el_hoda_tel",
+      "games2egypt",
+      "games_world_eg",
+      "noon_eg",
+      "raneen",
+      "shamy_stores",
+      "taha_game_shop"
+    ],
+    "corrections_made": [],
+    "blocked_stores": [],
+    "new_ads_found": []
+  },
+  "last_laptop_heartbeat": "2026-12-20T21:06:24Z",
+  "last_run_source": "laptop",
+  "last_run_timestamp": "2026-12-20T21:06:24Z",
+  "qnb_enabled": false,
+  "store_failure_alerted_date": {
+    "amazon_eg": "2026-12-02",
+    "noon_eg": "2026-12-02",
+    "games_world_eg": "2026-12-02",
+    "vodafone_egypt": "2026-12-13",
+    "dubai_phone": "2026-12-02",
+    "carrefour_eg": "2026-12-02",
+    "sharaf_dg": "2026-12-14",
+    "cairo_cart": "2026-12-04",
+    "2b_egypt": "2026-12-10",
+    "raneen": "2026-12-10"
+  }
 }
