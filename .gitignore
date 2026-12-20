@@ -13,5 +13,8 @@ venv/
 # Logs & OS artifacts
 logs/
 *.log
+ssd_watcher/ssd_state.json
+ssd_watcher/ssd_watcher.log
+simulations/
 .DS_Store
 Thumbs.db
