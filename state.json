@@ -387,7 +387,7 @@
     },
     "sharaf_dg": {
       "model": "Sony PlayStation 5 Slim Console Blu-ray Edition 1TP – White",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 31999.0,
       "url": "https://egypt.sharafdg.com/product/sony-playstation-5-slim-console-blu-ray-edition-1tp-white/",
@@ -587,6 +587,10 @@
       {
         "date": "2026-12-20",
         "price_egp": 55500
+      },
+      {
+        "date": "2026-12-21",
+        "price_egp": 55500
       }
     ],
     "amazon_eg": [
@@ -691,6 +695,10 @@
       {
         "date": "2026-12-20",
         "price_egp": 57000
+      },
+      {
+        "date": "2026-12-21",
+        "price_egp": 57000
       }
     ],
     "games2egypt": [
@@ -749,6 +757,10 @@
       {
         "date": "2026-12-20",
         "price_egp": 53899
+      },
+      {
+        "date": "2026-12-21",
+        "price_egp": 53899
       }
     ],
     "el_hoda_tel": [
@@ -803,6 +815,10 @@
       {
         "date": "2026-12-20",
         "price_egp": 44500
+      },
+      {
+        "date": "2026-12-21",
+        "price_egp": 44500
       }
     ],
     "raneen": [
@@ -816,6 +832,10 @@
       },
       {
         "date": "2026-12-20",
+        "price_egp": 54014
+      },
+      {
+        "date": "2026-12-21",
         "price_egp": 54014
       }
     ],
@@ -843,6 +863,10 @@
       {
         "date": "2026-12-20",
         "price_egp": 51000
+      },
+      {
+        "date": "2026-12-21",
+        "price_egp": 51000
       }
     ],
     "2b_egypt": [
@@ -865,6 +889,10 @@
       {
         "date": "2026-12-20",
         "price_egp": 56999
+      },
+      {
+        "date": "2026-12-21",
+        "price_egp": 56999
       }
     ],
     "shamy_stores": [
@@ -874,6 +902,10 @@
       },
       {
         "date": "2026-12-20",
+        "price_egp": 51990
+      },
+      {
+        "date": "2026-12-21",
         "price_egp": 51990
       }
     ],
@@ -885,11 +917,19 @@
       {
         "date": "2026-12-20",
         "price_egp": 51500
+      },
+      {
+        "date": "2026-12-21",
+        "price_egp": 51500
       }
     ],
     "games_world_eg": [
       {
         "date": "2026-12-20",
+        "price_egp": 52499
+      },
+      {
+        "date": "2026-12-21",
         "price_egp": 52499
       }
     ]
@@ -902,31 +942,31 @@
     "btech": 0,
     "raya": 0,
     "amazon_eg": 0,
-    "noon_eg": 0,
+    "noon_eg": 1,
     "cairo_sales": 0,
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
     "raneen": 0,
     "miami_center": 0,
-    "carrefour_eg": 0,
+    "carrefour_eg": 1,
     "el_hoda_tel": 0,
     "rizkalla": 0,
     "sharaf_dg": 0,
-    "al_sheikh": 0,
+    "al_sheikh": 1,
     "elaraby": 0,
-    "cairo_cart": 0,
+    "cairo_cart": 1,
     "ehab_center": 0,
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-20T21:06:24Z",
+  "previous_check_timestamp": "2026-12-20T21:57:37Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-20T22:02:03Z",
+    "audited_at_utc": "2026-12-20T23:20:47Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -939,13 +979,20 @@
       "shamy_stores",
       "taha_game_shop"
     ],
-    "corrections_made": [],
-    "blocked_stores": [],
+    "corrections_made": [
+      "Al Sheikh Stores: Phase 2 hit block during re-verify; kept previous verified status"
+    ],
+    "blocked_stores": [
+      "al_sheikh",
+      "cairo_cart",
+      "carrefour_eg",
+      "noon_eg"
+    ],
     "new_ads_found": []
   },
-  "last_laptop_heartbeat": "2026-12-20T21:57:37Z",
+  "last_laptop_heartbeat": "2026-12-20T23:11:24Z",
   "last_run_source": "laptop",
-  "last_run_timestamp": "2026-12-20T21:57:37Z",
+  "last_run_timestamp": "2026-12-20T23:11:24Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
