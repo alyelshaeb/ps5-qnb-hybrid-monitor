@@ -1,7 +1,7 @@
 {
   "last_daily_ping_date": "2026-12-14",
   "consecutive_degraded_runs": 0,
-  "last_health_alert_date": null,
+  "last_health_alert_date": "2026-12-20",
   "telegram_last_update_id": 976413512,
   "pending_github_alert": true,
   "last_github_alert_summary": "New Dec 2026 NBE offer at Dubai Phone (24M)",
@@ -72,9 +72,7 @@
       "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
     ],
     "nbe_dec_2026_18_24m": [],
-    "nbe_dec_2026_non_qualifying": [
-      "dubai_phone:2026-12-31:6"
-    ],
+    "nbe_dec_2026_non_qualifying": [],
     "nbe_news_alerts": [],
     "nbe_page_hashes": {
       "nbe_monthly": "591E26960667121E1FAFE1F17DE18DFD6F6127B3C3047D7B66DDD405281F9A35"
@@ -109,8 +107,8 @@
       "early_stock_alerted_key": null
     },
     "2b_egypt": {
-      "model": "Sony Playstation 5 Standard Slim  (1 year warranty)",
-      "edition": "slim_disc_1tb",
+      "model": "Sony Playstation 5 Slim Digital Edition 825GB (1 Year Warranty)",
+      "edition": "slim_digital_825gb",
       "models": {
         "slim_disc_1tb": {
           "model": "Sony Playstation 5 Standard Slim  (1 year warranty)",
@@ -118,10 +116,17 @@
           "url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
+        },
+        "slim_digital_825gb": {
+          "model": "Sony Playstation 5 Slim Digital Edition 825GB (1 Year Warranty)",
+          "price_egp": 56999.0,
+          "url": "https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 59999.0,
-      "url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
+      "price_egp": 56999.0,
+      "url": "https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html",
       "lowest_seen_price_egp": 48999.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": true,
@@ -133,7 +138,7 @@
       "model": "Sony PlayStation 5 Slim Edition Console 1TB Hard Disk – CD Version - ibs egypt",
       "edition": "slim_disc_1tb",
       "models": {},
-      "price_egp": 57999.0,
+      "price_egp": 55999.0,
       "url": "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
       "lowest_seen_price_egp": 57999,
       "last_price_drop_alerted_egp": null,
@@ -148,15 +153,15 @@
       "models": {
         "slim_disc_1tb": {
           "model": "Sony Playstation 5 Slim 1 TB ,1 Controllers ,White - with DualSense Wireless Controller",
-          "price_egp": 55440.0,
+          "price_egp": 55410.0,
           "url": "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         },
         "slim_digital_825gb": {
           "model": "Sony Playstation 5 Slim Digital Edition 825 GB ,1 Controllers ,White",
-          "price_egp": 50999.0,
-          "url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=3d0575c0-9b05-44ff-a78c-cfd431a3c7b3",
+          "price_egp": 55500.0,
+          "url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=43f26ce5-9675-4e56-b371-0b14226522b6",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         },
@@ -168,8 +173,8 @@
           "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 50999.0,
-      "url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=3d0575c0-9b05-44ff-a78c-cfd431a3c7b3",
+      "price_egp": 55500.0,
+      "url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=43f26ce5-9675-4e56-b371-0b14226522b6",
       "lowest_seen_price_egp": 43775.0,
       "last_price_drop_alerted_egp": 43775,
       "in_stock": true,
@@ -209,13 +214,13 @@
       "models": {
         "slim_disc_1tb": {
           "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
-          "price_egp": 55000.0,
+          "price_egp": 57000.0,
           "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 55000.0,
+      "price_egp": 57000.0,
       "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
       "lowest_seen_price_egp": 46882.0,
       "last_price_drop_alerted_egp": null,
@@ -243,20 +248,20 @@
       "models": {
         "slim_disc_1tb": {
           "model": "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1Y Warranty",
-          "price_egp": 54899.0,
+          "price_egp": 56899.0,
           "url": "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         },
         "slim_digital_825gb": {
           "model": "Sony PlayStation 5 Slim Console (Digital Edition) - 825 GB - 1Y Warranty",
-          "price_egp": 51999.0,
+          "price_egp": 53899.0,
           "url": "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 51999.0,
+      "price_egp": 53899.0,
       "url": "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty",
       "lowest_seen_price_egp": 47899.0,
       "last_price_drop_alerted_egp": null,
@@ -294,19 +299,27 @@
     "raneen": {
       "model": "Sony PlayStation 5 Slim Disc Edition Console with Controller, 1TB SSD, UAE Version, CFI-2000 - White",
       "edition": "slim_disc_1tb",
-      "models": {},
-      "price_egp": 55014.0,
+      "models": {
+        "slim_disc_1tb": {
+          "model": "Sony PlayStation 5 Slim Disc Edition Console with Controller, 1TB SSD, UAE Version, CFI-2000 - White",
+          "price_egp": 54014.0,
+          "url": "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
+      "price_egp": 54014.0,
       "url": "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white",
       "lowest_seen_price_egp": 49514.0,
       "last_price_drop_alerted_egp": null,
-      "in_stock": false,
+      "in_stock": true,
       "last_alerted_key": null,
       "nbe_last_alerted_key": null,
       "early_stock_alerted_key": "raneen:49514"
     },
     "miami_center": {
       "model": "PlayStation 5 Digital 825GB",
-      "edition": "slim_digital_825gb",
+      "edition": null,
       "models": {},
       "price_egp": 55450.0,
       "url": "https://miamicenters.com/product/playstation-5-digital-825gb/",
@@ -381,15 +394,22 @@
       "model": "سوني بلاي ستيشن 5 - إصدار Slim Digital",
       "edition": "slim_digital_825gb",
       "models": {
+        "slim_disc_1tb": {
+          "model": "سوني بلاي ستيشن 5 - تخزين 1 تيرابايت - مع CD - إصدار Slim Standard",
+          "price_egp": 55000.0,
+          "url": "https://alsheikhstores.com/products/sony-playstation-5-storage-1tb-with-cd-slim-standard-edition",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        },
         "slim_digital_825gb": {
           "model": "سوني بلاي ستيشن 5 - إصدار Slim Digital",
-          "price_egp": 48500.0,
+          "price_egp": 51000.0,
           "url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 48500.0,
+      "price_egp": 51000.0,
       "url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
       "lowest_seen_price_egp": 46000.0,
       "last_price_drop_alerted_egp": null,
@@ -400,7 +420,7 @@
     },
     "elaraby": {
       "model": "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 43499.0,
       "url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
@@ -443,20 +463,20 @@
       "models": {
         "slim_disc_1tb": {
           "model": "PlayStation 5 Slim – Disc Edition (Matte) 1Y Warranty",
-          "price_egp": 56990.0,
+          "price_egp": 57990.0,
           "url": "https://shamystores.com/products/ps5-slim-disc-matte-1y-warranty",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         },
         "slim_digital_825gb": {
           "model": "PlayStation 5 Slim Matte 825GB – Digital Edition 1 Year Warranty",
-          "price_egp": 50990.0,
+          "price_egp": 51990.0,
           "url": "https://shamystores.com/products/ps5-slim-digital-825gb",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 50990.0,
+      "price_egp": 51990.0,
       "url": "https://shamystores.com/products/ps5-slim-digital-825gb",
       "lowest_seen_price_egp": 50990.0,
       "last_price_drop_alerted_egp": null,
@@ -555,6 +575,10 @@
       {
         "date": "2026-12-14",
         "price_egp": 50999
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 55500
       }
     ],
     "amazon_eg": [
@@ -655,6 +679,10 @@
       {
         "date": "2026-12-14",
         "price_egp": 55000
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 57000
       }
     ],
     "games2egypt": [
@@ -709,6 +737,10 @@
       {
         "date": "2026-12-14",
         "price_egp": 47899
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 53899
       }
     ],
     "el_hoda_tel": [
@@ -759,6 +791,10 @@
       {
         "date": "2026-12-14",
         "price_egp": 44500
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 44500
       }
     ],
     "raneen": [
@@ -769,6 +805,10 @@
       {
         "date": "2026-12-09",
         "price_egp": 55014
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 54014
       }
     ],
     "al_sheikh": [
@@ -791,6 +831,10 @@
       {
         "date": "2026-12-14",
         "price_egp": 48500
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 51000
       }
     ],
     "2b_egypt": [
@@ -809,18 +853,30 @@
       {
         "date": "2026-12-14",
         "price_egp": 59999
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 56999
       }
     ],
     "shamy_stores": [
       {
         "date": "2026-12-14",
         "price_egp": 50990
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 51990
       }
     ],
     "taha_game_shop": [
       {
         "date": "2026-12-14",
         "price_egp": 47000
+      },
+      {
+        "date": "2026-12-20",
+        "price_egp": 51500
       }
     ]
   },
@@ -840,9 +896,9 @@
     "raneen": 0,
     "miami_center": 0,
     "carrefour_eg": 0,
-    "el_hoda_tel": 0,
+    "el_hoda_tel": 1,
     "rizkalla": 0,
-    "sharaf_dg": 0,
+    "sharaf_dg": 1,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -850,32 +906,49 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-14T18:57:43Z",
+  "previous_check_timestamp": "2026-12-14T20:07:08Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "B.TECH: price changed from 50,999 EGP to 55,500 EGP",
+    "Noon Egypt: price changed from 55,000 EGP to 57,000 EGP",
+    "2B Egypt: price changed from 59,999 EGP to 56,999 EGP",
+    "Dream 2000: price changed from 57,999 EGP to 55,999 EGP",
+    "Games2Egypt: price changed from 51,999 EGP to 53,899 EGP",
+    "Raneen: back IN STOCK — 54,014 EGP",
+    "Al Sheikh Stores: price changed from 48,500 EGP to 51,000 EGP",
+    "Shamy Stores: price changed from 50,990 EGP to 51,990 EGP"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-14T20:13:04Z",
+    "audited_at_utc": "2026-12-20T21:04:58Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
       "btech",
-      "el_hoda_tel",
+      "dream_2000",
       "games2egypt",
+      "miami_center",
       "noon_eg",
+      "raneen",
       "shamy_stores",
       "taha_game_shop"
     ],
-    "corrections_made": [],
-    "blocked_stores": [
-      "amazon_eg"
+    "corrections_made": [
+      "El-Hoda Tel: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
-    "new_ads_found": []
+    "blocked_stores": [
+      "el_hoda_tel",
+      "games_world_eg",
+      "sharaf_dg"
+    ],
+    "new_ads_found": [
+      "2B Egypt: https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html"
+    ]
   },
   "last_laptop_heartbeat": "2026-12-14T20:07:08Z",
-  "last_run_source": "laptop",
-  "last_run_timestamp": "2026-12-14T20:07:08Z",
+  "last_run_source": "github",
+  "last_run_timestamp": "2026-12-20T21:01:26Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
