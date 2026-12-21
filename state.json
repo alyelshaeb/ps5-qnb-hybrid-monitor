@@ -954,7 +954,7 @@
     "carrefour_eg": 1,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 26,
+    "sharaf_dg": 27,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -962,16 +962,17 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-21T12:21:26Z",
+  "previous_check_timestamp": "2026-12-21T12:36:26Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-21T12:38:58Z",
+    "audited_at_utc": "2026-12-21T12:54:07Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
+      "amazon_eg",
       "btech",
       "el_hoda_tel",
       "games2egypt",
@@ -993,7 +994,7 @@
   },
   "last_laptop_heartbeat": "2026-12-20T23:11:24Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-21T12:36:26Z",
+  "last_run_timestamp": "2026-12-21T12:51:24Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
