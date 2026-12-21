@@ -4,7 +4,7 @@
   "last_health_alert_date": "2026-12-20",
   "telegram_last_update_id": 976413512,
   "pending_github_alert": true,
-  "last_github_alert_summary": "New Dec 2026 NBE offer at Dubai Phone (24M)",
+  "last_github_alert_summary": "NBE page updated: NBE Monthly Offers; New Dec 2026 NBE offer at Dubai Phone (12M)",
   "seen_offers": {
     "qnb_dec_2026_18_24m": [],
     "qnb_nov_2026_18_24m": [],
@@ -71,11 +71,13 @@
       "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
       "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
     ],
-    "nbe_dec_2026_18_24m": [],
+    "nbe_dec_2026_18_24m": [
+      "dubai_phone:2026-12-31:12"
+    ],
     "nbe_dec_2026_non_qualifying": [],
     "nbe_news_alerts": [],
     "nbe_page_hashes": {
-      "nbe_monthly": "591E26960667121E1FAFE1F17DE18DFD6F6127B3C3047D7B66DDD405281F9A35"
+      "nbe_monthly": "96918AF74B3397298A73EBBB7E8A24DCDE159199F4471E04E89890BBCD6F3FC6"
     },
     "fee_offer_alerted_keys": []
   },
@@ -937,7 +939,7 @@
   "consecutive_store_failures": {
     "dubai_phone": 0,
     "vodafone_egypt": 0,
-    "2b_egypt": 1,
+    "2b_egypt": 2,
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
@@ -947,12 +949,12 @@
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
-    "raneen": 1,
+    "raneen": 2,
     "miami_center": 0,
     "carrefour_eg": 1,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 15,
+    "sharaf_dg": 16,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -960,13 +962,15 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-21T06:51:22Z",
+  "previous_check_timestamp": "2026-12-21T07:21:53Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "NBE 12M offer active at Dubai Phone (until Dec 31)"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-21T07:25:51Z",
+    "audited_at_utc": "2026-12-21T07:55:25Z",
     "stores_rechecked": [
       "al_sheikh",
       "btech",
@@ -992,7 +996,7 @@
   },
   "last_laptop_heartbeat": "2026-12-20T23:11:24Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-21T07:21:53Z",
+  "last_run_timestamp": "2026-12-21T07:51:42Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
