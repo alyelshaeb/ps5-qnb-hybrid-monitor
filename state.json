@@ -211,7 +211,7 @@
       "early_stock_alerted_key": "amazon_eg:47999"
     },
     "noon_eg": {
-      "model": "Sony PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023 | Best Price Egypt | Cairo, Giza",
+      "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
       "edition": "slim_disc_1tb",
       "models": {
         "slim_disc_1tb": {
@@ -954,7 +954,7 @@
     "carrefour_eg": 1,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 20,
+    "sharaf_dg": 21,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -962,17 +962,16 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-21T09:21:22Z",
+  "previous_check_timestamp": "2026-12-21T09:51:26Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-21T09:54:37Z",
+    "audited_at_utc": "2026-12-21T10:24:32Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
-      "amazon_eg",
       "btech",
       "el_hoda_tel",
       "games2egypt",
@@ -986,7 +985,6 @@
       "Games World Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
-      "amazon_eg",
       "games_world_eg",
       "sharaf_dg"
     ],
@@ -994,7 +992,7 @@
   },
   "last_laptop_heartbeat": "2026-12-20T23:11:24Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-21T09:51:26Z",
+  "last_run_timestamp": "2026-12-21T10:21:23Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
