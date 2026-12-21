@@ -954,7 +954,7 @@
     "carrefour_eg": 1,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 17,
+    "sharaf_dg": 18,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -962,13 +962,13 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-21T07:51:42Z",
+  "previous_check_timestamp": "2026-12-21T08:21:24Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-21T08:24:18Z",
+    "audited_at_utc": "2026-12-21T08:54:15Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -985,6 +985,7 @@
       "Games World Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
+      "amazon_eg",
       "games_world_eg",
       "sharaf_dg"
     ],
@@ -992,7 +993,7 @@
   },
   "last_laptop_heartbeat": "2026-12-20T23:11:24Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-21T08:21:24Z",
+  "last_run_timestamp": "2026-12-21T08:51:26Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
