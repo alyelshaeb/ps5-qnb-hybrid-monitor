@@ -401,8 +401,8 @@
       "early_stock_alerted_key": null
     },
     "al_sheikh": {
-      "model": "سوني بلاي ستيشن 5 - تخزين 1 تيرابايت - مع CD - إصدار Slim Standard",
-      "edition": "slim_disc_1tb",
+      "model": "سوني بلاي ستيشن 5 - إصدار Slim Digital",
+      "edition": "slim_digital_825gb",
       "models": {
         "slim_disc_1tb": {
           "model": "سوني بلاي ستيشن 5 - تخزين 1 تيرابايت - مع CD - إصدار Slim Standard",
@@ -410,10 +410,17 @@
           "url": "https://alsheikhstores.com/products/sony-playstation-5-storage-1tb-with-cd-slim-standard-edition",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
+        },
+        "slim_digital_825gb": {
+          "model": "سوني بلاي ستيشن 5 - إصدار Slim Digital",
+          "price_egp": 51000.0,
+          "url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 55000.0,
-      "url": "https://alsheikhstores.com/products/sony-playstation-5-storage-1tb-with-cd-slim-standard-edition",
+      "price_egp": 51000.0,
+      "url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
       "lowest_seen_price_egp": 46000.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": true,
@@ -955,15 +962,15 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-21T15:28:48Z",
+  "previous_check_timestamp": "2026-12-21T16:28:50Z",
   "nbe_enabled": true,
   "last_changes": [
-    "Al Sheikh Stores: price changed from 51,000 EGP to 55,000 EGP"
+    "Al Sheikh Stores: price changed from 55,000 EGP to 51,000 EGP"
   ],
   "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-21T16:34:40Z",
+    "audited_at_utc": "2026-12-21T17:34:43Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -980,9 +987,9 @@
     "blocked_stores": [],
     "new_ads_found": []
   },
-  "last_laptop_heartbeat": "2026-12-21T16:28:50Z",
+  "last_laptop_heartbeat": "2026-12-21T17:28:51Z",
   "last_run_source": "laptop",
-  "last_run_timestamp": "2026-12-21T16:28:50Z",
+  "last_run_timestamp": "2026-12-21T17:28:51Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
