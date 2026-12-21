@@ -247,9 +247,9 @@
       "edition": "slim_digital_825gb",
       "models": {
         "slim_disc_1tb": {
-          "model": "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1Y Warranty",
-          "price_egp": 56899.0,
-          "url": "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
+          "model": "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - International",
+          "price_egp": 55899.0,
+          "url": "https://www.games2egypt.com/Product/51439/sony-playstation-5-slim-console-disc-edition-1tb-international",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         },
@@ -952,7 +952,7 @@
     "carrefour_eg": 1,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 3,
+    "sharaf_dg": 4,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -960,13 +960,13 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-21T01:21:25Z",
+  "previous_check_timestamp": "2026-12-21T01:51:27Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-21T01:54:21Z",
+    "audited_at_utc": "2026-12-21T02:24:16Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -983,7 +983,6 @@
       "Games World Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
-      "amazon_eg",
       "games_world_eg",
       "sharaf_dg"
     ],
@@ -991,7 +990,7 @@
   },
   "last_laptop_heartbeat": "2026-12-20T23:11:24Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-21T01:51:27Z",
+  "last_run_timestamp": "2026-12-21T02:21:24Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
