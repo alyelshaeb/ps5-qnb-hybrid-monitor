@@ -198,11 +198,11 @@
       "early_stock_alerted_key": null
     },
     "amazon_eg": {
-      "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
+      "model": "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty",
       "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 54000.0,
-      "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
+      "url": "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.YEEa5C4eqeaihyE3tpAslHX48yysvVvduE64_pl9vCE&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1797976368&sr=8-2",
       "lowest_seen_price_egp": 45300.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": false,
@@ -994,7 +994,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 46,
+    "sharaf_dg": 47,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1002,18 +1002,17 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-22T20:51:27Z",
+  "previous_check_timestamp": "2026-12-22T21:21:27Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "Noon Egypt: price changed from 57,000 EGP to 59,999 EGP"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-22T21:24:31Z",
+    "audited_at_utc": "2026-12-22T21:54:45Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
+      "amazon_eg",
       "btech",
       "el_hoda_tel",
       "games2egypt",
@@ -1031,11 +1030,13 @@
       "games_world_eg",
       "sharaf_dg"
     ],
-    "new_ads_found": []
+    "new_ads_found": [
+      "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.YEEa5C4eqeaihyE3tpAslHX48yysvVvduE64_pl9vCE&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1797976368&sr=8-2"
+    ]
   },
   "last_laptop_heartbeat": "2026-12-21T22:14:45Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-22T21:21:27Z",
+  "last_run_timestamp": "2026-12-22T21:51:34Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
