@@ -71,9 +71,7 @@
       "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
       "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
     ],
-    "nbe_dec_2026_18_24m": [
-      "dubai_phone:2026-12-31:12"
-    ],
+    "nbe_dec_2026_18_24m": [],
     "nbe_dec_2026_non_qualifying": [],
     "nbe_news_alerts": [],
     "nbe_page_hashes": {
@@ -216,13 +214,13 @@
       "models": {
         "slim_disc_1tb": {
           "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
-          "price_egp": 57631.05,
+          "price_egp": 57999.95,
           "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 57631.05,
+      "price_egp": 57999.95,
       "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/",
       "lowest_seen_price_egp": 46882.0,
       "last_price_drop_alerted_egp": null,
@@ -994,7 +992,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 34,
+    "sharaf_dg": 35,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1002,15 +1000,16 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-22T14:51:48Z",
+  "previous_check_timestamp": "2026-12-22T15:22:31Z",
   "nbe_enabled": true,
   "last_changes": [
-    "Noon Egypt: price changed from 57,000 EGP to 57,631 EGP"
+    "Noon Egypt: price changed from 57,631 EGP to 58,000 EGP",
+    "NBE 18/24M offer ended at Dubai Phone"
   ],
   "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-22T15:27:33Z",
+    "audited_at_utc": "2026-12-22T15:54:43Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1030,13 +1029,11 @@
       "games_world_eg",
       "sharaf_dg"
     ],
-    "new_ads_found": [
-      "Noon Egypt: https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/"
-    ]
+    "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-21T22:14:45Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-22T15:22:31Z",
+  "last_run_timestamp": "2026-12-22T15:51:26Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
