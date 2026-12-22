@@ -994,7 +994,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 28,
+    "sharaf_dg": 29,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1002,15 +1002,13 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-22T11:51:58Z",
+  "previous_check_timestamp": "2026-12-22T12:21:21Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "NBE 12M offer active at Dubai Phone (until Dec 31)"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-22T12:24:39Z",
+    "audited_at_utc": "2026-12-22T12:54:16Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1034,7 +1032,7 @@
   },
   "last_laptop_heartbeat": "2026-12-21T22:14:45Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-22T12:21:21Z",
+  "last_run_timestamp": "2026-12-22T12:51:22Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
