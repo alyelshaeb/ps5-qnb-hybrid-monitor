@@ -71,7 +71,9 @@
       "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
       "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
     ],
-    "nbe_dec_2026_18_24m": [],
+    "nbe_dec_2026_18_24m": [
+      "dubai_phone:2026-12-31:12"
+    ],
     "nbe_dec_2026_non_qualifying": [],
     "nbe_news_alerts": [],
     "nbe_page_hashes": {
@@ -992,7 +994,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 17,
+    "sharaf_dg": 18,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1000,15 +1002,15 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-22T06:51:42Z",
+  "previous_check_timestamp": "2026-12-22T07:21:25Z",
   "nbe_enabled": true,
   "last_changes": [
-    "NBE 18/24M offer ended at Dubai Phone"
+    "NBE 12M offer active at Dubai Phone (until Dec 31)"
   ],
   "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-22T07:24:45Z",
+    "audited_at_utc": "2026-12-22T07:54:05Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1032,7 +1034,7 @@
   },
   "last_laptop_heartbeat": "2026-12-21T22:14:45Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-22T07:21:25Z",
+  "last_run_timestamp": "2026-12-22T07:51:15Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
