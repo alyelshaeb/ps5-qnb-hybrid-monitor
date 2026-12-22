@@ -216,7 +216,7 @@
       "models": {
         "slim_disc_1tb": {
           "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
-          "price_egp": 57000.0,
+          "price_egp": 59999.0,
           "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
@@ -597,6 +597,10 @@
       {
         "date": "2026-12-22",
         "price_egp": 61999
+      },
+      {
+        "date": "2026-12-23",
+        "price_egp": 61999
       }
     ],
     "amazon_eg": [
@@ -709,6 +713,10 @@
       {
         "date": "2026-12-22",
         "price_egp": 55555
+      },
+      {
+        "date": "2026-12-23",
+        "price_egp": 59999
       }
     ],
     "games2egypt": [
@@ -775,6 +783,10 @@
       {
         "date": "2026-12-22",
         "price_egp": 53899
+      },
+      {
+        "date": "2026-12-23",
+        "price_egp": 53899
       }
     ],
     "el_hoda_tel": [
@@ -837,6 +849,10 @@
       {
         "date": "2026-12-22",
         "price_egp": 44500
+      },
+      {
+        "date": "2026-12-23",
+        "price_egp": 44500
       }
     ],
     "raneen": [
@@ -858,6 +874,10 @@
       },
       {
         "date": "2026-12-22",
+        "price_egp": 54014
+      },
+      {
+        "date": "2026-12-23",
         "price_egp": 54014
       }
     ],
@@ -893,6 +913,10 @@
       {
         "date": "2026-12-22",
         "price_egp": 51000
+      },
+      {
+        "date": "2026-12-23",
+        "price_egp": 51000
       }
     ],
     "2b_egypt": [
@@ -923,6 +947,10 @@
       {
         "date": "2026-12-22",
         "price_egp": 56999
+      },
+      {
+        "date": "2026-12-23",
+        "price_egp": 56999
       }
     ],
     "shamy_stores": [
@@ -940,6 +968,10 @@
       },
       {
         "date": "2026-12-22",
+        "price_egp": 51990
+      },
+      {
+        "date": "2026-12-23",
         "price_egp": 51990
       }
     ],
@@ -959,6 +991,10 @@
       {
         "date": "2026-12-22",
         "price_egp": 51500
+      },
+      {
+        "date": "2026-12-23",
+        "price_egp": 51500
       }
     ],
     "games_world_eg": [
@@ -972,6 +1008,10 @@
       },
       {
         "date": "2026-12-22",
+        "price_egp": 52499
+      },
+      {
+        "date": "2026-12-23",
         "price_egp": 52499
       }
     ]
@@ -994,7 +1034,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 47,
+    "sharaf_dg": 48,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1002,13 +1042,13 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-22T21:21:27Z",
+  "previous_check_timestamp": "2026-12-22T21:51:34Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-22T21:54:45Z",
+    "audited_at_utc": "2026-12-22T22:24:13Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1023,20 +1063,18 @@
       "taha_game_shop"
     ],
     "corrections_made": [
-      "Noon Egypt: Phase 2 corrected price from 57000.0 to 59999.0",
       "Games World Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
+      "amazon_eg",
       "games_world_eg",
       "sharaf_dg"
     ],
-    "new_ads_found": [
-      "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.YEEa5C4eqeaihyE3tpAslHX48yysvVvduE64_pl9vCE&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1797976368&sr=8-2"
-    ]
+    "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-21T22:14:45Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-22T21:51:34Z",
+  "last_run_timestamp": "2026-12-22T22:21:20Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
@@ -1045,7 +1083,7 @@
     "vodafone_egypt": "2026-12-13",
     "dubai_phone": "2026-12-02",
     "carrefour_eg": "2026-12-02",
-    "sharaf_dg": "2026-12-22",
+    "sharaf_dg": "2026-12-23",
     "cairo_cart": "2026-12-04",
     "2b_egypt": "2026-12-10",
     "raneen": "2026-12-10"
