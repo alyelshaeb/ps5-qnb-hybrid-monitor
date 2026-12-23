@@ -1040,7 +1040,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 89,
+    "sharaf_dg": 90,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1048,15 +1048,13 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-23T17:21:28Z",
+  "previous_check_timestamp": "2026-12-23T17:51:20Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "Noon Egypt: price changed from 59,169 EGP to 59,999 EGP"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-23T17:54:24Z",
+    "audited_at_utc": "2026-12-23T18:26:20Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1070,17 +1068,19 @@
       "taha_game_shop"
     ],
     "corrections_made": [
+      "Noon Egypt: Phase 2 hit block during re-verify; kept previous verified status",
       "Games World Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
       "games_world_eg",
+      "noon_eg",
       "sharaf_dg"
     ],
     "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-21T22:14:45Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-23T17:51:20Z",
+  "last_run_timestamp": "2026-12-23T18:21:13Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
