@@ -71,7 +71,9 @@
       "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
       "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
     ],
-    "nbe_dec_2026_18_24m": [],
+    "nbe_dec_2026_18_24m": [
+      "dubai_phone:2026-12-31:12"
+    ],
     "nbe_dec_2026_non_qualifying": [],
     "nbe_news_alerts": [],
     "nbe_page_hashes": {
@@ -196,11 +198,11 @@
       "early_stock_alerted_key": null
     },
     "amazon_eg": {
-      "model": "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty",
+      "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
       "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 54000.0,
-      "url": "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.pNvK2vdG5vaa2SKgq9FgN-gi69FnlWkDyWavvHrBgm4&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1798064564&sr=8-2",
+      "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
       "lowest_seen_price_egp": 45300.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": false,
@@ -271,22 +273,14 @@
       "early_stock_alerted_key": "games2egypt:47899"
     },
     "games_world_eg": {
-      "model": "Sony PlayStation 5 Slim Console 825 GB - Digital Edition",
-      "edition": "slim_digital_825gb",
-      "models": {
-        "slim_digital_825gb": {
-          "model": "Sony PlayStation 5 Slim Console 825 GB - Digital Edition",
-          "price_egp": 52499.0,
-          "url": "https://www.gamesworldegypt.com/sony-playstation-5-slim-console-825-gb-digital-edition",
-          "in_stock": true,
-          "stock_channel": "Online / Alexandria Delivery"
-        }
-      },
-      "price_egp": 52499.0,
-      "url": "https://www.gamesworldegypt.com/sony-playstation-5-slim-console-825-gb-digital-edition",
+      "model": "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - IBS 1Y Warranty",
+      "edition": "slim_disc_1tb",
+      "models": {},
+      "price_egp": 43499.0,
+      "url": "https://www.gamesworldegypt.com/devices-accessories/ps/playstation-console/sony-playstation-5-slim-console-(disc-edition)-1tb-ibs-1y-warranty",
       "lowest_seen_price_egp": 52499.0,
       "last_price_drop_alerted_egp": null,
-      "in_stock": true,
+      "in_stock": false,
       "last_alerted_key": null,
       "nbe_last_alerted_key": null,
       "early_stock_alerted_key": null
@@ -327,7 +321,7 @@
     },
     "miami_center": {
       "model": "PlayStation 5 Digital 825GB",
-      "edition": null,
+      "edition": "slim_digital_825gb",
       "models": {},
       "price_egp": 58223.0,
       "url": "https://miamicenters.com/product/playstation-5-digital-825gb/",
@@ -428,7 +422,7 @@
     },
     "elaraby": {
       "model": "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
-      "edition": null,
+      "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 43499.0,
       "url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
@@ -1078,7 +1072,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 99,
+    "sharaf_dg": 0,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1086,42 +1080,35 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-23T21:51:25Z",
+  "previous_check_timestamp": "2026-12-23T22:21:27Z",
   "nbe_enabled": true,
   "last_changes": [
-    "NBE 18/24M offer ended at Dubai Phone"
+    "Games World Egypt: changed from IN STOCK to Out of stock (43,499 EGP)",
+    "NBE 12M offer active at Dubai Phone (until Dec 31)"
   ],
   "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-23T22:24:36Z",
+    "audited_at_utc": "2026-12-23T22:52:19Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
-      "amazon_eg",
       "btech",
       "el_hoda_tel",
       "games2egypt",
-      "miami_center",
+      "games_world_eg",
       "noon_eg",
       "raneen",
       "shamy_stores",
       "taha_game_shop"
     ],
-    "corrections_made": [
-      "Games World Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
-    ],
-    "blocked_stores": [
-      "games_world_eg",
-      "sharaf_dg"
-    ],
-    "new_ads_found": [
-      "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.pNvK2vdG5vaa2SKgq9FgN-gi69FnlWkDyWavvHrBgm4&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1798064564&sr=8-2"
-    ]
+    "corrections_made": [],
+    "blocked_stores": [],
+    "new_ads_found": []
   },
-  "last_laptop_heartbeat": "2026-12-21T22:14:45Z",
-  "last_run_source": "github",
-  "last_run_timestamp": "2026-12-23T22:21:27Z",
+  "last_laptop_heartbeat": "2026-12-23T22:45:57Z",
+  "last_run_source": "laptop",
+  "last_run_timestamp": "2026-12-23T22:45:57Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
