@@ -71,7 +71,9 @@
       "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
       "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
     ],
-    "nbe_dec_2026_18_24m": [],
+    "nbe_dec_2026_18_24m": [
+      "dubai_phone:2026-12-31:12"
+    ],
     "nbe_dec_2026_non_qualifying": [],
     "nbe_news_alerts": [],
     "nbe_page_hashes": {
@@ -205,7 +207,7 @@
     },
     "amazon_eg": {
       "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 54000.0,
       "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
@@ -436,7 +438,7 @@
     },
     "elaraby": {
       "model": "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 43499.0,
       "url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
@@ -462,7 +464,7 @@
     },
     "ehab_center": {
       "model": "سوني بلايستيشن 5 إصدار سليم مع ضمان 12 شهر (IBS)",
-      "edition": null,
+      "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 47999.0,
       "url": "https://ehabcenter.com/ar/product/%D8%B3%D9%88%D9%86%D9%8A-%D8%A8%D9%84%D8%A7%D9%8A%D8%B3%D8%AA%D9%8A%D8%B4%D9%86-5-%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-%D8%B3%D9%84%D9%8A%D9%85-%D9%85%D8%B9-%D8%B6%D9%85%D8%A7%D9%86-12-%D8%B4%D9%87%D8%B1-i/",
@@ -1031,7 +1033,7 @@
   "consecutive_store_failures": {
     "dubai_phone": 0,
     "vodafone_egypt": 0,
-    "2b_egypt": 1,
+    "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
@@ -1041,12 +1043,12 @@
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
-    "raneen": 1,
+    "raneen": 0,
     "miami_center": 0,
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 80,
+    "sharaf_dg": 81,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1054,40 +1056,40 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-23T12:51:19Z",
+  "previous_check_timestamp": "2026-12-23T13:21:50Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "NBE 12M offer active at Dubai Phone (until Dec 31)"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-23T13:29:37Z",
+    "audited_at_utc": "2026-12-23T13:54:05Z",
     "stores_rechecked": [
+      "2b_egypt",
       "al_sheikh",
       "btech",
       "el_hoda_tel",
       "games2egypt",
       "miami_center",
       "noon_eg",
+      "raneen",
       "shamy_stores",
       "taha_game_shop",
       "vodafone_egypt"
     ],
     "corrections_made": [
-      "2B Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)",
-      "Games World Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)",
-      "Raneen: prevented false flip on blocked/failed fetch (kept IN STOCK)"
+      "Games World Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
-      "2b_egypt",
       "games_world_eg",
-      "raneen",
       "sharaf_dg"
     ],
     "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-21T22:14:45Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-23T13:21:50Z",
+  "last_run_timestamp": "2026-12-23T13:51:23Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
