@@ -1076,7 +1076,24 @@ try {
         if ((Test-Path $rebaseDir1) -or (Test-Path $rebaseDir2)) {
             $null = Invoke-Native -FilePath $GitExe -Arguments @("rebase", "--abort") -LogPrefix "git pull cleanup"
         }
-        Write-Log "WARNING: git pull returned exit code $pullExit; continuing with local state."
+        $fetchExit = Invoke-Native -FilePath $GitExe -Arguments @("fetch", "origin", "main") -LogPrefix "git fetch heal"
+        if ($fetchExit -eq 0) {
+            $localFiles = @(& $GitExe log --name-only --pretty=format: "origin/main..HEAD" 2>$null | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" } | Sort-Object -Unique)
+            $dirtyNonState = @(& $GitExe status --porcelain 2>$null | Where-Object { $_ -and ($_ -notmatch '^\?\?') -and ($_ -notmatch '\sstate\.json$') })
+            $onlyStateDiverged = ($dirtyNonState.Count -eq 0) -and (($localFiles.Count -eq 0) -or (($localFiles.Count -eq 1) -and ($localFiles[0] -eq "state.json")))
+            if ($onlyStateDiverged) {
+                $resetExit = Invoke-Native -FilePath $GitExe -Arguments @("reset", "--hard", "origin/main") -LogPrefix "git sync heal"
+                if ($resetExit -eq 0) {
+                    Write-Log "Auto-healed diverged state.json by syncing cleanly to origin/main."
+                } else {
+                    Write-Log "WARNING: git reset heal returned exit code $resetExit; continuing with local state."
+                }
+            } else {
+                Write-Log "WARNING: git pull returned exit code $pullExit (non-state local changes present); continuing with local state."
+            }
+        } else {
+            Write-Log "WARNING: git pull returned exit code $pullExit; continuing with local state."
+        }
     }
 
     $PrevStateObj = $null
