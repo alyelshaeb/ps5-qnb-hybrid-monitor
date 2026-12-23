@@ -71,9 +71,7 @@
       "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
       "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
     ],
-    "nbe_dec_2026_18_24m": [
-      "dubai_phone:2026-12-31:12"
-    ],
+    "nbe_dec_2026_18_24m": [],
     "nbe_dec_2026_non_qualifying": [],
     "nbe_news_alerts": [],
     "nbe_page_hashes": {
@@ -167,17 +165,10 @@
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         },
-        "slim_digital_825gb_2c": {
-          "model": "Sony PlayStation 5 Slim (Digital Edition) 825 GB ,2 Controllers ,White",
-          "price_egp": 74999.0,
-          "url": "https://btech.com/en/p/d6fd6905-2060-4166-9e06-342b7db6fe12?offering_id=4a932f62-1860-46d0-903c-e904a5e695dd",
-          "in_stock": true,
-          "stock_channel": "Online / Alexandria Delivery"
-        },
         "slim_disc_1tb_2c": {
-          "model": "Sony Playstation 5 Slim Disc Edition 1 Terabyte ,2 Controllers ,White",
-          "price_egp": 68990.0,
-          "url": "https://btech.com/en/p/2573c0a0-5aee-4e6f-a2bd-d1e145fa7499?offering_id=86ac7f0b-ee26-4e5c-92d8-8d9e24b1a876",
+          "model": "Sony Playstation 5 Slim Disc Version 1 TB ,2 Controllers ,White",
+          "price_egp": 71999.0,
+          "url": "https://btech.com/en/p/sony-playstation-5-slim-disc-version-1-tb-2-controllers-white?offering_id=c307625c-90ea-4bc1-82a5-606c732044e4",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
@@ -205,11 +196,11 @@
       "early_stock_alerted_key": null
     },
     "amazon_eg": {
-      "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
+      "model": "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty",
       "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 54000.0,
-      "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
+      "url": "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.pNvK2vdG5vaa2SKgq9FgN-gi69FnlWkDyWavvHrBgm4&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1798064564&sr=8-2",
       "lowest_seen_price_egp": 45300.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": false,
@@ -608,6 +599,10 @@
       {
         "date": "2026-12-23",
         "price_egp": 61999
+      },
+      {
+        "date": "2026-12-24",
+        "price_egp": 61999
       }
     ],
     "amazon_eg": [
@@ -724,6 +719,10 @@
       {
         "date": "2026-12-23",
         "price_egp": 57000
+      },
+      {
+        "date": "2026-12-24",
+        "price_egp": 59999
       }
     ],
     "games2egypt": [
@@ -794,6 +793,10 @@
       {
         "date": "2026-12-23",
         "price_egp": 53899
+      },
+      {
+        "date": "2026-12-24",
+        "price_egp": 53899
       }
     ],
     "el_hoda_tel": [
@@ -860,6 +863,10 @@
       {
         "date": "2026-12-23",
         "price_egp": 44500
+      },
+      {
+        "date": "2026-12-24",
+        "price_egp": 44500
       }
     ],
     "raneen": [
@@ -885,6 +892,10 @@
       },
       {
         "date": "2026-12-23",
+        "price_egp": 54014
+      },
+      {
+        "date": "2026-12-24",
         "price_egp": 54014
       }
     ],
@@ -924,6 +935,10 @@
       {
         "date": "2026-12-23",
         "price_egp": 51000
+      },
+      {
+        "date": "2026-12-24",
+        "price_egp": 51000
       }
     ],
     "2b_egypt": [
@@ -958,6 +973,10 @@
       {
         "date": "2026-12-23",
         "price_egp": 56999
+      },
+      {
+        "date": "2026-12-24",
+        "price_egp": 56999
       }
     ],
     "shamy_stores": [
@@ -979,6 +998,10 @@
       },
       {
         "date": "2026-12-23",
+        "price_egp": 51990
+      },
+      {
+        "date": "2026-12-24",
         "price_egp": 51990
       }
     ],
@@ -1002,6 +1025,10 @@
       {
         "date": "2026-12-23",
         "price_egp": 51500
+      },
+      {
+        "date": "2026-12-24",
+        "price_egp": 51500
       }
     ],
     "games_world_eg": [
@@ -1019,6 +1046,10 @@
       },
       {
         "date": "2026-12-23",
+        "price_egp": 52499
+      },
+      {
+        "date": "2026-12-24",
         "price_egp": 52499
       }
     ],
@@ -1047,7 +1078,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 98,
+    "sharaf_dg": 99,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1055,16 +1086,19 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-23T21:21:30Z",
+  "previous_check_timestamp": "2026-12-23T21:51:25Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "NBE 18/24M offer ended at Dubai Phone"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-23T21:54:13Z",
+    "audited_at_utc": "2026-12-23T22:24:36Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
+      "amazon_eg",
       "btech",
       "el_hoda_tel",
       "games2egypt",
@@ -1078,15 +1112,16 @@
       "Games World Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
-      "amazon_eg",
       "games_world_eg",
       "sharaf_dg"
     ],
-    "new_ads_found": []
+    "new_ads_found": [
+      "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.pNvK2vdG5vaa2SKgq9FgN-gi69FnlWkDyWavvHrBgm4&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1798064564&sr=8-2"
+    ]
   },
   "last_laptop_heartbeat": "2026-12-21T22:14:45Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-23T21:51:25Z",
+  "last_run_timestamp": "2026-12-23T22:21:27Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
@@ -1095,7 +1130,7 @@
     "vodafone_egypt": "2026-12-13",
     "dubai_phone": "2026-12-02",
     "carrefour_eg": "2026-12-02",
-    "sharaf_dg": "2026-12-23",
+    "sharaf_dg": "2026-12-24",
     "cairo_cart": "2026-12-04",
     "2b_egypt": "2026-12-10",
     "raneen": "2026-12-10"
