@@ -96,12 +96,20 @@
     "vodafone_egypt": {
       "model": "PlayStation 5 Slim Edition Console - 1 Year Warranty",
       "edition": "slim_disc_1tb",
-      "models": {},
+      "models": {
+        "slim_disc_1tb": {
+          "model": "PlayStation 5 Slim Edition Console - 1 Year Warranty",
+          "price_egp": 49999.0,
+          "url": "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        }
+      },
       "price_egp": 49999.0,
       "url": "https://eshop.vodafone.com.eg/en/prod/play-station-5-slim-edition-console-1-years-official-warranty",
-      "lowest_seen_price_egp": 49999,
+      "lowest_seen_price_egp": 49999.0,
       "last_price_drop_alerted_egp": null,
-      "in_stock": false,
+      "in_stock": true,
       "last_alerted_key": null,
       "nbe_last_alerted_key": null,
       "early_stock_alerted_key": null
@@ -197,7 +205,7 @@
     },
     "amazon_eg": {
       "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 54000.0,
       "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
@@ -1012,6 +1020,12 @@
         "date": "2026-12-23",
         "price_egp": 52499
       }
+    ],
+    "vodafone_egypt": [
+      {
+        "date": "2026-12-23",
+        "price_egp": 49999
+      }
     ]
   },
   "consecutive_store_failures": {
@@ -1032,7 +1046,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 75,
+    "sharaf_dg": 76,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1040,13 +1054,15 @@
     "shamy_stores": 0,
     "taha_game_shop": 0
   },
-  "previous_check_timestamp": "2026-12-23T10:51:22Z",
+  "previous_check_timestamp": "2026-12-23T11:21:24Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "Vodafone Egypt: back IN STOCK — 49,999 EGP"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-23T11:26:01Z",
+    "audited_at_utc": "2026-12-23T11:58:13Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1057,13 +1073,13 @@
       "noon_eg",
       "raneen",
       "shamy_stores",
-      "taha_game_shop"
+      "taha_game_shop",
+      "vodafone_egypt"
     ],
     "corrections_made": [
       "Games World Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
-      "amazon_eg",
       "games_world_eg",
       "sharaf_dg"
     ],
@@ -1071,7 +1087,7 @@
   },
   "last_laptop_heartbeat": "2026-12-21T22:14:45Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-23T11:21:24Z",
+  "last_run_timestamp": "2026-12-23T11:51:20Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
