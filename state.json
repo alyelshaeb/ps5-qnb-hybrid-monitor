@@ -1070,7 +1070,7 @@
     "raneen": 0,
     "miami_center": 0,
     "carrefour_eg": 0,
-    "el_hoda_tel": 1,
+    "el_hoda_tel": 0,
     "rizkalla": 0,
     "sharaf_dg": 5,
     "al_sheikh": 0,
@@ -1086,11 +1086,12 @@
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-24T05:54:15Z",
+    "audited_at_utc": "2026-12-24T05:57:59Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
       "btech",
+      "el_hoda_tel",
       "games2egypt",
       "miami_center",
       "noon_eg",
@@ -1098,11 +1099,8 @@
       "shamy_stores",
       "taha_game_shop"
     ],
-    "corrections_made": [
-      "El-Hoda Tel: prevented false flip on blocked/failed fetch (kept IN STOCK)"
-    ],
+    "corrections_made": [],
     "blocked_stores": [
-      "el_hoda_tel",
       "games_world_eg",
       "sharaf_dg"
     ],
@@ -1110,7 +1108,7 @@
   },
   "last_laptop_heartbeat": "2026-12-24T02:28:47Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-24T05:51:11Z",
+  "last_run_timestamp": "2026-12-24T05:54:57Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
