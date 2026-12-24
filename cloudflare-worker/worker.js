@@ -23,6 +23,8 @@ const STORE_ORDER = [
   ["ehab_center", "Ehab Center"],
   ["shamy_stores", "Shamy Stores"],
   ["taha_game_shop", "Taha Game Shop"],
+  ["xprs", "XPRS"],
+  ["kimo_store", "Kimo Store"],
 ];
 
 const QNB_DISPLAY_ORDER = [
@@ -53,6 +55,8 @@ const QNB_DISPLAY_ORDER = [
   ["ehab_center", "Ehab Center"],
   ["shamy_stores", "Shamy Stores"],
   ["taha_game_shop", "Taha Game Shop"],
+  ["xprs", "XPRS"],
+  ["kimo_store", "Kimo Store"],
 ];
 
 const STORE_DEFAULT_URLS = {
@@ -80,6 +84,8 @@ const STORE_DEFAULT_URLS = {
   ehab_center: "https://ehabcenter.com/ar/product/%D8%B3%D9%88%D9%86%D9%8A-%D8%A8%D9%84%D8%A7%D9%8A%D8%B3%D8%AA%D9%8A%D8%B4%D9%86-5-%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-%D8%B3%D9%84%D9%8A%D9%85-%D9%85%D8%B9-%D8%B6%D9%85%D8%A7%D9%86-12-%D8%B4%D9%87%D8%B1-i/",
   shamy_stores: "https://shamystores.com/products/ps5-slim-digital-825gb",
   taha_game_shop: "https://tahagame.com/product/playstation-5-slim-console-digital-edition-825gb-3-months-warranty/",
+  xprs: "https://myxprs.com/products/sony-playstation-5-slim-digital-edition-1year-warranty",
+  kimo_store: "https://kimostore.net/products/sony-playstation-5-console-cfi-2116-slim-edition-1tb-ssd-6-months",
 };
 
 const NBE_CREDIT_LIMIT_EGP = 50000;
@@ -119,6 +125,7 @@ const ALEXANDRIA_BRANCH_STORES = new Set([
   "ehab_center",
   "shamy_stores",
   "taha_game_shop",
+  "kimo_store",
 ]);
 
 const NO_ONLINE_NO_ALEX_STORES = new Set(["el_hoda_tel"]);
@@ -139,6 +146,7 @@ const NBE_PARTNER_STORES = new Set([
   "sharaf_dg",
   "elghazawy",
   "el_hoda_tel",
+  "xprs",
 ]);
 
 function classifyNbeDirection(storeKey, price) {
@@ -860,7 +868,7 @@ function formatFullStatusV2Html(state, nowMs = Date.now()) {
         `<i>Double-checked by Phase 2 (online blocked: ${escapeHtml(blockedNames.join(", "))} — kept last confirmed status)</i>`
       );
     } else {
-      lines.push("<i>Double-checked by Phase 2 (all 24 stores verified)</i>");
+      lines.push("<i>Double-checked by Phase 2 (all 26 stores verified)</i>");
     }
   }
 
@@ -945,7 +953,7 @@ async function handleTelegramCommand(env, cmd) {
   if (cmd === "check" || cmd === "/check") {
     await sendTelegram(
       env,
-      "Got it! Starting a fresh online check of all 24 stores and bank offers right now — I'll message you back as soon as it finishes (usually 2–4 minutes)."
+      "Got it! Starting a fresh online check of all 26 stores and bank offers right now — I'll message you back as soon as it finishes (usually 2–4 minutes)."
     );
     const res = await dispatchGitHubWorkflow(env, { force: true, notifyStatus: true });
     if (!res.ok) {

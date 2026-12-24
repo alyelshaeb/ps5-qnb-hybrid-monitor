@@ -381,7 +381,7 @@ def main() -> None:
     assert "<i>Double-checked by Phase 2 (online blocked: Amazon Egypt — kept last confirmed status)</i>" in full_12_blocked
     s12["last_audit"] = {"phase2_passed": True, "blocked_stores": []}
     full_12_clean = monitor.format_status_message(s12, force_full=True, now=nov30_utc)
-    assert "<i>Double-checked by Phase 2 (all 24 stores verified)</i>" in full_12_clean
+    assert "<i>Double-checked by Phase 2 (all 26 stores verified)</i>" in full_12_clean
     print("[PASS] Case 12: Phase 2 audit line in full message while preserving compact 3-line message")
 
     # Case 13: Games2Egypt 38699 footer trap & explicit OutOfStock + Notify me rejection vs real Alexandria pickup
@@ -1136,16 +1136,16 @@ def main() -> None:
     assert "run_marker.json" in retry_src_31 and "retry_state.json" in retry_src_31
     assert "local_check.lock" in retry_src_31 and "run_local_check.ps1" in retry_src_31
     assert "[STEP] Checking QNB bank flyers" in mon_src_31
-    assert "[STEP] Checking all 24 target stores" in mon_src_31
+    assert "[STEP] Checking all 26 target stores" in mon_src_31
     assert "[STEP] Running Phase 2 independent verification audit" in mon_src_31
     assert "_BLOCKED_ASSET_URL_RE" in mon_src_31 and "unroute_all" in mon_src_31
     print("[PASS] Case 31: 10m retry watchdog, streaming logs, step markers & native interrupt audit")
 
-    # Case 32: V3.2 Full NBE/QNB audit grid (24 stores), NBE Primary priority & under-3K fee-inclusive plan selector
-    assert len(monitor.TARGET_STORES) == 24, f"Expected 24 stores, got {len(monitor.TARGET_STORES)}"
-    assert len(monitor.STORE_DISPLAY_ORDER) == 24
+    # Case 32: V3.2 Full NBE/QNB audit grid (26 stores), NBE Primary priority & under-3K fee-inclusive plan selector
+    assert len(monitor.TARGET_STORES) == 26, f"Expected 26 stores, got {len(monitor.TARGET_STORES)}"
+    assert len(monitor.STORE_DISPLAY_ORDER) == 26
     assert monitor.PRIMARY_BANK == "NBE"
-    for new_k in ("el_hoda_tel", "rizkalla", "sharaf_dg", "al_sheikh", "elaraby", "cairo_cart", "ehab_center", "shamy_stores", "taha_game_shop"):
+    for new_k in ("el_hoda_tel", "rizkalla", "sharaf_dg", "al_sheikh", "elaraby", "cairo_cart", "ehab_center", "shamy_stores", "taha_game_shop", "xprs", "kimo_store"):
         assert new_k in monitor.TARGET_STORES, f"Missing audited store: {new_k}"
         assert new_k in dict(monitor.QNB_DISPLAY_ORDER)
     assert monitor.resolve_nbe_merchant_key("El-Hoda Tel") == "el_hoda_tel"
@@ -1187,9 +1187,9 @@ def main() -> None:
 
     wk_32 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     ps1_32 = (Path(monitor.__file__).resolve().parent / "run_local_check.ps1").read_text(encoding="utf-8")
-    assert "all 24 stores verified" in wk_32 and "all 24 stores and bank offers right now" in wk_32
+    assert "all 26 stores verified" in wk_32 and "all 26 stores and bank offers right now" in wk_32
     assert "NBE + QNB" in wk_32 and "NBE_STANDARD_COMMISSION_RATES" in wk_32
-    assert "all 24 stores verified" in ps1_32 and '"taha_game_shop"' in ps1_32
+    assert "all 26 stores verified" in ps1_32 and '"taha_game_shop"' in ps1_32 and '"xprs"' in ps1_32 and '"kimo_store"' in ps1_32
     print("[PASS] Case 32: 24-store audit grid, NBE primary priority, Geidea/Installments portal & under-3K fee selector")
 
     # Case 33: V3.3 Disc-only enforcement, Alexandria store/channel guard & Amazon buybox isolation
@@ -1203,9 +1203,9 @@ def main() -> None:
     assert monitor.is_valid_ps5_slim_disc_1tb("Sony PlayStation 5 Slim Disc 1TB (NO DIGITAL GAME CODE)") is True
 
     assert set(monitor.STORE_ALEXANDRIA_INFO.keys()) == set(monitor.TARGET_STORES.keys())
-    for alex_k in ("btech", "games2egypt", "ehab_center", "shamy_stores", "taha_game_shop"):
+    for alex_k in ("btech", "games2egypt", "ehab_center", "shamy_stores", "taha_game_shop", "kimo_store"):
         assert monitor.is_offer_accessible_in_alexandria(alex_k, "Branches") is True
-    for cairo_online_k in ("sharaf_dg", "al_sheikh", "games_world_eg"):
+    for cairo_online_k in ("sharaf_dg", "al_sheikh", "games_world_eg", "xprs"):
         assert monitor.is_offer_accessible_in_alexandria(cairo_online_k, "Branches") is False
         assert monitor.is_offer_accessible_in_alexandria(cairo_online_k, "Online") is True
     assert monitor.is_offer_accessible_in_alexandria("el_hoda_tel", "Branches") is False
@@ -1396,9 +1396,10 @@ def main() -> None:
         "games_world_eg",
         "sharaf_dg",
         "elghazawy",
+        "xprs",
     ):
         assert monitor.is_nbe_partner_store(p_key) is True, f"Expected NBE partner: {p_key}"
-    for non_p_key in ("al_sheikh", "cairo_cart", "vodafone_egypt", "elaraby", "ehab_center", "shamy_stores", "taha_game_shop", "games2egypt", "carrefour_eg"):
+    for non_p_key in ("al_sheikh", "cairo_cart", "vodafone_egypt", "elaraby", "ehab_center", "shamy_stores", "taha_game_shop", "games2egypt", "carrefour_eg", "kimo_store"):
         assert monitor.is_nbe_partner_store(non_p_key) is False, f"Expected non-NBE partner: {non_p_key}"
 
     assert monitor.classify_nbe_buy_direction("btech", 55440.0) == "direction_1_physical_alex"
@@ -1740,7 +1741,93 @@ def main() -> None:
             monitor.STATE_FILE = orig_state_file
 
     print("[PASS] Case 42: Exception URL secret redaction, Gemini header auth & atomic state.json writes")
-    print("ALL 42 V4.6 VERIFICATION CASES PASSED.")
+
+    # Case 43: XPRS (Store #25, NBE partner online) & Kimo Store (Store #26, Alexandria branch) via Shopify suggest.json
+    xprs_cfg = monitor.TARGET_STORES["xprs"]
+    assert xprs_cfg.get("shopify_suggest_only") is True
+    assert monitor.STORE_ALEXANDRIA_INFO["xprs"]["has_alexandria_branch"] is False
+    assert monitor.STORE_ALEXANDRIA_INFO["xprs"]["nbe_partner"] is True
+    assert monitor.resolve_nbe_merchant_key("XPRS") == "xprs"
+    assert monitor.classify_nbe_buy_direction("xprs", 50555.0) is None
+    assert monitor.classify_nbe_buy_direction("xprs", 49555.0) == "direction_2_card_only"
+
+    mock_xprs_payload = {
+        "resources": {
+            "results": {
+                "products": [
+                    {
+                        "title": "Sony PlayStation 5 Slim Digital Edition - 1 Year Warranty",
+                        "url": "/products/sony-playstation-5-slim-digital-edition-1year-warranty?_pos=1",
+                        "price": "50555.00",
+                        "available": True,
+                    },
+                    {
+                        "title": "Sony PlayStation 5 Slim Standard Edition - 1 Year Warranty",
+                        "url": "/products/sony-ps5-slim-standard-edition-1-year-warranty?_pos=2",
+                        "price": "58999.00",
+                        "available": True,
+                    },
+                    {
+                        "title": "Sony DualSense wireless controller for PS5",
+                        "url": "/products/sony-dualsense-wireless-controller-for-ps5",
+                        "price": "4499.00",
+                        "available": True,
+                    },
+                ]
+            }
+        }
+    }
+    xprs_res = monitor.parse_shopify_suggest_products(
+        mock_xprs_payload,
+        store_key="xprs",
+        store_name="XPRS",
+        base_url="https://myxprs.com",
+        direct_urls=(xprs_cfg["direct_digital_url"], xprs_cfg["direct_url"]),
+    )
+    assert xprs_res["in_stock"] is True and xprs_res["valid_model"] is True
+    assert xprs_res["edition"] == "slim_digital_825gb" and xprs_res["price_egp"] == 50555.0
+    assert xprs_res["models"]["slim_disc_1tb"]["price_egp"] == 58999.0
+
+    kimo_cfg = monitor.TARGET_STORES["kimo_store"]
+    assert kimo_cfg.get("shopify_suggest_only") is True
+    assert monitor.STORE_ALEXANDRIA_INFO["kimo_store"]["has_alexandria_branch"] is True
+    assert monitor.STORE_ALEXANDRIA_INFO["kimo_store"]["nbe_partner"] is False
+    assert monitor.resolve_nbe_merchant_key("Kimo Store") == "kimo_store"
+    assert monitor.classify_nbe_buy_direction("kimo_store", 52000.0) == "direction_1_physical_alex"
+
+    mock_kimo_payload = {
+        "resources": {
+            "results": {
+                "products": [
+                    {
+                        "title": "Sony PlayStation 5 Console (Digital Edition) 825GB SSD (Open Box) (1 Month Warranty)",
+                        "url": "/products/sony-playstation-5-console-digital-edition-825gb-ssd-open-box-1-month-warranty",
+                        "price": "33999.00",
+                        "available": True,
+                    },
+                    {
+                        "title": "Sony PlayStation 5 Console CFI-2116 (Slim & Standard Edition) 1TB SSD",
+                        "url": "/products/sony-playstation-5-console-cfi-2116-slim-edition-1tb-ssd-6-months",
+                        "price": "40444.00",
+                        "available": False,
+                    },
+                ]
+            }
+        }
+    }
+    kimo_res = monitor.parse_shopify_suggest_products(
+        mock_kimo_payload,
+        store_key="kimo_store",
+        store_name="Kimo Store",
+        base_url="https://kimostore.net",
+        direct_urls=(kimo_cfg["direct_digital_url"], kimo_cfg["direct_url"]),
+    )
+    assert kimo_res["in_stock"] is False and kimo_res["valid_model"] is True
+    assert kimo_res["edition"] == "slim_disc_1tb" and kimo_res["price_egp"] == 40444.0
+    assert '"xprs"' in wk_32 and '"kimo_store"' in wk_32
+    assert '"xprs"' in ps1_32 and '"kimo_store"' in ps1_32
+    print("[PASS] Case 43: XPRS & Kimo Store Shopify JSON extraction, filtering & 26-store integration")
+    print("ALL 43 V4.7 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

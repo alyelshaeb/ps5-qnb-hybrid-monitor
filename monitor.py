@@ -444,6 +444,28 @@ TARGET_STORES = {
         "wc_store_api_only": True,
         "slow_site": False,
     },
+    "xprs": {
+        "name": "XPRS",
+        "direct_url": "https://myxprs.com/products/sony-ps5-slim-standard-edition-1-year-warranty",
+        "direct_digital_url": "https://myxprs.com/products/sony-playstation-5-slim-digital-edition-1year-warranty",
+        "search_url": "https://myxprs.com/search/suggest.json?q=ps5+slim&resources[type]=product&resources[limit]=10",
+        "search_urls": [
+            "https://myxprs.com/search/suggest.json?q=ps5+slim&resources[type]=product&resources[limit]=10",
+        ],
+        "shopify_suggest_only": True,
+        "slow_site": False,
+    },
+    "kimo_store": {
+        "name": "Kimo Store",
+        "direct_url": "https://kimostore.net/products/sony-playstation-5-console-cfi-2116-slim-edition-1tb-ssd-6-months",
+        "direct_digital_url": "https://kimostore.net/products/sony-playstation-5-console-cfi-2116-slim-edition-1tb-ssd-6-months",
+        "search_url": "https://kimostore.net/search/suggest.json?q=ps5+slim&resources[type]=product&resources[limit]=10",
+        "search_urls": [
+            "https://kimostore.net/search/suggest.json?q=ps5+slim&resources[type]=product&resources[limit]=10",
+        ],
+        "shopify_suggest_only": True,
+        "slow_site": False,
+    },
 }
 
 STORE_DEFAULT_URLS = {
@@ -471,6 +493,8 @@ STORE_DEFAULT_URLS = {
     "ehab_center": "https://ehabcenter.com/ar/product/%D8%B3%D9%88%D9%86%D9%8A-%D8%A8%D9%84%D8%A7%D9%8A%D8%B3%D8%AA%D9%8A%D8%B4%D9%86-5-%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-%D8%B3%D9%84%D9%8A%D9%85-%D9%85%D8%B9-%D8%B6%D9%85%D8%A7%D9%86-12-%D8%B4%D9%87%D8%B1-i/",
     "shamy_stores": "https://shamystores.com/products/ps5-slim-digital-825gb",
     "taha_game_shop": "https://tahagame.com/product/playstation-5-slim-console-digital-edition-825gb-3-months-warranty/",
+    "xprs": "https://myxprs.com/products/sony-playstation-5-slim-digital-edition-1year-warranty",
+    "kimo_store": "https://kimostore.net/products/sony-playstation-5-console-cfi-2116-slim-edition-1tb-ssd-6-months",
 }
 
 STORE_QNB_OFFER_PAGES = {
@@ -521,6 +545,8 @@ STORE_DISPLAY_ORDER = [
     ("ehab_center", "Ehab Center"),
     ("shamy_stores", "Shamy Stores"),
     ("taha_game_shop", "Taha Game Shop"),
+    ("xprs", "XPRS"),
+    ("kimo_store", "Kimo Store"),
 ]
 
 STORE_ALEXANDRIA_INFO: dict[str, dict[str, Any]] = {
@@ -692,6 +718,20 @@ STORE_ALEXANDRIA_INFO: dict[str, dict[str, Any]] = {
         "nbe_connection": "Standard NBE card only (no NBE store deal)",
         "note": "3 Alexandria branches: Smouha (Mall Al-Basha), Sidi Bishr, Agami",
     },
+    "xprs": {
+        "has_alexandria_branch": False,
+        "online_card_checkout": True,
+        "nbe_partner": True,
+        "nbe_connection": "NBE 12M 0-0-0 installments (powered by Tradeline)",
+        "note": "Online delivery to Alexandria (powered by Tradeline — Cairo/Giza branches)",
+    },
+    "kimo_store": {
+        "has_alexandria_branch": True,
+        "online_card_checkout": True,
+        "nbe_partner": False,
+        "nbe_connection": "Standard NBE card only (no NBE store deal)",
+        "note": "Alexandria branch: 178 Gamal Abdel Nasser St, Sidi Bishr",
+    },
 }
 
 
@@ -842,6 +882,8 @@ QNB_DISPLAY_ORDER = [
     ("ehab_center", "Ehab Center"),
     ("shamy_stores", "Shamy Stores"),
     ("taha_game_shop", "Taha Game Shop"),
+    ("xprs", "XPRS"),
+    ("kimo_store", "Kimo Store"),
 ]
 
 NBE_PORTAL_PAGES = {
@@ -4450,7 +4492,7 @@ def format_status_message(
                 ]
             )
         else:
-            lines.extend(["", "<i>Double-checked by Phase 2 (all 24 stores verified)</i>"])
+            lines.extend(["", "<i>Double-checked by Phase 2 (all 26 stores verified)</i>"])
 
     return "\n".join(lines)
 
@@ -5028,6 +5070,10 @@ def resolve_nbe_merchant_key(raw_name: str) -> str | None:
         return "cairo_cart"
     if "ehab center" in norm and "ehab group" not in norm:
         return "ehab_center"
+    if re.search(r"\bxprs\b", norm) or "myxprs" in norm:
+        return "xprs"
+    if "kimo store" in norm or "kimostore" in norm:
+        return "kimo_store"
     return None
 
 
@@ -7641,7 +7687,7 @@ def main() -> int:
             nbe_data = check_nbe_offers(session, browser, now)
             store_nbe = check_store_nbe_pages(session, browser, now)
             nbe_news = check_nbe_news_announcements(session)
-        print("[STEP] Checking all 24 target stores...")
+        print("[STEP] Checking all 26 target stores...")
         stores = check_stores(session, browser, prev_stock=prev_state.get("seen_stock"))
     finally:
         browser.close()
