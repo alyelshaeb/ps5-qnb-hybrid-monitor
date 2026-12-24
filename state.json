@@ -198,11 +198,11 @@
       "early_stock_alerted_key": null
     },
     "amazon_eg": {
-      "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
+      "model": "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty",
       "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 54000.0,
-      "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
+      "url": "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.8q1-pYCWGTPdjzkrJbC2cDs51rsbGYLyqM7U9z-krlY&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1798150971&sr=8-2",
       "lowest_seen_price_egp": 45300.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": false,
@@ -215,7 +215,7 @@
       "edition": "slim_disc_1tb",
       "models": {
         "slim_disc_1tb": {
-          "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
+          "model": "Sony PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023 | Best Price Egypt | Cairo, Giza",
           "price_egp": 59999.0,
           "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
           "in_stock": true,
@@ -422,7 +422,7 @@
     },
     "elaraby": {
       "model": "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 43499.0,
       "url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
@@ -638,6 +638,10 @@
       {
         "date": "2026-12-24",
         "price_egp": 61999
+      },
+      {
+        "date": "2026-12-25",
+        "price_egp": 61999
       }
     ],
     "amazon_eg": [
@@ -758,6 +762,10 @@
       {
         "date": "2026-12-24",
         "price_egp": 59999
+      },
+      {
+        "date": "2026-12-25",
+        "price_egp": 59999
       }
     ],
     "games2egypt": [
@@ -832,6 +840,10 @@
       {
         "date": "2026-12-24",
         "price_egp": 53899
+      },
+      {
+        "date": "2026-12-25",
+        "price_egp": 53899
       }
     ],
     "el_hoda_tel": [
@@ -902,6 +914,10 @@
       {
         "date": "2026-12-24",
         "price_egp": 44500
+      },
+      {
+        "date": "2026-12-25",
+        "price_egp": 44500
       }
     ],
     "raneen": [
@@ -931,6 +947,10 @@
       },
       {
         "date": "2026-12-24",
+        "price_egp": 54014
+      },
+      {
+        "date": "2026-12-25",
         "price_egp": 54014
       }
     ],
@@ -974,6 +994,10 @@
       {
         "date": "2026-12-24",
         "price_egp": 51000
+      },
+      {
+        "date": "2026-12-25",
+        "price_egp": 51000
       }
     ],
     "2b_egypt": [
@@ -1012,6 +1036,10 @@
       {
         "date": "2026-12-24",
         "price_egp": 56999
+      },
+      {
+        "date": "2026-12-25",
+        "price_egp": 56999
       }
     ],
     "shamy_stores": [
@@ -1038,6 +1066,10 @@
       {
         "date": "2026-12-24",
         "price_egp": 51990
+      },
+      {
+        "date": "2026-12-25",
+        "price_egp": 51990
       }
     ],
     "taha_game_shop": [
@@ -1063,6 +1095,10 @@
       },
       {
         "date": "2026-12-24",
+        "price_egp": 51500
+      },
+      {
+        "date": "2026-12-25",
         "price_egp": 51500
       }
     ],
@@ -1098,13 +1134,17 @@
       {
         "date": "2026-12-24",
         "price_egp": 50555
+      },
+      {
+        "date": "2026-12-25",
+        "price_egp": 50555
       }
     ]
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
     "vodafone_egypt": 0,
-    "2b_egypt": 1,
+    "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
@@ -1114,12 +1154,12 @@
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
-    "raneen": 1,
+    "raneen": 0,
     "miami_center": 0,
     "carrefour_eg": 0,
-    "el_hoda_tel": 1,
+    "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 1,
+    "sharaf_dg": 2,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1129,40 +1169,39 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-24T20:28:50Z",
+  "previous_check_timestamp": "2026-12-24T21:51:41Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-24T21:55:33Z",
+    "audited_at_utc": "2026-12-24T22:24:57Z",
     "stores_rechecked": [
+      "2b_egypt",
       "al_sheikh",
+      "amazon_eg",
       "btech",
+      "el_hoda_tel",
       "games2egypt",
       "miami_center",
       "noon_eg",
+      "raneen",
       "shamy_stores",
       "taha_game_shop",
       "xprs"
     ],
-    "corrections_made": [
-      "2B Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)",
-      "Raneen: prevented false flip on blocked/failed fetch (kept IN STOCK)",
-      "El-Hoda Tel: prevented false flip on blocked/failed fetch (kept IN STOCK)"
-    ],
+    "corrections_made": [],
     "blocked_stores": [
-      "2b_egypt",
-      "el_hoda_tel",
       "games_world_eg",
-      "raneen",
       "sharaf_dg"
     ],
-    "new_ads_found": []
+    "new_ads_found": [
+      "Amazon Egypt: https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.8q1-pYCWGTPdjzkrJbC2cDs51rsbGYLyqM7U9z-krlY&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1798150971&sr=8-2"
+    ]
   },
   "last_laptop_heartbeat": "2026-12-24T20:28:50Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-24T21:51:41Z",
+  "last_run_timestamp": "2026-12-24T22:21:24Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
