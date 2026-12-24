@@ -258,8 +258,8 @@
       },
       "price_egp": 53899.0,
       "url": "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty",
-      "lowest_seen_price_egp": 38799.0,
-      "last_price_drop_alerted_egp": 38799,
+      "lowest_seen_price_egp": 47899.0,
+      "last_price_drop_alerted_egp": null,
       "in_stock": true,
       "last_alerted_key": null,
       "nbe_last_alerted_key": null,
@@ -783,7 +783,7 @@
       },
       {
         "date": "2026-12-24",
-        "price_egp": 38799
+        "price_egp": 53899
       }
     ],
     "el_hoda_tel": [
