@@ -71,9 +71,7 @@
       "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
       "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
     ],
-    "nbe_dec_2026_18_24m": [
-      "dubai_phone:2026-12-31:12"
-    ],
+    "nbe_dec_2026_18_24m": [],
     "nbe_dec_2026_non_qualifying": [],
     "nbe_news_alerts": [],
     "nbe_page_hashes": {
@@ -321,7 +319,7 @@
     },
     "miami_center": {
       "model": "PlayStation 5 Digital 825GB",
-      "edition": null,
+      "edition": "slim_digital_825gb",
       "models": {},
       "price_egp": 58223.0,
       "url": "https://miamicenters.com/product/playstation-5-digital-825gb/",
@@ -422,7 +420,7 @@
     },
     "elaraby": {
       "model": "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
-      "edition": null,
+      "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 43499.0,
       "url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
@@ -1119,7 +1117,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 1,
+    "sharaf_dg": 0,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1129,20 +1127,21 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-24T11:28:45Z",
+  "previous_check_timestamp": "2026-12-24T12:01:01Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "NBE 18/24M offer ended at Dubai Phone"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-24T12:03:41Z",
+    "audited_at_utc": "2026-12-24T12:34:09Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
       "btech",
       "el_hoda_tel",
       "games2egypt",
-      "miami_center",
       "noon_eg",
       "raneen",
       "shamy_stores",
@@ -1150,17 +1149,12 @@
       "xprs"
     ],
     "corrections_made": [],
-    "blocked_stores": [
-      "amazon_eg",
-      "games_world_eg",
-      "noon_eg",
-      "sharaf_dg"
-    ],
+    "blocked_stores": [],
     "new_ads_found": []
   },
-  "last_laptop_heartbeat": "2026-12-24T11:28:45Z",
-  "last_run_source": "github",
-  "last_run_timestamp": "2026-12-24T12:01:01Z",
+  "last_laptop_heartbeat": "2026-12-24T12:29:16Z",
+  "last_run_source": "laptop",
+  "last_run_timestamp": "2026-12-24T12:29:16Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
