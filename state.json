@@ -167,17 +167,10 @@
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         },
-        "slim_digital_825gb_2c": {
-          "model": "Sony PlayStation 5 Slim (Digital Edition) 825 GB ,2 Controllers ,White",
-          "price_egp": 74999.0,
-          "url": "https://btech.com/en/p/d6fd6905-2060-4166-9e06-342b7db6fe12?offering_id=4a932f62-1860-46d0-903c-e904a5e695dd",
-          "in_stock": true,
-          "stock_channel": "Online / Alexandria Delivery"
-        },
         "slim_disc_1tb_2c": {
-          "model": "Sony Playstation 5 Slim Disc Edition 1 Terabyte ,2 Controllers ,White",
-          "price_egp": 68990.0,
-          "url": "https://btech.com/en/p/2573c0a0-5aee-4e6f-a2bd-d1e145fa7499?offering_id=86ac7f0b-ee26-4e5c-92d8-8d9e24b1a876",
+          "model": "Sony Playstation 5 Slim Disc Version 1 TB ,2 Controllers ,White",
+          "price_egp": 71999.0,
+          "url": "https://btech.com/en/p/sony-playstation-5-slim-disc-version-1-tb-2-controllers-white?offering_id=c307625c-90ea-4bc1-82a5-606c732044e4",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
@@ -218,26 +211,19 @@
       "early_stock_alerted_key": "amazon_eg:47999"
     },
     "noon_eg": {
-      "model": "PlayStation 5 Disc Version Slim Console With Controller (UAE Version)",
+      "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
       "edition": "slim_disc_1tb",
       "models": {
         "slim_disc_1tb": {
-          "model": "PlayStation 5 Disc Version Slim Console With Controller (UAE Version)",
-          "price_egp": 55935.0,
-          "url": "https://www.noon.com/egypt-en/playstation-5-disc-version-slim-console-with-controller-uae-version/N70022611V/p/",
-          "in_stock": true,
-          "stock_channel": "Online / Alexandria Delivery"
-        },
-        "slim_disc_1tb_2c": {
-          "model": "Sony PlayStation 5 Slim Disc Console With Extra Wireless Controller - Grey Camouflage | Best Price Egypt | Cairo, Giza",
-          "price_egp": 59895.0,
-          "url": "https://www.noon.com/egypt-en/playstation-5-slim-disc-console-with-extra-wireless-controller-grey-camouflage/N70051818V/p/",
+          "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
+          "price_egp": 59999.0,
+          "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 55935.0,
-      "url": "https://www.noon.com/egypt-en/playstation-5-disc-version-slim-console-with-controller-uae-version/N70022611V/p/",
+      "price_egp": 59999.0,
+      "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
       "lowest_seen_price_egp": 46882.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": true,
@@ -1183,15 +1169,15 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-24T23:32:11Z",
+  "previous_check_timestamp": "2026-12-25T00:28:45Z",
   "nbe_enabled": true,
   "last_changes": [
-    "Noon Egypt: price changed from 59,999 EGP to 55,935 EGP"
+    "Noon Egypt: price changed from 55,935 EGP to 59,999 EGP"
   ],
   "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-25T00:35:32Z",
+    "audited_at_utc": "2026-12-25T01:32:54Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1206,13 +1192,11 @@
     ],
     "corrections_made": [],
     "blocked_stores": [],
-    "new_ads_found": [
-      "Noon Egypt: https://www.noon.com/egypt-en/playstation-5-disc-version-slim-console-with-controller-uae-version/N70022611V/p/"
-    ]
+    "new_ads_found": []
   },
-  "last_laptop_heartbeat": "2026-12-25T00:28:45Z",
+  "last_laptop_heartbeat": "2026-12-25T01:28:45Z",
   "last_run_source": "laptop",
-  "last_run_timestamp": "2026-12-25T00:28:45Z",
+  "last_run_timestamp": "2026-12-25T01:28:45Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
