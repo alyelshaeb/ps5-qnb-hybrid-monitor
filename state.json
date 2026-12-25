@@ -516,8 +516,8 @@
       "early_stock_alerted_key": null
     },
     "xprs": {
-      "model": "Sony PlayStation 5 Slim Digital Edition - 1 Year Warranty",
-      "edition": "slim_digital_825gb",
+      "model": "Sony PlayStation 5 Slim Standard Edition - 1 Year Warranty",
+      "edition": "slim_disc_1tb",
       "models": {
         "slim_disc_1tb": {
           "model": "Sony PlayStation 5 Slim Standard Edition - 1 Year Warranty",
@@ -525,17 +525,10 @@
           "url": "https://myxprs.com/products/sony-ps5-slim-standard-edition-1-year-warranty",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
-        },
-        "slim_digital_825gb": {
-          "model": "Sony PlayStation 5 Slim Digital Edition - 1 Year Warranty",
-          "price_egp": 50555.0,
-          "url": "https://myxprs.com/products/sony-playstation-5-slim-digital-edition-1year-warranty",
-          "in_stock": true,
-          "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 50555.0,
-      "url": "https://myxprs.com/products/sony-playstation-5-slim-digital-edition-1year-warranty",
+      "price_egp": 58999.0,
+      "url": "https://myxprs.com/products/sony-ps5-slim-standard-edition-1-year-warranty",
       "lowest_seen_price_egp": 50555.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": true,
@@ -1159,7 +1152,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 24,
+    "sharaf_dg": 25,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1169,13 +1162,15 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-25T13:51:39Z",
+  "previous_check_timestamp": "2026-12-25T14:21:18Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "XPRS: price changed from 50,555 EGP to 58,999 EGP"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-25T14:24:11Z",
+    "audited_at_utc": "2026-12-25T14:54:17Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1198,7 +1193,7 @@
   },
   "last_laptop_heartbeat": "2026-12-25T02:28:48Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-25T14:21:18Z",
+  "last_run_timestamp": "2026-12-25T14:51:22Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
