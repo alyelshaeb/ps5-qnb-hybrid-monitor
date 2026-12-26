@@ -107,8 +107,8 @@
       "early_stock_alerted_key": null
     },
     "2b_egypt": {
-      "model": "Sony Playstation 5 Standard Slim  (1 year warranty)",
-      "edition": "slim_disc_1tb",
+      "model": "Sony Playstation 5 Slim Digital Edition 825GB (1 Year Warranty)",
+      "edition": "slim_digital_825gb",
       "models": {
         "slim_disc_1tb": {
           "model": "Sony Playstation 5 Standard Slim  (1 year warranty)",
@@ -116,10 +116,17 @@
           "url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
+        },
+        "slim_digital_825gb": {
+          "model": "Sony Playstation 5 Slim Digital Edition 825GB (1 Year Warranty)",
+          "price_egp": 56999.0,
+          "url": "https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 59999.0,
-      "url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
+      "price_egp": 56999.0,
+      "url": "https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html",
       "lowest_seen_price_egp": 48999.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": true,
@@ -413,7 +420,7 @@
     },
     "elaraby": {
       "model": "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 43499.0,
       "url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
@@ -1168,7 +1175,7 @@
   "consecutive_store_failures": {
     "dubai_phone": 0,
     "vodafone_egypt": 0,
-    "2b_egypt": 2,
+    "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
@@ -1178,12 +1185,12 @@
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
-    "raneen": 2,
+    "raneen": 0,
     "miami_center": 0,
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 5,
+    "sharaf_dg": 6,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1193,39 +1200,40 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-26T04:21:48Z",
+  "previous_check_timestamp": "2026-12-26T04:40:00Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "2B Egypt: price changed from 59,999 EGP to 56,999 EGP"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-26T04:43:50Z",
+    "audited_at_utc": "2026-12-26T04:54:13Z",
     "stores_rechecked": [
+      "2b_egypt",
       "al_sheikh",
       "btech",
       "el_hoda_tel",
       "games2egypt",
       "miami_center",
       "noon_eg",
+      "raneen",
       "shamy_stores",
       "taha_game_shop",
       "xprs"
     ],
-    "corrections_made": [
-      "2B Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)",
-      "Raneen: prevented false flip on blocked/failed fetch (kept IN STOCK)"
-    ],
+    "corrections_made": [],
     "blocked_stores": [
-      "2b_egypt",
       "games_world_eg",
-      "raneen",
       "sharaf_dg"
     ],
-    "new_ads_found": []
+    "new_ads_found": [
+      "2B Egypt: https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html"
+    ]
   },
   "last_laptop_heartbeat": "2026-12-26T01:28:45Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-26T04:40:00Z",
+  "last_run_timestamp": "2026-12-26T04:51:22Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
