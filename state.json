@@ -71,7 +71,9 @@
       "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
       "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
     ],
-    "nbe_dec_2026_18_24m": [],
+    "nbe_dec_2026_18_24m": [
+      "dubai_phone:2026-12-31:12"
+    ],
     "nbe_dec_2026_non_qualifying": [],
     "nbe_news_alerts": [],
     "nbe_page_hashes": {
@@ -162,6 +164,20 @@
           "model": "Sony Playstation 5 Slim Digital Edition 825 GB ,1 Controllers ,White",
           "price_egp": 61999.0,
           "url": "https://btech.com/en/p/ae4544fb-98e6-4a48-9936-81d93d9297d8?offering_id=43f26ce5-9675-4e56-b371-0b14226522b6",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        },
+        "slim_digital_825gb_2c": {
+          "model": "Sony PlayStation 5 Slim (Digital Edition) 825 GB ,2 Controllers ,White",
+          "price_egp": 74999.0,
+          "url": "https://btech.com/en/p/d6fd6905-2060-4166-9e06-342b7db6fe12?offering_id=4a932f62-1860-46d0-903c-e904a5e695dd",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        },
+        "slim_disc_1tb_2c": {
+          "model": "Sony Playstation 5 Slim Disc Edition 1 Terabyte ,2 Controllers ,White",
+          "price_egp": 68990.0,
+          "url": "https://btech.com/en/p/2573c0a0-5aee-4e6f-a2bd-d1e145fa7499?offering_id=86ac7f0b-ee26-4e5c-92d8-8d9e24b1a876",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
@@ -1183,7 +1199,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 18,
+    "sharaf_dg": 19,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1193,13 +1209,15 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-26T10:21:22Z",
+  "previous_check_timestamp": "2026-12-26T10:51:38Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "NBE 12M offer active at Dubai Phone (until Dec 31)"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-26T10:54:46Z",
+    "audited_at_utc": "2026-12-26T11:24:18Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1222,7 +1240,7 @@
   },
   "last_laptop_heartbeat": "2026-12-26T01:28:45Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-26T10:51:38Z",
+  "last_run_timestamp": "2026-12-26T11:21:17Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
