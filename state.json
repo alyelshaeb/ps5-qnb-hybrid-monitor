@@ -1168,7 +1168,7 @@
   "consecutive_store_failures": {
     "dubai_phone": 0,
     "vodafone_egypt": 0,
-    "2b_egypt": 1,
+    "2b_egypt": 2,
     "dream_2000": 0,
     "btech": 0,
     "raya": 0,
@@ -1178,12 +1178,12 @@
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
-    "raneen": 1,
+    "raneen": 2,
     "miami_center": 0,
     "carrefour_eg": 0,
-    "el_hoda_tel": 2,
+    "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 4,
+    "sharaf_dg": 5,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1193,16 +1193,17 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-26T03:51:24Z",
+  "previous_check_timestamp": "2026-12-26T04:21:48Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-26T04:25:44Z",
+    "audited_at_utc": "2026-12-26T04:43:50Z",
     "stores_rechecked": [
       "al_sheikh",
       "btech",
+      "el_hoda_tel",
       "games2egypt",
       "miami_center",
       "noon_eg",
@@ -1212,12 +1213,10 @@
     ],
     "corrections_made": [
       "2B Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)",
-      "Raneen: prevented false flip on blocked/failed fetch (kept IN STOCK)",
-      "El-Hoda Tel: prevented false flip on blocked/failed fetch (kept IN STOCK)"
+      "Raneen: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
       "2b_egypt",
-      "el_hoda_tel",
       "games_world_eg",
       "raneen",
       "sharaf_dg"
@@ -1226,7 +1225,7 @@
   },
   "last_laptop_heartbeat": "2026-12-26T01:28:45Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-26T04:21:48Z",
+  "last_run_timestamp": "2026-12-26T04:40:00Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
