@@ -153,7 +153,7 @@
       "models": {
         "slim_disc_1tb": {
           "model": "Sony Playstation 5 Slim 1 TB ,1 Controllers ,White - with DualSense Wireless Controller",
-          "price_egp": 55410.0,
+          "price_egp": 56800.0,
           "url": "https://btech.com/en/p/sony-playstation-5-slim-1tb-ssd-with-dualsense-wireless-controller-white",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
@@ -319,7 +319,7 @@
     },
     "miami_center": {
       "model": "PlayStation 5 Digital 825GB",
-      "edition": "slim_digital_825gb",
+      "edition": null,
       "models": {},
       "price_egp": 60551.0,
       "url": "https://miamicenters.com/product/playstation-5-digital-825gb/",
@@ -420,7 +420,7 @@
     },
     "elaraby": {
       "model": "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 43499.0,
       "url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
@@ -1190,31 +1190,30 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 0,
+    "sharaf_dg": 1,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
     "ehab_center": 0,
     "shamy_stores": 0,
-    "taha_game_shop": 1,
+    "taha_game_shop": 0,
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-26T00:28:45Z",
+  "previous_check_timestamp": "2026-12-26T01:28:45Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "NBE 18/24M offer ended at Dubai Phone"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-26T01:32:24Z",
+    "audited_at_utc": "2026-12-26T02:58:57Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
       "btech",
       "el_hoda_tel",
       "games2egypt",
+      "miami_center",
       "noon_eg",
       "raneen",
       "shamy_stores",
@@ -1223,13 +1222,14 @@
     ],
     "corrections_made": [],
     "blocked_stores": [
-      "taha_game_shop"
+      "games_world_eg",
+      "sharaf_dg"
     ],
     "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-26T01:28:45Z",
-  "last_run_source": "laptop",
-  "last_run_timestamp": "2026-12-26T01:28:45Z",
+  "last_run_source": "github",
+  "last_run_timestamp": "2026-12-26T02:51:28Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
