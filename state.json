@@ -1181,9 +1181,9 @@
     "raneen": 0,
     "miami_center": 0,
     "carrefour_eg": 0,
-    "el_hoda_tel": 0,
+    "el_hoda_tel": 1,
     "rizkalla": 0,
-    "sharaf_dg": 2,
+    "sharaf_dg": 3,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1193,20 +1193,17 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-26T02:51:28Z",
+  "previous_check_timestamp": "2026-12-26T03:21:15Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "2B Egypt: price changed from 56,999 EGP to 59,999 EGP"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-26T03:23:58Z",
+    "audited_at_utc": "2026-12-26T03:54:55Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
       "btech",
-      "el_hoda_tel",
       "games2egypt",
       "miami_center",
       "noon_eg",
@@ -1215,8 +1212,11 @@
       "taha_game_shop",
       "xprs"
     ],
-    "corrections_made": [],
+    "corrections_made": [
+      "El-Hoda Tel: prevented false flip on blocked/failed fetch (kept IN STOCK)"
+    ],
     "blocked_stores": [
+      "el_hoda_tel",
       "games_world_eg",
       "sharaf_dg"
     ],
@@ -1224,7 +1224,7 @@
   },
   "last_laptop_heartbeat": "2026-12-26T01:28:45Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-26T03:21:15Z",
+  "last_run_timestamp": "2026-12-26T03:51:24Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
