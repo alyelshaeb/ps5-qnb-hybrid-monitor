@@ -37,7 +37,6 @@ BLOCKED_DOMAINS: tuple[str, ...] = ("pigamer.com",)
 
 PRICE_BOUNDS_EGP: dict[str, tuple[float, float]] = {
     "primary": (500.0, 5500.0),
-    "secondary": (300.0, 4500.0),
     "full": (1500.0, 8000.0),
 }
 
@@ -117,10 +116,10 @@ def classify_gta6_variant(
     if PS4_ONLY_RE.search(vt) and not PS5_HINT_RE.search(vt):
         return None
 
+    if SECONDARY_RE.search(vt):
+        return None
     if PRIMARY_RE.search(vt):
         account_type = "primary"
-    elif SECONDARY_RE.search(vt):
-        account_type = "secondary"
     elif FULL_RE.search(vt):
         account_type = "full"
     else:
@@ -353,17 +352,12 @@ def scan_all_stores() -> dict[str, Any]:
         [x for x in all_listings if x["edition"] == "standard" and x["account_type"] == "primary" and x["in_stock"]],
         key=lambda x: (x["price_egp"], x["store_name"]),
     )
-    secondary_std = sorted(
-        [x for x in all_listings if x["edition"] == "standard" and x["account_type"] == "secondary" and x["in_stock"]],
-        key=lambda x: (x["price_egp"], x["store_name"]),
-    )
     full_std = sorted(
         [x for x in all_listings if x["edition"] == "standard" and x["account_type"] == "full" and x["in_stock"]],
         key=lambda x: (x["price_egp"], x["store_name"]),
     )
     return {
         "primary": primary_std,
-        "secondary": secondary_std,
         "full": full_std,
         "all_listings": all_listings,
         "stores_checked": len(STORE_META),
@@ -446,18 +440,9 @@ def format_gta6_message(
     else:
         lines.append("- None in stock right now")
 
-    sec_rows = scan.get("secondary") or []
-    lines.extend(["", "<b>Standard Secondary PS5 (Reference):</b>"])
-    if sec_rows:
-        for row in sec_rows[:3]:
-            link = f'<a href="{html.escape(row["url"], quote=True)}">{html.escape(row["store_name"])}</a>'
-            lines.append(f"- {link}: <b>{row['price_egp']:,} EGP</b>")
-    else:
-        lines.append("- None in stock right now")
-
     lines.extend([
         "",
-        "<i>Facebook reference: GOAT Store Primary 2,350 EGP / Secondary 1,350 EGP (18-mo login warranty).</i>",
+        "<i>Reminder: Add +470 EGP for home internet download unless an Alexandria store installs it in-store. Facebook benchmarks: GOAT Store Primary 2,350 EGP | GameHost Primary 2,400 EGP (2-yr warranty).</i>",
     ])
     return "\n".join(lines)
 
@@ -703,9 +688,7 @@ def main() -> int:
         "last_checked_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "target_primary_max_egp": int(PRIMARY_TARGET_EGP),
         "best_primary": (scan["primary"][0] if scan["primary"] else None),
-        "best_secondary": (scan["secondary"][0] if scan["secondary"] else None),
         "primary_listings": scan["primary"],
-        "secondary_listings": scan["secondary"],
         "full_listings": scan["full"],
         "best_primary_by_store": meta["best_primary_by_store"],
         "overall_best_primary_egp": meta["overall_best_primary_egp"],
@@ -716,9 +699,7 @@ def main() -> int:
     if args.report:
         print(json.dumps({
             "best_primary": new_state["best_primary"],
-            "best_secondary": new_state["best_secondary"],
             "primary_listings": scan["primary"],
-            "secondary_listings": scan["secondary"],
             "full_listings": scan["full"],
         }, indent=2, ensure_ascii=False))
 
@@ -729,7 +710,7 @@ def main() -> int:
     else:
         print(
             f"GTA 6 check finished cleanly: stores={scan['stores_checked']} "
-            f"primary={len(scan['primary'])} secondary={len(scan['secondary'])} alerts={len(alert_reasons)}"
+            f"primary={len(scan['primary'])} alerts={len(alert_reasons)}"
         )
     return 0
 

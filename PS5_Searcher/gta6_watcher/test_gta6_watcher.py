@@ -12,7 +12,7 @@ import gta6_monitor
 
 
 def main() -> None:
-    # 1. Classifier accepts Standard/Ultimate Primary, Secondary (incl. "Secondry" typo), and Full PS5 accounts
+    # 1. Classifier accepts Primary (PS5 / Primary 5) and Full accounts ONLY
     assert gta6_monitor.classify_gta6_variant("GTA 6 PS5 | Grand Theft Auto VI", "Standard / Primary PS5", "https://s7sstore.com/products/grand-theft-auto-vi-ps") == {
         "edition": "standard",
         "account_type": "primary",
@@ -21,17 +21,16 @@ def main() -> None:
         "edition": "standard",
         "account_type": "primary",
     }
-    assert gta6_monitor.classify_gta6_variant("Grand Theft Auto VI (GTA 6) PS", "Standard / Secondry", "https://c4storeeg.com/gta6") == {
-        "edition": "standard",
-        "account_type": "secondary",
-    }
     assert gta6_monitor.classify_gta6_variant("Grand Theft Auto VI", "Ultimate / Full Account", "https://s7sstore.com/gta6") == {
         "edition": "ultimate",
         "account_type": "full",
     }
 
-    # 2. Classifier rejects Xbox, PC, GTA 5, 3D clock, rentals, PS4-only, and blocked scam-warned domains
+    # 2. Classifier strictly rejects Secondary (incl. "Secondry" typo), Xbox, PC, GTA 5, 3D clock, rentals, PS4-only
     bad_cases = (
+        ("Grand Theft Auto VI (GTA 6) PS", "Standard / Secondary", "https://s7sstore.com/gta6"),
+        ("Grand Theft Auto VI (GTA 6) PS", "Standard / Secondry", "https://c4storeeg.com/gta6"),
+        ("Grand Theft Auto VI (GTA 6) PS", "Ultimate / Secondary", "https://s7sstore.com/gta6"),
         ("GTA 6 Xbox Series X|S", "Standard / Home", "https://s7sstore.com/x"),
         ("Grand Theft Auto 6 Clock [3D Printed]", "Black", "https://playpack.store/clock"),
         ("Grand Theft Auto V (GTA 5) PS5", "Primary PS5", "https://s7sstore.com/gta5"),
@@ -48,7 +47,7 @@ def main() -> None:
         "Grand Theft Auto VI", "Primary PS5", "https://pigamer.com/product/grand-theft-auto-vi/"
     ) is None
 
-    # 4. Shopify product .js parser (piasters -> EGP)
+    # 4. Shopify product .js parser (piasters -> EGP; Secondary excluded cleanly)
     sample_shopify = {
         "title": "GTA 6 PS5 | Grand Theft Auto VI – جاتا 6 بلايستيشن 5",
         "variants": [
@@ -61,11 +60,11 @@ def main() -> None:
     sp_rows = gta6_monitor.parse_shopify_product_js(
         sample_shopify, "s7sstore", "https://s7sstore.com/products/grand-theft-auto-vi-ps"
     )
-    assert len(sp_rows) == 4
+    assert len(sp_rows) == 3
     prim_sp = [r for r in sp_rows if r["edition"] == "standard" and r["account_type"] == "primary"][0]
     assert prim_sp["price_egp"] == 2150 and prim_sp["in_stock"] is True
 
-    # 5. WooCommerce HTML data-product_variations parser
+    # 5. WooCommerce HTML data-product_variations parser (Secondary excluded cleanly)
     sample_vars = [
         {"attributes": {"attribute_pa_account": "primary-ps5"}, "display_price": 2500, "is_in_stock": True},
         {"attributes": {"attribute_pa_account": "secondary"}, "display_price": 1500, "is_in_stock": True},
@@ -75,9 +74,9 @@ def main() -> None:
     wc_rows = gta6_monitor.parse_wc_html_variations(
         sample_html, "shikogamestore", "Grand Theft Auto VI (GTA 6) PS5", "https://shikogamestore.com/grand-theft-auto-vi-gta-6/"
     )
-    assert len(wc_rows) == 3
+    assert len(wc_rows) == 2
     assert wc_rows[0]["account_type"] == "primary" and wc_rows[0]["price_egp"] == 2500 and wc_rows[0]["in_stock"] is True
-    assert wc_rows[2]["account_type"] == "full" and wc_rows[2]["in_stock"] is False
+    assert wc_rows[1]["account_type"] == "full" and wc_rows[1]["in_stock"] is False
 
     # 6. Alert engine: strictly under 2,000 EGP target, >=150 EGP drop, and dedup
     baseline_scan = {
@@ -85,25 +84,22 @@ def main() -> None:
             {"store_key": "s7sstore", "store_name": "S7S Store", "trust": "Verified", "price_egp": 2150, "url": "https://s7sstore.com/g"},
             {"store_key": "c4storeeg", "store_name": "C4 Store", "trust": "Alex", "price_egp": 2400, "url": "https://c4storeeg.com/g"},
         ],
-        "secondary": [
-            {"store_key": "c4storeeg", "store_name": "C4 Store", "trust": "Alex", "price_egp": 1400, "url": "https://c4storeeg.com/g"},
-        ],
     }
     a0, m0 = gta6_monitor.evaluate_alerts(baseline_scan, {})
     assert a0 == [], f"2,150 should NOT alert on first run: {a0}"
 
-    exact_2000 = {"primary": [{"store_key": "s7sstore", "store_name": "S7S Store", "trust": "Verified", "price_egp": 2000, "url": "https://s7sstore.com/g"}], "secondary": []}
+    exact_2000 = {"primary": [{"store_key": "s7sstore", "store_name": "S7S Store", "trust": "Verified", "price_egp": 2000, "url": "https://s7sstore.com/g"}]}
     a_2000, m_2000 = gta6_monitor.evaluate_alerts(exact_2000, m0)
     assert len(a_2000) == 1 and "PRIMARY PRICE DROP" in a_2000[0] and "TARGET HIT" not in a_2000[0], f"2,000 is drop only, not <2K target: {a_2000}"
 
-    hit_1999 = {"primary": [{"store_key": "s7sstore", "store_name": "S7S Store", "trust": "Verified", "price_egp": 1999, "url": "https://s7sstore.com/g"}], "secondary": []}
+    hit_1999 = {"primary": [{"store_key": "s7sstore", "store_name": "S7S Store", "trust": "Verified", "price_egp": 1999, "url": "https://s7sstore.com/g"}]}
     a_hit, m_hit = gta6_monitor.evaluate_alerts(hit_1999, m_2000)
     assert len(a_hit) == 1 and "TARGET HIT (<2K PRIMARY)" in a_hit[0]
     a_dup, _ = gta6_monitor.evaluate_alerts(hit_1999, m_hit)
     assert a_dup == [], "Should not repeat already-alerted target hit price"
 
     msg = gta6_monitor.format_gta6_message(hit_1999, alert_reasons=a_hit)
-    assert "under 2,000 EGP" in msg and "1,999 EGP" in msg
+    assert "Standard Primary PS5" in msg and "+470 EGP" in msg and "1,999 EGP" in msg and "Secondary" not in msg
 
     # 7. Atomic state write
     orig_state = gta6_monitor.STATE_FILE
