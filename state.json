@@ -1230,7 +1230,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 25,
+    "sharaf_dg": 26,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1240,15 +1240,13 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-27T10:21:20Z",
+  "previous_check_timestamp": "2026-12-27T10:51:16Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "Al Sheikh Stores: price changed from 51,000 EGP to 49,000 EGP"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-27T10:54:22Z",
+    "audited_at_utc": "2026-12-27T11:24:41Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1264,14 +1262,16 @@
     ],
     "corrections_made": [],
     "blocked_stores": [
+      "amazon_eg",
       "games_world_eg",
+      "noon_eg",
       "sharaf_dg"
     ],
     "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-26T22:28:49Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-27T10:51:16Z",
+  "last_run_timestamp": "2026-12-27T11:21:33Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
