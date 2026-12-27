@@ -196,11 +196,11 @@
       "early_stock_alerted_key": null
     },
     "amazon_eg": {
-      "model": "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty",
+      "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
       "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 54000.0,
-      "url": "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvxWMfeq1ALE0uD1L5c4i-eQ.iv9Woxh90fykoM2g7_25I6ea5Q6HvjzT4W8Ud7rCe_k&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1798350752&sr=8-2",
+      "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
       "lowest_seen_price_egp": 45300.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": false,
@@ -1217,7 +1217,7 @@
     "vodafone_egypt": 0,
     "2b_egypt": 0,
     "dream_2000": 0,
-    "btech": 0,
+    "btech": 1,
     "raya": 0,
     "amazon_eg": 0,
     "noon_eg": 0,
@@ -1230,7 +1230,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 15,
+    "sharaf_dg": 16,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1240,19 +1240,16 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-27T05:51:23Z",
+  "previous_check_timestamp": "2026-12-27T06:21:15Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "NBE 18/24M offer ended at Dubai Phone"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-27T06:24:16Z",
+    "audited_at_utc": "2026-12-27T06:54:41Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
-      "btech",
       "el_hoda_tel",
       "games2egypt",
       "miami_center",
@@ -1262,9 +1259,11 @@
       "taha_game_shop",
       "xprs"
     ],
-    "corrections_made": [],
+    "corrections_made": [
+      "B.TECH: prevented false flip on blocked/failed fetch (kept IN STOCK)"
+    ],
     "blocked_stores": [
-      "amazon_eg",
+      "btech",
       "games_world_eg",
       "sharaf_dg"
     ],
@@ -1272,7 +1271,7 @@
   },
   "last_laptop_heartbeat": "2026-12-26T22:28:49Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-27T06:21:15Z",
+  "last_run_timestamp": "2026-12-27T06:51:27Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
