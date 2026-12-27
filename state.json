@@ -1249,13 +1249,13 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-27T19:28:46Z",
+  "previous_check_timestamp": "2026-12-27T20:28:47Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-27T20:33:21Z",
+    "audited_at_utc": "2026-12-27T21:32:47Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1272,9 +1272,9 @@
     "blocked_stores": [],
     "new_ads_found": []
   },
-  "last_laptop_heartbeat": "2026-12-27T20:28:47Z",
+  "last_laptop_heartbeat": "2026-12-27T21:28:46Z",
   "last_run_source": "laptop",
-  "last_run_timestamp": "2026-12-27T20:28:47Z",
+  "last_run_timestamp": "2026-12-27T21:28:46Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
