@@ -1911,7 +1911,7 @@ def send_meta_whatsapp_alert(message: str, timeout: int = 15) -> bool:
             "type": "text",
             "text": {
                 "preview_url": False,
-                "body": html_to_whatsapp_text(message, max_len=1100),
+                "body": html_to_whatsapp_text(message, max_len=3500),
             },
         }
         fb_resp = requests.post(endpoint, headers=headers, json=fallback_payload, timeout=timeout)
@@ -1953,6 +1953,15 @@ def send_whatsapp_alert(message: str, timeout: int = 15) -> bool:
     except requests.RequestException as exc:
         print(f"[WARN] WhatsApp alert failed: {_sanitize_exception_text(exc)}")
         return False
+
+
+def send_update_notification(html_msg: str) -> bool:
+    """Route automatic updates to WhatsApp when configured, falling back to Telegram only on failure."""
+    if is_whatsapp_configured():
+        if send_whatsapp_alert(html_msg):
+            return True
+        print("[WARN] WhatsApp update delivery failed; falling back to Telegram.")
+    return send_telegram_message(html_msg)
 
 
 def sanitize_sip_display_name(name: str) -> str:
@@ -7601,7 +7610,7 @@ def maybe_send_daily_checkin(
         return
 
     msg = build_daily_checkin_message(state, now)
-    if send_telegram_message(msg):
+    if send_update_notification(msg):
         state["last_daily_ping_date"] = cairo_today
         print("[INFO] Sent daily 9:00 AM Cairo check-in message (V2).")
 
@@ -7729,9 +7738,9 @@ def run_health_watchdog(state: dict[str, Any], stores: dict[str, dict[str, Any]]
 
     if warnings and state.get("last_health_alert_date") != cairo_today:
         msg = "<b>PS5 Watcher Health Heads-Up</b>\n" + "\n".join(warnings)
-        if send_telegram_message(msg):
+        if send_update_notification(msg):
             state["last_health_alert_date"] = cairo_today
-            print("[WARN] Sent health watchdog alert to Telegram.")
+            print("[WARN] Sent health watchdog alert.")
 
 
 def main() -> int:
@@ -7750,6 +7759,7 @@ def main() -> int:
     parser.add_argument("--notify-status", action="store_true", help="Send a fresh status summary to Telegram after checking")
     parser.add_argument("--test-telegram", action="store_true", help="Send a Telegram connection test ping")
     parser.add_argument("--test-whatsapp", action="store_true", help="Send a WhatsApp connection test ping via CallMeBot")
+    parser.add_argument("--send-update", action="store_true", help="Read an HTML update from stdin and deliver via WhatsApp (Telegram fallback)")
     parser.add_argument("--test-call", action="store_true", help="Place a live test call to the user's iPhone via Linphone")
     parser.add_argument("--talk", action="store_true", help="Call the user's iPhone for a live two-way Jarvis conversation")
     parser.add_argument("--morning-briefing", action="store_true", help="Place a live morning briefing call to Sir")
@@ -7759,12 +7769,19 @@ def main() -> int:
         ok = send_telegram_message("<b>PS5 Monitor Connected!</b>\nYour Telegram alert channel is ready.")
         return 0 if ok else 1
 
+    if args.send_update:
+        stdin_msg = sys.stdin.read().strip()
+        if not stdin_msg:
+            return 1
+        ok = send_update_notification(stdin_msg)
+        return 0 if ok else 1
+
     if args.test_whatsapp:
         if not is_whatsapp_configured():
             print("[WARN] WhatsApp credentials missing (set META_WA_* or WHATSAPP_*); WhatsApp test not sent.")
             return 1
         ok = send_whatsapp_alert(
-            "<b>PS5 Monitor Connected!</b>\nYour WhatsApp urgent alert mirror is ready alongside Telegram."
+            "<b>PS5 Monitor Connected!</b>\nAll automatic PS5 deals, price drops, daily check-ins, and storage updates now go straight to WhatsApp. Telegram stays your command center."
         )
         return 0 if ok else 1
 
@@ -8538,9 +8555,6 @@ def main() -> int:
         today_cairo,
         ignore_cloud_blocked=(not args.local),
     )
-    # Snapshot urgent alerts BEFORE store website hiccup warnings so WhatsApp stays quiet on transient failures.
-    whatsapp_urgent_messages: list[str] = [pa["caption"] for pa in photo_alerts_to_send] + list(alerts_to_send)
-
     if store_failure_warnings:
         alerts_to_send.append(
             "<b>Store Website Check Warning</b>\n"
@@ -8548,12 +8562,28 @@ def main() -> int:
             + "\nI'll keep retrying automatically and keeping the last confirmed status safe until it loads normally again."
         )
 
+    wa_active = is_whatsapp_configured()
     photo_sent_any = False
+    failed_photo_alerts: list[dict[str, str]] = []
     if photo_alerts_to_send:
+        if wa_active:
+            for idx, pa in enumerate(photo_alerts_to_send):
+                if idx > 0:
+                    time.sleep(1.5)
+                if send_whatsapp_alert(pa["caption"]):
+                    photo_sent_any = True
+                else:
+                    failed_photo_alerts.append(pa)
+            if failed_photo_alerts:
+                print(f"[WARN] {len(failed_photo_alerts)} photo alert(s) failed on WhatsApp; falling back to Telegram.")
+        else:
+            failed_photo_alerts = list(photo_alerts_to_send)
+
+    if failed_photo_alerts:
         shot_browser = BrowserFetcher()
         try:
             with tempfile.TemporaryDirectory() as tmp_dir:
-                for idx, pa in enumerate(photo_alerts_to_send):
+                for idx, pa in enumerate(failed_photo_alerts):
                     shot_path = Path(tmp_dir) / f"proof_{idx}_{pa['store_key']}.png"
                     slow = bool(TARGET_STORES.get(pa["store_key"], {}).get("slow_site"))
                     captured = bool(pa["url"]) and shot_browser.capture_screenshot(pa["url"], shot_path, slow_site=slow)
@@ -8566,28 +8596,41 @@ def main() -> int:
             shot_browser.close()
 
     if alerts_to_send:
-        combined = "\n\n---\n\n".join(alerts_to_send)
-        sent = send_telegram_message(combined)
-        if real_deal_alerted:
-            state["pending_github_alert"] = True
-            state["last_github_alert_summary"] = "; ".join(alert_summaries)
-        print(f"[ALERT] Triggered {len(alerts_to_send)} alert(s) (telegram_sent={sent}).")
+        if wa_active:
+            wa_text_sent = 0
+            failed_text_alerts: list[str] = []
+            for idx, alert_msg in enumerate(alerts_to_send):
+                if idx > 0 or photo_alerts_to_send:
+                    time.sleep(1.5)
+                if send_whatsapp_alert(alert_msg):
+                    wa_text_sent += 1
+                else:
+                    failed_text_alerts.append(alert_msg)
+            tg_fallback_sent = False
+            if failed_text_alerts:
+                print(f"[WARN] {len(failed_text_alerts)} alert(s) failed on WhatsApp; falling back to Telegram.")
+                tg_fallback_sent = send_telegram_message("\n\n---\n\n".join(failed_text_alerts))
+            if real_deal_alerted:
+                state["pending_github_alert"] = True
+                state["last_github_alert_summary"] = "; ".join(alert_summaries)
+            print(
+                f"[ALERT] Triggered {len(alerts_to_send)} alert(s) "
+                f"(whatsapp_sent={wa_text_sent}/{len(alerts_to_send)}, telegram_fallback={tg_fallback_sent})."
+            )
+        else:
+            combined = "\n\n---\n\n".join(alerts_to_send)
+            sent = send_telegram_message(combined)
+            if real_deal_alerted:
+                state["pending_github_alert"] = True
+                state["last_github_alert_summary"] = "; ".join(alert_summaries)
+            print(f"[ALERT] Triggered {len(alerts_to_send)} alert(s) (telegram_sent={sent}).")
     elif photo_alerts_to_send:
         if real_deal_alerted:
             state["pending_github_alert"] = True
             state["last_github_alert_summary"] = "; ".join(alert_summaries)
-        print(f"[ALERT] Triggered {len(photo_alerts_to_send)} photo alert(s) (telegram_sent={photo_sent_any}).")
+        print(f"[ALERT] Triggered {len(photo_alerts_to_send)} photo alert(s) (delivered={photo_sent_any}).")
     else:
         print("[INFO] No new qualifying PS5 Slim Disc 1TB stock or December QNB Triple Zero offers found.")
-
-    if whatsapp_urgent_messages and is_whatsapp_configured():
-        wa_sent = 0
-        for idx, wa_msg in enumerate(whatsapp_urgent_messages):
-            if idx > 0:
-                time.sleep(1.5)
-            if send_whatsapp_alert(wa_msg):
-                wa_sent += 1
-        print(f"[INFO] Mirrored {wa_sent}/{len(whatsapp_urgent_messages)} urgent alert(s) to WhatsApp.")
 
     if perfect_deal_call_items:
         if is_call_alerts_muted(state, now):

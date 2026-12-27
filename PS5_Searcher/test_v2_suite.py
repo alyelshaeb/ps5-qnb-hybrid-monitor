@@ -1913,7 +1913,38 @@ def main() -> None:
             if saved_all_45[k] is not None:
                 monitor.os.environ[k] = saved_all_45[k]
     print("[PASS] Case 45: Official Meta WhatsApp payload, Error 132018 sanitizer & token redaction")
-    print("ALL 45 V4.7 VERIFICATION CASES PASSED.")
+
+    # Case 46: WhatsApp-first automatic update routing with Telegram safety fallback only on failure
+    orig_is_wa_46 = monitor.is_whatsapp_configured
+    orig_send_wa_46 = monitor.send_whatsapp_alert
+    orig_send_tg_46 = monitor.send_telegram_message
+    calls_46: list[str] = []
+    try:
+        # 1. WhatsApp configured & succeeds -> Telegram is NOT called
+        calls_46.clear()
+        monitor.is_whatsapp_configured = lambda: True
+        monitor.send_whatsapp_alert = lambda msg, timeout=15: (calls_46.append("wa_ok") or True)
+        monitor.send_telegram_message = lambda msg, with_buttons=False: (calls_46.append("tg") or True)
+        assert monitor.send_update_notification("<b>Update</b>") is True
+        assert calls_46 == ["wa_ok"], f"Unexpected calls: {calls_46}"
+
+        # 2. WhatsApp configured & fails -> falls back to Telegram
+        calls_46.clear()
+        monitor.send_whatsapp_alert = lambda msg, timeout=15: (calls_46.append("wa_fail") or False)
+        assert monitor.send_update_notification("<b>Update</b>") is True
+        assert calls_46 == ["wa_fail", "tg"], f"Unexpected calls: {calls_46}"
+
+        # 3. WhatsApp not configured -> goes straight to Telegram
+        calls_46.clear()
+        monitor.is_whatsapp_configured = lambda: False
+        assert monitor.send_update_notification("<b>Update</b>") is True
+        assert calls_46 == ["tg"], f"Unexpected calls: {calls_46}"
+    finally:
+        monitor.is_whatsapp_configured = orig_is_wa_46
+        monitor.send_whatsapp_alert = orig_send_wa_46
+        monitor.send_telegram_message = orig_send_tg_46
+    print("[PASS] Case 46: WhatsApp-first update routing with Telegram fallback only on failure")
+    print("ALL 46 V4.7 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

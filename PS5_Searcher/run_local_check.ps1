@@ -382,6 +382,27 @@ function Send-TelegramDirect {
     }
 }
 
+function Send-UpdateDirect {
+    param([string]$MessageHtml)
+    $pyExe = Join-Path $RepoRoot ".venv\Scripts\python.exe"
+    $monPy = Join-Path $SearcherDir "monitor.py"
+    if ((Test-Path $pyExe) -and (Test-Path $monPy)) {
+        $prevOutEnc = $OutputEncoding
+        try {
+            $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+            $MessageHtml | & $pyExe -u $monPy --send-update 2>&1 | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+                return $true
+            }
+        } catch {
+            Write-Log "WARNING: WhatsApp update helper failed, falling back to Telegram: $_"
+        } finally {
+            $OutputEncoding = $prevOutEnc
+        }
+    }
+    return (Send-TelegramDirect $MessageHtml)
+}
+
 function Update-LocalHealth {
     param(
         [bool]$Succeeded,
@@ -399,7 +420,7 @@ function Update-LocalHealth {
     } else {
         $failures += 1
         if ($failures -eq 2 -or ($failures -ge 6 -and ($failures % 6 -eq 0))) {
-            $null = Send-TelegramDirect "<b>PS5 Watcher Health Alert</b>`nYour laptop check ran into an issue $failures times in a row ($Reason). The online backup will still cover for you when needed."
+            $null = Send-UpdateDirect "<b>PS5 Watcher Health Alert</b>`nYour laptop check ran into an issue $failures times in a row ($Reason). The online backup will still cover for you when needed."
         }
     }
     @{
@@ -782,9 +803,9 @@ function Send-DailyCheckInIfDue {
 
     $msg = "<b>Good Morning — Daily 9:00 AM Check-In</b>`n`n" + (Format-V2FullStatusHtml -StateObj $StateObj -TodayCairo $cairoToday)
 
-    if (Send-TelegramDirect $msg) {
+    if (Send-UpdateDirect $msg) {
         $StateObj | Add-Member -NotePropertyName "last_daily_ping_date" -NotePropertyValue $cairoToday -Force
-        Write-Log "Sent daily 9:00 AM Cairo check-in message to Telegram."
+        Write-Log "Sent daily 9:00 AM Cairo check-in message."
         return $true
     }
     return $false

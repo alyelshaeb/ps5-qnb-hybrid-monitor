@@ -710,7 +710,7 @@ def send_meta_whatsapp_alert(message: str, timeout: int = 15) -> bool:
             "messaging_product": "whatsapp",
             "to": to_phone,
             "type": "text",
-            "text": {"preview_url": False, "body": html_to_whatsapp_text(message, max_len=1100)},
+            "text": {"preview_url": False, "body": html_to_whatsapp_text(message, max_len=3500)},
         }
         fb_resp = requests.post(endpoint, headers=headers, json=fb_payload, timeout=timeout)
         return bool(fb_resp.ok and (fb_resp.json().get("messages") if fb_resp.content else None))
@@ -740,6 +740,23 @@ def send_whatsapp_alert(message: str, timeout: int = 15) -> bool:
         return True
     except Exception:
         return False
+
+
+def is_whatsapp_configured() -> bool:
+    """Return True when either Meta official WhatsApp or CallMeBot WhatsApp is configured."""
+    meta_cfg = _read_env_meta_whatsapp()
+    if meta_cfg["META_WA_TOKEN"] and meta_cfg["META_WA_PHONE_NUMBER_ID"] and normalize_whatsapp_phone(meta_cfg["META_WA_TO"]):
+        return True
+    phone, apikey = _read_env_whatsapp()
+    return bool(normalize_whatsapp_phone(phone) and apikey)
+
+
+def send_update_notification(message_html: str) -> bool:
+    """Route automatic SSD updates to WhatsApp first, falling back to Telegram only on failure."""
+    if is_whatsapp_configured():
+        if send_whatsapp_alert(message_html):
+            return True
+    return send_telegram_html(message_html)
 
 
 def send_telegram_html(message_html: str) -> bool:
@@ -796,12 +813,8 @@ def main() -> int:
 
     if args.send_report or (args.notify and alert_reasons):
         msg_html = format_ssd_telegram_message(verified, alert_reasons=alert_reasons if args.notify else None)
-        sent = send_telegram_html(msg_html)
-        if args.notify and alert_reasons:
-            wa_sent = send_whatsapp_alert(msg_html)
-            print(f"Telegram notification sent={sent} whatsapp_sent={wa_sent} reasons={alert_reasons}")
-        else:
-            print(f"Telegram notification sent={sent} reasons={alert_reasons}")
+        delivered = send_update_notification(msg_html)
+        print(f"Update notification sent={delivered} reasons={alert_reasons}")
     else:
         print(f"SSD check finished cleanly: 1TB={len(verified['1TB'])} verified, 2TB={len(verified['2TB'])} verified, alerts={len(alert_reasons)}")
     return 0

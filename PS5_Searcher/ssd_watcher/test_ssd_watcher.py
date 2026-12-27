@@ -204,12 +204,33 @@ def main() -> None:
             mpayload = ssd_monitor.build_meta_whatsapp_payload("+20 10 18086518", "<b>SSD Steal</b>\n8,400 EGP")
             assert mpayload["messaging_product"] == "whatsapp" and mpayload["to"] == "201018086518"
             assert mpayload["template"]["components"][0]["parameters"][0]["text"] == "SSD Steal"
+            # 9. WhatsApp-first update routing with Telegram fallback only on failure
+            orig_ssd_is_wa = ssd_monitor.is_whatsapp_configured
+            orig_ssd_wa = ssd_monitor.send_whatsapp_alert
+            orig_ssd_tg = ssd_monitor.send_telegram_html
+            ssd_calls: list[str] = []
+            try:
+                ssd_calls.clear()
+                ssd_monitor.is_whatsapp_configured = lambda: True
+                ssd_monitor.send_whatsapp_alert = lambda msg, timeout=15: (ssd_calls.append("wa_ok") or True)
+                ssd_monitor.send_telegram_html = lambda msg: (ssd_calls.append("tg") or True)
+                assert ssd_monitor.send_update_notification("<b>SSD</b>") is True
+                assert ssd_calls == ["wa_ok"]
+
+                ssd_calls.clear()
+                ssd_monitor.send_whatsapp_alert = lambda msg, timeout=15: (ssd_calls.append("wa_fail") or False)
+                assert ssd_monitor.send_update_notification("<b>SSD</b>") is True
+                assert ssd_calls == ["wa_fail", "tg"]
+            finally:
+                ssd_monitor.is_whatsapp_configured = orig_ssd_is_wa
+                ssd_monitor.send_whatsapp_alert = orig_ssd_wa
+                ssd_monitor.send_telegram_html = orig_ssd_tg
         finally:
             ssd_monitor.os.replace = orig_replace
             ssd_monitor.STATE_FILE = orig_state_file
             ssd_monitor.ENV_FILE = orig_env_file
 
-    print("ALL 8 SSD CASH WATCHER TESTS PASSED.")
+    print("ALL 9 SSD CASH WATCHER TESTS PASSED.")
 
 
 if __name__ == "__main__":
