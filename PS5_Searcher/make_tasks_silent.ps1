@@ -7,6 +7,7 @@ $RepoRoot = Split-Path -Parent $SearcherDir
 $JarvisDir = Join-Path $RepoRoot "Jarvis_System"
 $VbsPath = Join-Path $RepoRoot "run_silent.vbs"
 $SsdDir = Join-Path $SearcherDir "ssd_watcher"
+$GtaDir = Join-Path $SearcherDir "gta6_watcher"
 
 if (-not (Test-Path $VbsPath)) {
     throw "Could not find run_silent.vbs at: $VbsPath"
@@ -32,6 +33,11 @@ $tasks = @(
         Name    = "PS5_SSD_Cash_Watcher"
         Arg     = "//B //Nologo `"$VbsPath`" `"$(Join-Path $SsdDir 'run_ssd_check.ps1')`""
         WorkDir = $SsdDir
+    },
+    @{
+        Name    = "PS5_GTA6_Watcher"
+        Arg     = "//B //Nologo `"$VbsPath`" `"$(Join-Path $GtaDir 'run_gta6_check.ps1')`""
+        WorkDir = $GtaDir
     },
     @{
         Name    = "PS5_Jarvis_Inbound_Listener"
@@ -70,4 +76,4 @@ if ($failures.Count -gt 0) {
     exit 1
 }
 
-Write-Output "All 5 background schedules are updated and hidden."
+Write-Output "All 6 background schedules are updated and hidden."

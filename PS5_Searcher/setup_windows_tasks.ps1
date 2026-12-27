@@ -10,9 +10,11 @@ $LocalCheckPath = Join-Path $SearcherDir "run_local_check.ps1"
 $RetryPath = Join-Path $SearcherDir "retry_if_interrupted.ps1"
 $SsdDir = Join-Path $SearcherDir "ssd_watcher"
 $SsdCheckPath = Join-Path $SsdDir "run_ssd_check.ps1"
+$GtaDir = Join-Path $SearcherDir "gta6_watcher"
+$GtaCheckPath = Join-Path $GtaDir "run_gta6_check.ps1"
 $InboundPath = Join-Path $JarvisDir "jarvis_inbound_listener.ps1"
 
-foreach ($req in @($VbsPath, $LocalCheckPath, $RetryPath, $SsdCheckPath, $InboundPath)) {
+foreach ($req in @($VbsPath, $LocalCheckPath, $RetryPath, $SsdCheckPath, $GtaCheckPath, $InboundPath)) {
     if (-not (Test-Path $req)) {
         throw "Required monitor script missing: $req"
     }
@@ -101,7 +103,21 @@ Register-ScheduledTask `
     -Description "Runs daily PS5 internal NVMe SSD cash watcher." `
     -Force | Out-Null
 
-# 5. PS5_Jarvis_Inbound_Listener: Logon + 10-minute watchdog, preserving Disabled state
+# 5. PS5_GTA6_Watcher: Every 4 hours silently in gta6_watcher working directory
+$GtaAction = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "//B //Nologo `"$VbsPath`" `"$GtaCheckPath`"" -WorkingDirectory $GtaDir
+$GtaTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Hours 4)
+$GtaSettings = New-ScheduledTaskSettingsSet -RunOnlyIfNetworkAvailable -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -Hidden
+
+Register-ScheduledTask `
+    -TaskName "PS5_GTA6_Watcher" `
+    -Action $GtaAction `
+    -Trigger $GtaTrigger `
+    -Principal $Principal `
+    -Settings $GtaSettings `
+    -Description "Checks trusted Egypt digital stores every 4 hours for GTA 6 PS5 Standard Primary under 2,000 EGP." `
+    -Force | Out-Null
+
+# 6. PS5_Jarvis_Inbound_Listener: Logon + 10-minute watchdog, preserving Disabled state
 $InboundAction = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "//B //Nologo `"$VbsPath`" `"$InboundPath`"" -WorkingDirectory $RepoRoot
 $InboundLogonTrigger = New-ScheduledTaskTrigger -AtLogOn -User $CurrentUser
 $InboundRepeatTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 10)
@@ -129,6 +145,6 @@ try {
     }
 } catch {}
 
-Write-Output "Registered all 5 PS5_* scheduled tasks under: $RepoRoot"
+Write-Output "Registered all 6 PS5_* scheduled tasks under: $RepoRoot"
 Get-ScheduledTask -TaskName "PS5_*" | Select-Object TaskName, State | Format-Table -AutoSize
 Get-ScheduledTask -TaskName "PS5_*" | Get-ScheduledTaskInfo | Select-Object TaskName, NextRunTime, LastRunTime, LastTaskResult | Format-Table -AutoSize
