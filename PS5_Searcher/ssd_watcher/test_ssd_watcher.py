@@ -153,8 +153,17 @@ def main() -> None:
 
             # 7. Optional WhatsApp CallMeBot alert mirroring helpers & safe no-op when unconfigured
             import os as _os
-            orig_wa_phone = _os.environ.pop("WHATSAPP_PHONE", None)
-            orig_wa_key = _os.environ.pop("WHATSAPP_APIKEY", None)
+            wa_env_keys = (
+                "WHATSAPP_PHONE",
+                "WHATSAPP_APIKEY",
+                "META_WA_TOKEN",
+                "META_WA_PHONE_NUMBER_ID",
+                "META_WA_TO",
+                "META_WA_TEMPLATE",
+                "META_WA_TEMPLATE_LANG",
+                "META_WA_API_VERSION",
+            )
+            saved_wa_env = {k: _os.environ.pop(k, None) for k in wa_env_keys}
             try:
                 assert ssd_monitor._read_env_whatsapp() == ("", "")
                 assert ssd_monitor.send_whatsapp_alert("<b>SSD Steal</b>") is False
@@ -164,11 +173,23 @@ def main() -> None:
                 )
                 wp, wk = ssd_monitor._read_env_whatsapp()
                 assert wp == "+20 100-555-1234" and wk == "wa_key_456"
+
+                # 8. Official Meta WhatsApp Cloud API config & template parameter sanitization
+                ssd_monitor.ENV_FILE.write_text(
+                    'META_WA_TOKEN="EAAtesttoken123456789012345"\n'
+                    'META_WA_PHONE_NUMBER_ID="1619025957961099"\n'
+                    'META_WA_TO="+20 10 18086518"\n'
+                    'META_WA_TEMPLATE="ps5_watcher_alert"\n',
+                    encoding="utf-8",
+                )
+                mcfg = ssd_monitor._read_env_meta_whatsapp()
+                assert mcfg["META_WA_PHONE_NUMBER_ID"] == "1619025957961099"
+                assert mcfg["META_WA_TEMPLATE"] == "ps5_watcher_alert"
+                assert mcfg["META_WA_TEMPLATE_LANG"] == "en_US"
             finally:
-                if orig_wa_phone is not None:
-                    _os.environ["WHATSAPP_PHONE"] = orig_wa_phone
-                if orig_wa_key is not None:
-                    _os.environ["WHATSAPP_APIKEY"] = orig_wa_key
+                for k, v in saved_wa_env.items():
+                    if v is not None:
+                        _os.environ[k] = v
 
             wa_txt = ssd_monitor.html_to_whatsapp_text(
                 '<b>SSD</b> <i>Steal</i> &amp; <a href="https://example.com/ssd">Buy Now</a>'
@@ -177,12 +198,18 @@ def main() -> None:
             wa_url = ssd_monitor.build_whatsapp_callmebot_url("+20 100-555-1234", "wa_key_456", "<b>Deal</b>")
             assert wa_url.startswith("https://api.callmebot.com/whatsapp.php?")
             assert "phone=201005551234" in wa_url and "apikey=wa_key_456" in wa_url
+
+            mh, md = ssd_monitor.format_meta_wa_template_params("<b>SSD Steal</b>\nStore: Maximum\t\tPrice:    8,400 EGP")
+            assert "\n" not in mh and "\n" not in md and "\t" not in md and "    " not in md
+            mpayload = ssd_monitor.build_meta_whatsapp_payload("+20 10 18086518", "<b>SSD Steal</b>\n8,400 EGP")
+            assert mpayload["messaging_product"] == "whatsapp" and mpayload["to"] == "201018086518"
+            assert mpayload["template"]["components"][0]["parameters"][0]["text"] == "SSD Steal"
         finally:
             ssd_monitor.os.replace = orig_replace
             ssd_monitor.STATE_FILE = orig_state_file
             ssd_monitor.ENV_FILE = orig_env_file
 
-    print("ALL 7 SSD CASH WATCHER TESTS PASSED.")
+    print("ALL 8 SSD CASH WATCHER TESTS PASSED.")
 
 
 if __name__ == "__main__":

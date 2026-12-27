@@ -604,8 +604,125 @@ def build_whatsapp_callmebot_url(phone: str, apikey: str, message: str, max_len:
     return f"https://api.callmebot.com/whatsapp.php?{query}"
 
 
+def _read_env_meta_whatsapp() -> dict[str, str]:
+    keys = (
+        "META_WA_TOKEN",
+        "META_WA_PHONE_NUMBER_ID",
+        "META_WA_TO",
+        "META_WA_TEMPLATE",
+        "META_WA_TEMPLATE_LANG",
+        "META_WA_API_VERSION",
+    )
+    vals = {k: os.environ.get(k, "").strip() for k in keys}
+    if ENV_FILE.exists():
+        for raw_line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            if k in vals and not vals[k]:
+                vals[k] = v.strip().strip('"').strip("'")
+    vals["META_WA_TEMPLATE"] = vals["META_WA_TEMPLATE"] or "ps5_watcher_alert"
+    vals["META_WA_TEMPLATE_LANG"] = vals["META_WA_TEMPLATE_LANG"] or "en_US"
+    vals["META_WA_API_VERSION"] = vals["META_WA_API_VERSION"] or "v22.0"
+    return vals
+
+
+def format_meta_wa_template_params(
+    html_msg: str,
+    max_headline: int = 120,
+    max_details: int = 900,
+) -> tuple[str, str]:
+    """Extract sanitized single-line (headline, details) parameters for Meta WhatsApp templates."""
+    plain = html_to_whatsapp_text(html_msg, max_len=1500)
+    raw_lines = [line.strip() for line in plain.splitlines() if line.strip()]
+    if not raw_lines:
+        return "Urgent Storage Update", "Check your Telegram app for details."
+
+    def _clean_param(val: str) -> str:
+        return re.sub(r"\s+", " ", str(val or "")).strip()
+
+    headline = _clean_param(raw_lines[0].replace("*", "").replace("_", "")) or "Urgent Storage Update"
+    if len(headline) > max_headline:
+        headline = headline[: max_headline - 3].rstrip() + "..."
+    details = _clean_param(" | ".join(raw_lines[1:])) if len(raw_lines) > 1 else headline
+    if not details:
+        details = headline
+    suffix = " ... (Full details on Telegram)"
+    if max_details > len(suffix) and len(details) > max_details:
+        details = details[: max_details - len(suffix)].rstrip() + suffix
+    elif len(details) > max_details:
+        details = details[:max_details].rstrip()
+    return headline, details
+
+
+def build_meta_whatsapp_payload(
+    to_phone: str,
+    message: str,
+    template_name: str = "ps5_watcher_alert",
+    template_lang: str = "en_US",
+) -> dict[str, Any]:
+    """Build an official Meta WhatsApp Cloud API template message payload."""
+    headline, details = format_meta_wa_template_params(message)
+    return {
+        "messaging_product": "whatsapp",
+        "to": normalize_whatsapp_phone(to_phone),
+        "type": "template",
+        "template": {
+            "name": (template_name or "ps5_watcher_alert").strip() or "ps5_watcher_alert",
+            "language": {"code": (template_lang or "en_US").strip() or "en_US"},
+            "components": [
+                {
+                    "type": "body",
+                    "parameters": [
+                        {"type": "text", "text": headline},
+                        {"type": "text", "text": details},
+                    ],
+                }
+            ],
+        },
+    }
+
+
+def send_meta_whatsapp_alert(message: str, timeout: int = 15) -> bool:
+    """Mirror an urgent SSD alert via official Meta WhatsApp Cloud API."""
+    cfg = _read_env_meta_whatsapp()
+    token = cfg["META_WA_TOKEN"]
+    phone_id = cfg["META_WA_PHONE_NUMBER_ID"]
+    to_phone = normalize_whatsapp_phone(cfg["META_WA_TO"])
+    if not token or not phone_id or not to_phone or not (message or "").strip():
+        return False
+
+    endpoint = f"https://graph.facebook.com/{cfg['META_WA_API_VERSION']}/{phone_id}/messages"
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    payload = build_meta_whatsapp_payload(
+        to_phone=to_phone,
+        message=message,
+        template_name=cfg["META_WA_TEMPLATE"],
+        template_lang=cfg["META_WA_TEMPLATE_LANG"],
+    )
+    try:
+        resp = requests.post(endpoint, headers=headers, json=payload, timeout=timeout)
+        if resp.ok and (resp.json().get("messages") if resp.content else None):
+            return True
+        fb_payload = {
+            "messaging_product": "whatsapp",
+            "to": to_phone,
+            "type": "text",
+            "text": {"preview_url": False, "body": html_to_whatsapp_text(message, max_len=1100)},
+        }
+        fb_resp = requests.post(endpoint, headers=headers, json=fb_payload, timeout=timeout)
+        return bool(fb_resp.ok and (fb_resp.json().get("messages") if fb_resp.content else None))
+    except Exception:
+        return False
+
+
 def send_whatsapp_alert(message: str, timeout: int = 15) -> bool:
-    """Mirror an urgent alert to WhatsApp via CallMeBot; safe no-op when unconfigured."""
+    """Mirror an urgent alert to WhatsApp (prefers official Meta API, falls back to CallMeBot)."""
+    meta_cfg = _read_env_meta_whatsapp()
+    if meta_cfg["META_WA_TOKEN"] and meta_cfg["META_WA_PHONE_NUMBER_ID"] and normalize_whatsapp_phone(meta_cfg["META_WA_TO"]):
+        return send_meta_whatsapp_alert(message, timeout=timeout)
     phone, apikey = _read_env_whatsapp()
     if not phone or not apikey or not (message or "").strip():
         return False

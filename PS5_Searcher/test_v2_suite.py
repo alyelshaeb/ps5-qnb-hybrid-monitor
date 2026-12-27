@@ -1851,15 +1851,69 @@ def main() -> None:
 
     orig_wa_phone_44 = monitor.os.environ.pop("WHATSAPP_PHONE", None)
     orig_wa_key_44 = monitor.os.environ.pop("WHATSAPP_APIKEY", None)
+    meta_keys_44 = (
+        "META_WA_TOKEN",
+        "META_WA_PHONE_NUMBER_ID",
+        "META_WA_TO",
+        "META_WA_TEMPLATE",
+        "META_WA_TEMPLATE_LANG",
+        "META_WA_API_VERSION",
+    )
+    saved_meta_44 = {k: monitor.os.environ.pop(k, None) for k in meta_keys_44}
     try:
         assert monitor.send_whatsapp_alert("<b>Test</b>") is False
+        assert monitor.is_whatsapp_configured() is False
     finally:
         if orig_wa_phone_44 is not None:
             monitor.os.environ["WHATSAPP_PHONE"] = orig_wa_phone_44
         if orig_wa_key_44 is not None:
             monitor.os.environ["WHATSAPP_APIKEY"] = orig_wa_key_44
+        for k, v in saved_meta_44.items():
+            if v is not None:
+                monitor.os.environ[k] = v
     print("[PASS] Case 44: CallMeBot WhatsApp mirroring, HTML formatting, redaction & safe no-op")
-    print("ALL 44 V4.7 VERIFICATION CASES PASSED.")
+
+    # Case 45: Official Meta WhatsApp Cloud API formatting, Error 132018 sanitizer, Bearer redaction & config precedence
+    h45, d45 = monitor.format_meta_wa_template_params("<b>BIG DROP</b>\nStore: XPRS\t\tPrice:    48,555 EGP\nLine 3")
+    for part45 in (h45, d45):
+        assert "\n" not in part45 and "\r" not in part45 and "\t" not in part45 and "    " not in part45
+    assert h45 == "BIG DROP" and "Store: XPRS" in d45 and "Line 3" in d45
+
+    payload45 = monitor.build_meta_whatsapp_payload("+20 10 18086518", "<b>Deal</b>\nXPRS 48,555 EGP")
+    assert payload45["messaging_product"] == "whatsapp"
+    assert payload45["to"] == "201018086518"
+    assert payload45["type"] == "template"
+    params45 = payload45["template"]["components"][0]["parameters"]
+    assert len(params45) == 2 and params45[0]["text"] == "Deal" and params45[1]["text"] == "XPRS 48,555 EGP"
+
+    redacted_meta45 = monitor._sanitize_exception_text("Authorization: Bearer EAA1234567890abcdefghijklmno")
+    assert "EAA1234567890" not in redacted_meta45 and "<REDACTED>" in redacted_meta45
+
+    saved_all_45 = {
+        k: monitor.os.environ.pop(k, None)
+        for k in ("WHATSAPP_PHONE", "WHATSAPP_APIKEY", "META_WA_TOKEN", "META_WA_PHONE_NUMBER_ID", "META_WA_TO")
+    }
+    try:
+        assert monitor.is_whatsapp_configured() is False
+        monitor.os.environ["META_WA_TOKEN"] = "EAAtesttoken123456789012345"
+        monitor.os.environ["META_WA_PHONE_NUMBER_ID"] = "1619025957961099"
+        monitor.os.environ["META_WA_TO"] = "+20 10 18086518"
+        assert monitor.is_meta_whatsapp_configured() is True
+        assert monitor.is_whatsapp_configured() is True
+        monitor.os.environ.pop("META_WA_TOKEN", None)
+        monitor.os.environ.pop("META_WA_PHONE_NUMBER_ID", None)
+        monitor.os.environ.pop("META_WA_TO", None)
+        monitor.os.environ["WHATSAPP_PHONE"] = "201001234567"
+        monitor.os.environ["WHATSAPP_APIKEY"] = "123456"
+        assert monitor.is_meta_whatsapp_configured() is False
+        assert monitor.is_whatsapp_configured() is True
+    finally:
+        for k in ("WHATSAPP_PHONE", "WHATSAPP_APIKEY", "META_WA_TOKEN", "META_WA_PHONE_NUMBER_ID", "META_WA_TO"):
+            monitor.os.environ.pop(k, None)
+            if saved_all_45[k] is not None:
+                monitor.os.environ[k] = saved_all_45[k]
+    print("[PASS] Case 45: Official Meta WhatsApp payload, Error 132018 sanitizer & token redaction")
+    print("ALL 45 V4.7 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

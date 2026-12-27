@@ -221,6 +221,12 @@ jobs:
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           SERPER_API_KEY: ${{ secrets.SERPER_API_KEY }}
           CALLMEBOT_USER: ${{ secrets.CALLMEBOT_USER }}
+          META_WA_TOKEN: ${{ secrets.META_WA_TOKEN }}
+          META_WA_PHONE_NUMBER_ID: ${{ secrets.META_WA_PHONE_NUMBER_ID }}
+          META_WA_TO: ${{ secrets.META_WA_TO }}
+          META_WA_TEMPLATE: ${{ secrets.META_WA_TEMPLATE }}
+          META_WA_TEMPLATE_LANG: ${{ secrets.META_WA_TEMPLATE_LANG }}
+          META_WA_API_VERSION: ${{ secrets.META_WA_API_VERSION }}
           WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
           WHATSAPP_APIKEY: ${{ secrets.WHATSAPP_APIKEY }}
           SIP_DOMAIN: ${{ secrets.SIP_DOMAIN }}
