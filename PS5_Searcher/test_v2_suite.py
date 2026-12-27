@@ -1829,7 +1829,37 @@ def main() -> None:
     assert '"xprs"' in wk_32 and '"kimo_store"' in wk_32
     assert '"xprs"' in ps1_32 and '"kimo_store"' in ps1_32
     print("[PASS] Case 43: XPRS & Kimo Store Shopify JSON extraction, filtering & 26-store integration")
-    print("ALL 43 V4.7 VERIFICATION CASES PASSED.")
+
+    # Case 44: Optional CallMeBot WhatsApp urgent alert mirroring, formatting, redaction & safe no-op
+    assert monitor.normalize_whatsapp_phone("+20 100-123-4567") == "201001234567"
+    wa_formatted = monitor.html_to_whatsapp_text(
+        '<b>Deal</b> <i>Live</i> &amp; <a href="https://example.com/ps5">Buy Now</a>'
+    )
+    assert wa_formatted == "*Deal* _Live_ & Buy Now (https://example.com/ps5)", f"Got: {wa_formatted}"
+    wa_same_link = monitor.html_to_whatsapp_text('<a href="https://example.com/ps5">https://example.com/ps5</a>')
+    assert wa_same_link == "https://example.com/ps5"
+    wa_long = monitor.html_to_whatsapp_text("<b>Alert:</b> " + ("X" * 1500), max_len=200)
+    assert len(wa_long) <= 200 and wa_long.endswith("(Full details on Telegram)")
+    wa_url = monitor.build_whatsapp_callmebot_url("+20 100-123-4567", "987654", "<b>Deal</b> Live")
+    assert wa_url.startswith("https://api.callmebot.com/whatsapp.php?")
+    assert "phone=201001234567" in wa_url and "apikey=987654" in wa_url and "text=%2ADeal%2A+Live" in wa_url
+    redacted_wa = monitor._sanitize_exception_text(
+        "GET https://api.callmebot.com/whatsapp.php?phone=201001234567&text=hi&apikey=987654"
+    )
+    assert "201001234567" not in redacted_wa and "987654" not in redacted_wa
+    assert "phone=<REDACTED>" in redacted_wa and "apikey=<REDACTED>" in redacted_wa
+
+    orig_wa_phone_44 = monitor.os.environ.pop("WHATSAPP_PHONE", None)
+    orig_wa_key_44 = monitor.os.environ.pop("WHATSAPP_APIKEY", None)
+    try:
+        assert monitor.send_whatsapp_alert("<b>Test</b>") is False
+    finally:
+        if orig_wa_phone_44 is not None:
+            monitor.os.environ["WHATSAPP_PHONE"] = orig_wa_phone_44
+        if orig_wa_key_44 is not None:
+            monitor.os.environ["WHATSAPP_APIKEY"] = orig_wa_key_44
+    print("[PASS] Case 44: CallMeBot WhatsApp mirroring, HTML formatting, redaction & safe no-op")
+    print("ALL 44 V4.7 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import threading
 from typing import Any
-from urllib.parse import quote_plus, urljoin
+from urllib.parse import quote_plus, urlencode, urljoin
 
 from bs4 import BeautifulSoup
 import requests
@@ -541,6 +541,90 @@ def _read_env_telegram() -> tuple[str, str]:
     return token, chat_id
 
 
+def _read_env_whatsapp() -> tuple[str, str]:
+    phone = os.environ.get("WHATSAPP_PHONE", "").strip()
+    apikey = os.environ.get("WHATSAPP_APIKEY", "").strip()
+    if (not phone or not apikey) and ENV_FILE.exists():
+        for raw_line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if not phone and line.startswith("WHATSAPP_PHONE="):
+                phone = line.split("=", 1)[1].strip().strip('"').strip("'")
+            elif not apikey and line.startswith("WHATSAPP_APIKEY="):
+                apikey = line.split("=", 1)[1].strip().strip('"').strip("'")
+    return phone, apikey
+
+
+def normalize_whatsapp_phone(phone: str) -> str:
+    """Keep digits only for CallMeBot WhatsApp phone numbers (e.g. +20 100-123-4567 -> 201001234567)."""
+    return re.sub(r"\D+", "", str(phone or ""))
+
+
+def html_to_whatsapp_text(html_msg: str, max_len: int = 1100) -> str:
+    """Convert Telegram HTML alerts into clean WhatsApp-formatted plain text."""
+    text = str(html_msg or "")
+
+    def _replace_link(match: re.Match[str]) -> str:
+        url = html.unescape(match.group(1)).strip()
+        label = re.sub(r"<[^>]+>", "", match.group(2) or "").strip()
+        label = html.unescape(label)
+        if not label or label == url or url in label:
+            return url
+        return f"{label} ({url})"
+
+    text = re.sub(r'<a\s+[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', _replace_link, text, flags=re.I | re.S)
+    text = re.sub(r"<\s*br\s*/?\s*>", "\n", text, flags=re.I)
+    text = re.sub(r"<\s*(?:b|strong)\s*>(.*?)<\s*/\s*(?:b|strong)\s*>", r"*\1*", text, flags=re.I | re.S)
+    text = re.sub(r"<\s*(?:i|em)\s*>(.*?)<\s*/\s*(?:i|em)\s*>", r"_\1_", text, flags=re.I | re.S)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = html.unescape(text)
+    lines = [line.rstrip() for line in text.splitlines()]
+    text = "\n".join(lines)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+
+    suffix = "\n... (Full details on Telegram)"
+    if max_len > len(suffix) and len(text) > max_len:
+        text = text[: max_len - len(suffix)].rstrip() + suffix
+    elif len(text) > max_len:
+        text = text[:max_len].rstrip()
+    return text
+
+
+def build_whatsapp_callmebot_url(phone: str, apikey: str, message: str, max_len: int = 1100) -> str:
+    """Build a CallMeBot free WhatsApp alert URL."""
+    clean = html_to_whatsapp_text(message, max_len=max_len)
+    query = urlencode(
+        {
+            "phone": normalize_whatsapp_phone(phone),
+            "text": clean,
+            "apikey": apikey.strip(),
+        }
+    )
+    return f"https://api.callmebot.com/whatsapp.php?{query}"
+
+
+def send_whatsapp_alert(message: str, timeout: int = 15) -> bool:
+    """Mirror an urgent alert to WhatsApp via CallMeBot; safe no-op when unconfigured."""
+    phone, apikey = _read_env_whatsapp()
+    if not phone or not apikey or not (message or "").strip():
+        return False
+    norm_phone = normalize_whatsapp_phone(phone)
+    if not norm_phone:
+        return False
+    url = build_whatsapp_callmebot_url(norm_phone, apikey, message)
+    try:
+        resp = requests.get(url, timeout=timeout)
+        body = (resp.text or "").lower()
+        if not resp.ok:
+            return False
+        if any(err in body for err in ("apikey is invalid", "error", "not activated")):
+            return False
+        return True
+    except Exception:
+        return False
+
+
 def send_telegram_html(message_html: str) -> bool:
     """Send a Telegram HTML message using the existing bot credentials in root .env."""
     token, chat_id = _read_env_telegram()
@@ -596,7 +680,11 @@ def main() -> int:
     if args.send_report or (args.notify and alert_reasons):
         msg_html = format_ssd_telegram_message(verified, alert_reasons=alert_reasons if args.notify else None)
         sent = send_telegram_html(msg_html)
-        print(f"Telegram notification sent={sent} reasons={alert_reasons}")
+        if args.notify and alert_reasons:
+            wa_sent = send_whatsapp_alert(msg_html)
+            print(f"Telegram notification sent={sent} whatsapp_sent={wa_sent} reasons={alert_reasons}")
+        else:
+            print(f"Telegram notification sent={sent} reasons={alert_reasons}")
     else:
         print(f"SSD check finished cleanly: 1TB={len(verified['1TB'])} verified, 2TB={len(verified['2TB'])} verified, alerts={len(alert_reasons)}")
     return 0

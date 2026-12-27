@@ -1275,7 +1275,7 @@ def _sanitize_exception_text(exc: BaseException | str) -> str:
     msg = re.sub(r"\bbot\d+:[0-9A-Za-z_-]+", "bot<REDACTED>", msg)
     msg = re.sub(r"\bbot[0-9A-Za-z_:-]{12,}", "bot<REDACTED>", msg)
     msg = re.sub(
-        r"((?:^|[?&\s'\"])(?:key|user|token|api_key)=)[^&\s'\"]+",
+        r"((?:^|[?&\s'\"])(?:key|user|token|api_key|apikey|phone)=)[^&\s'\"]+",
         r"\1<REDACTED>",
         msg,
         flags=re.IGNORECASE,
@@ -1728,6 +1728,79 @@ def send_callmebot_voice_alert(message: str) -> bool:
         return bool(resp.ok)
     except requests.RequestException as exc:
         print(f"[WARN] CallMeBot voice call alert failed: {_sanitize_exception_text(exc)}")
+        return False
+
+
+def normalize_whatsapp_phone(phone: str) -> str:
+    """Keep digits only for CallMeBot WhatsApp phone numbers (e.g. +20 100-123-4567 -> 201001234567)."""
+    return re.sub(r"\D+", "", str(phone or ""))
+
+
+def html_to_whatsapp_text(html_msg: str, max_len: int = 1100) -> str:
+    """Convert Telegram HTML alerts into clean WhatsApp-formatted plain text."""
+    text = str(html_msg or "")
+
+    def _replace_link(match: re.Match[str]) -> str:
+        url = html.unescape(match.group(1)).strip()
+        label = re.sub(r"<[^>]+>", "", match.group(2) or "").strip()
+        label = html.unescape(label)
+        if not label or label == url or url in label:
+            return url
+        return f"{label} ({url})"
+
+    text = re.sub(r'<a\s+[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', _replace_link, text, flags=re.I | re.S)
+    text = re.sub(r"<\s*br\s*/?\s*>", "\n", text, flags=re.I)
+    text = re.sub(r"<\s*(?:b|strong)\s*>(.*?)<\s*/\s*(?:b|strong)\s*>", r"*\1*", text, flags=re.I | re.S)
+    text = re.sub(r"<\s*(?:i|em)\s*>(.*?)<\s*/\s*(?:i|em)\s*>", r"_\1_", text, flags=re.I | re.S)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = html.unescape(text)
+    lines = [line.rstrip() for line in text.splitlines()]
+    text = "\n".join(lines)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+
+    suffix = "\n... (Full details on Telegram)"
+    if max_len > len(suffix) and len(text) > max_len:
+        text = text[: max_len - len(suffix)].rstrip() + suffix
+    elif len(text) > max_len:
+        text = text[:max_len].rstrip()
+    return text
+
+
+def build_whatsapp_callmebot_url(phone: str, apikey: str, message: str, max_len: int = 1100) -> str:
+    """Build a CallMeBot free WhatsApp alert URL."""
+    clean = html_to_whatsapp_text(message, max_len=max_len)
+    query = urlencode(
+        {
+            "phone": normalize_whatsapp_phone(phone),
+            "text": clean,
+            "apikey": apikey.strip(),
+        }
+    )
+    return f"https://api.callmebot.com/whatsapp.php?{query}"
+
+
+def send_whatsapp_alert(message: str, timeout: int = 15) -> bool:
+    """Mirror an urgent alert to WhatsApp via CallMeBot; safe no-op when unconfigured."""
+    phone = os.environ.get("WHATSAPP_PHONE", "").strip()
+    apikey = os.environ.get("WHATSAPP_APIKEY", "").strip()
+    if not phone or not apikey or not (message or "").strip():
+        return False
+    norm_phone = normalize_whatsapp_phone(phone)
+    if not norm_phone:
+        return False
+    url = build_whatsapp_callmebot_url(norm_phone, apikey, message)
+    try:
+        resp = requests.get(url, timeout=timeout)
+        body = (resp.text or "").lower()
+        if not resp.ok:
+            print(f"[WARN] WhatsApp alert failed (status={resp.status_code}).")
+            return False
+        if any(err in body for err in ("apikey is invalid", "error", "not activated")):
+            print("[WARN] WhatsApp alert rejected by CallMeBot (check WHATSAPP_PHONE/WHATSAPP_APIKEY).")
+            return False
+        return True
+    except requests.RequestException as exc:
+        print(f"[WARN] WhatsApp alert failed: {_sanitize_exception_text(exc)}")
         return False
 
 
@@ -7525,6 +7598,7 @@ def main() -> int:
     parser.add_argument("--force", action="store_true", help="Ignore 70-minute laptop heartbeat skip")
     parser.add_argument("--notify-status", action="store_true", help="Send a fresh status summary to Telegram after checking")
     parser.add_argument("--test-telegram", action="store_true", help="Send a Telegram connection test ping")
+    parser.add_argument("--test-whatsapp", action="store_true", help="Send a WhatsApp connection test ping via CallMeBot")
     parser.add_argument("--test-call", action="store_true", help="Place a live test call to the user's iPhone via Linphone")
     parser.add_argument("--talk", action="store_true", help="Call the user's iPhone for a live two-way Jarvis conversation")
     parser.add_argument("--morning-briefing", action="store_true", help="Place a live morning briefing call to Sir")
@@ -7532,6 +7606,15 @@ def main() -> int:
 
     if args.test_telegram:
         ok = send_telegram_message("<b>PS5 Monitor Connected!</b>\nYour Telegram alert channel is ready.")
+        return 0 if ok else 1
+
+    if args.test_whatsapp:
+        if not os.environ.get("WHATSAPP_PHONE", "").strip() or not os.environ.get("WHATSAPP_APIKEY", "").strip():
+            print("[WARN] WHATSAPP_PHONE or WHATSAPP_APIKEY missing; WhatsApp test not sent.")
+            return 1
+        ok = send_whatsapp_alert(
+            "<b>PS5 Monitor Connected!</b>\nYour WhatsApp urgent alert mirror is ready alongside Telegram."
+        )
         return 0 if ok else 1
 
     if args.morning_briefing:
@@ -8304,6 +8387,9 @@ def main() -> int:
         today_cairo,
         ignore_cloud_blocked=(not args.local),
     )
+    # Snapshot urgent alerts BEFORE store website hiccup warnings so WhatsApp stays quiet on transient failures.
+    whatsapp_urgent_messages: list[str] = [pa["caption"] for pa in photo_alerts_to_send] + list(alerts_to_send)
+
     if store_failure_warnings:
         alerts_to_send.append(
             "<b>Store Website Check Warning</b>\n"
@@ -8342,6 +8428,19 @@ def main() -> int:
         print(f"[ALERT] Triggered {len(photo_alerts_to_send)} photo alert(s) (telegram_sent={photo_sent_any}).")
     else:
         print("[INFO] No new qualifying PS5 Slim Disc 1TB stock or December QNB Triple Zero offers found.")
+
+    if (
+        whatsapp_urgent_messages
+        and os.environ.get("WHATSAPP_PHONE", "").strip()
+        and os.environ.get("WHATSAPP_APIKEY", "").strip()
+    ):
+        wa_sent = 0
+        for idx, wa_msg in enumerate(whatsapp_urgent_messages):
+            if idx > 0:
+                time.sleep(1.5)
+            if send_whatsapp_alert(wa_msg):
+                wa_sent += 1
+        print(f"[INFO] Mirrored {wa_sent}/{len(whatsapp_urgent_messages)} urgent alert(s) to WhatsApp.")
 
     if perfect_deal_call_items:
         if is_call_alerts_muted(state, now):

@@ -150,12 +150,39 @@ def main() -> None:
             )
             tok, cid = ssd_monitor._read_env_telegram()
             assert tok == "tok_quoted_123" and cid == "998877"
+
+            # 7. Optional WhatsApp CallMeBot alert mirroring helpers & safe no-op when unconfigured
+            import os as _os
+            orig_wa_phone = _os.environ.pop("WHATSAPP_PHONE", None)
+            orig_wa_key = _os.environ.pop("WHATSAPP_APIKEY", None)
+            try:
+                assert ssd_monitor._read_env_whatsapp() == ("", "")
+                assert ssd_monitor.send_whatsapp_alert("<b>SSD Steal</b>") is False
+                ssd_monitor.ENV_FILE.write_text(
+                    'WHATSAPP_PHONE="+20 100-555-1234"\nWHATSAPP_APIKEY=\'wa_key_456\'\n',
+                    encoding="utf-8",
+                )
+                wp, wk = ssd_monitor._read_env_whatsapp()
+                assert wp == "+20 100-555-1234" and wk == "wa_key_456"
+            finally:
+                if orig_wa_phone is not None:
+                    _os.environ["WHATSAPP_PHONE"] = orig_wa_phone
+                if orig_wa_key is not None:
+                    _os.environ["WHATSAPP_APIKEY"] = orig_wa_key
+
+            wa_txt = ssd_monitor.html_to_whatsapp_text(
+                '<b>SSD</b> <i>Steal</i> &amp; <a href="https://example.com/ssd">Buy Now</a>'
+            )
+            assert wa_txt == "*SSD* _Steal_ & Buy Now (https://example.com/ssd)", f"Unexpected: {wa_txt}"
+            wa_url = ssd_monitor.build_whatsapp_callmebot_url("+20 100-555-1234", "wa_key_456", "<b>Deal</b>")
+            assert wa_url.startswith("https://api.callmebot.com/whatsapp.php?")
+            assert "phone=201005551234" in wa_url and "apikey=wa_key_456" in wa_url
         finally:
             ssd_monitor.os.replace = orig_replace
             ssd_monitor.STATE_FILE = orig_state_file
             ssd_monitor.ENV_FILE = orig_env_file
 
-    print("ALL 6 SSD CASH WATCHER TESTS PASSED.")
+    print("ALL 7 SSD CASH WATCHER TESTS PASSED.")
 
 
 if __name__ == "__main__":
