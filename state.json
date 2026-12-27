@@ -1215,9 +1215,9 @@
   "consecutive_store_failures": {
     "dubai_phone": 0,
     "vodafone_egypt": 0,
-    "2b_egypt": 0,
+    "2b_egypt": 1,
     "dream_2000": 0,
-    "btech": 0,
+    "btech": 1,
     "raya": 0,
     "amazon_eg": 0,
     "noon_eg": 0,
@@ -1225,12 +1225,12 @@
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
-    "raneen": 1,
+    "raneen": 2,
     "miami_center": 0,
     "carrefour_eg": 0,
-    "el_hoda_tel": 1,
+    "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 19,
+    "sharaf_dg": 20,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1240,17 +1240,16 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-27T07:51:23Z",
+  "previous_check_timestamp": "2026-12-27T08:13:38Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-27T08:17:27Z",
+    "audited_at_utc": "2026-12-27T08:25:27Z",
     "stores_rechecked": [
-      "2b_egypt",
       "al_sheikh",
-      "btech",
+      "el_hoda_tel",
       "games2egypt",
       "miami_center",
       "noon_eg",
@@ -1259,11 +1258,13 @@
       "xprs"
     ],
     "corrections_made": [
-      "Raneen: prevented false flip on blocked/failed fetch (kept IN STOCK)",
-      "El-Hoda Tel: prevented false flip on blocked/failed fetch (kept IN STOCK)"
+      "2B Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)",
+      "B.TECH: prevented false flip on blocked/failed fetch (kept IN STOCK)",
+      "Raneen: prevented false flip on blocked/failed fetch (kept IN STOCK)"
     ],
     "blocked_stores": [
-      "el_hoda_tel",
+      "2b_egypt",
+      "btech",
       "games_world_eg",
       "raneen",
       "sharaf_dg"
@@ -1272,7 +1273,7 @@
   },
   "last_laptop_heartbeat": "2026-12-26T22:28:49Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-27T08:13:38Z",
+  "last_run_timestamp": "2026-12-27T08:21:44Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
