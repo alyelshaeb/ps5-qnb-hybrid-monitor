@@ -44,9 +44,10 @@ try:
 except ImportError:
     sync_playwright = None
 
-REPO_ROOT = Path(__file__).resolve().parent
+SEARCHER_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SEARCHER_DIR.parent
 STATE_FILE = REPO_ROOT / "state.json"
-CONFIG_FILE = REPO_ROOT / "monitor_config.json"
+CONFIG_FILE = SEARCHER_DIR / "monitor_config.json"
 PDF_OCR_CACHE_FILE = REPO_ROOT / "logs" / "pdf_ocr_cache.json"
 
 

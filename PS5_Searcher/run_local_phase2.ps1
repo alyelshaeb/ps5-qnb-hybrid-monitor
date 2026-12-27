@@ -7,17 +7,18 @@ param()
 # writes logs/phase2_audit.json, and commits verified results into state.json.
 
 $ErrorActionPreference = "Stop"
-$RepoRoot = $PSScriptRoot
+$SearcherDir = $PSScriptRoot
+$RepoRoot = Split-Path -Parent $SearcherDir
 $LogDir = Join-Path $RepoRoot "logs"
 $PdfDir = Join-Path $LogDir "qnb_pdfs"
 $DraftFile = Join-Path $LogDir "phase1_draft.json"
 $AuditFile = Join-Path $LogDir "phase2_audit.json"
-$SingleUrlScript = Join-Path $RepoRoot "fetch_single_url.ps1"
-$CaptureScreenshotScript = Join-Path $RepoRoot "capture_screenshot.ps1"
-$SendSipCallScript = Join-Path $RepoRoot "send_sip_call.ps1"
+$SingleUrlScript = Join-Path $SearcherDir "fetch_single_url.ps1"
+$CaptureScreenshotScript = Join-Path $SearcherDir "capture_screenshot.ps1"
+$SendSipCallScript = Join-Path $RepoRoot "Jarvis_System\send_sip_call.ps1"
 $StateFile = Join-Path $RepoRoot "state.json"
 $EnvFile = Join-Path $RepoRoot ".env"
-$ConfigFile = Join-Path $RepoRoot "monitor_config.json"
+$ConfigFile = Join-Path $SearcherDir "monitor_config.json"
 $CurlExe = "C:\Windows\System32\curl.exe"
 
 $EnableNbe = $false

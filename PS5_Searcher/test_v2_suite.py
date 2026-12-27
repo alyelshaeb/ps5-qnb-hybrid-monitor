@@ -14,9 +14,11 @@ from urllib.parse import parse_qs, urlparse
 
 from bs4 import BeautifulSoup
 
-REPO_DIR = Path(__file__).resolve().parent
-if str(REPO_DIR) not in sys.path:
-    sys.path.insert(0, str(REPO_DIR))
+SEARCHER_DIR = Path(__file__).resolve().parent
+REPO_DIR = SEARCHER_DIR.parent
+JARVIS_DIR = REPO_DIR / "Jarvis_System"
+if str(SEARCHER_DIR) not in sys.path:
+    sys.path.insert(0, str(SEARCHER_DIR))
 
 import monitor
 
@@ -782,8 +784,8 @@ def main() -> None:
     print("[PASS] Case 24: British J.A.R.V.I.S. (Sir), Celsius, pre-search filler order & live web lookup")
 
     # 25. V2.15/V2.16 Alnilam Male British Voice, Telephony Clarity Filter, Price Badges, Mute & Extra Promos
-    py_src = (REPO_DIR / "monitor.py").read_text(encoding="utf-8")
-    cs_src = (REPO_DIR / "jarvis_live_bridge.cs").read_text(encoding="utf-8")
+    py_src = (SEARCHER_DIR / "monitor.py").read_text(encoding="utf-8")
+    cs_src = (JARVIS_DIR / "jarvis_live_bridge.cs").read_text(encoding="utf-8")
     assert '"voiceName": "Alnilam"' in py_src and "en-gb-concierge-1" not in py_src
     assert '{ "voiceName", "Alnilam" }' in cs_src and "en-gb-concierge-1" not in cs_src
 
@@ -862,7 +864,7 @@ def main() -> None:
 
     # 26. V2.15 Morning Briefing Trigger, Live Store/Mute Tools & Cloudflare Worker Route
     wf_src = (REPO_DIR / ".github" / "workflows" / "ps5_monitor.yml").read_text(encoding="utf-8")
-    wk_src = (REPO_DIR / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    wk_src = (JARVIS_DIR / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     assert "--morning-briefing" in py_src and "check_store_live" in py_src and "mute_alerts_today" in py_src
     assert "check_store_live" in cs_src and "mute_alerts_today" in cs_src
     assert "morning_briefing" in wf_src and "--morning-briefing" in wf_src
@@ -1009,9 +1011,9 @@ def main() -> None:
     assert "dubai_phone" not in wd_cloud_state["consecutive_store_failures"]
     assert "noon_eg" not in wd_cloud_state["consecutive_store_failures"]
 
-    listener_src = (REPO_DIR / "jarvis_inbound_listener.ps1").read_text(encoding="utf-8")
-    sip_src = (REPO_DIR / "send_sip_call.ps1").read_text(encoding="utf-8")
-    local_check_src = (REPO_DIR / "run_local_check.ps1").read_text(encoding="utf-8")
+    listener_src = (JARVIS_DIR / "jarvis_inbound_listener.ps1").read_text(encoding="utf-8")
+    sip_src = (JARVIS_DIR / "send_sip_call.ps1").read_text(encoding="utf-8")
+    local_check_src = (SEARCHER_DIR / "run_local_check.ps1").read_text(encoding="utf-8")
     assert "TAVILY_API_KEY" in cs_src and "SERPER_API_KEY" in cs_src
     assert "TAVILY_API_KEY" in listener_src and "SERPER_API_KEY" in listener_src
     assert "TAVILY_API_KEY" in sip_src and "SERPER_API_KEY" in sip_src
@@ -1054,8 +1056,8 @@ def main() -> None:
     )
     assert sha_good == hashlib.sha256(real_pdf_bytes).hexdigest().upper()
 
-    snap_src = (REPO_DIR / "fetch_local_snapshot.ps1").read_text(encoding="utf-8")
-    p2_src = (REPO_DIR / "run_local_phase2.ps1").read_text(encoding="utf-8")
+    snap_src = (SEARCHER_DIR / "fetch_local_snapshot.ps1").read_text(encoding="utf-8")
+    p2_src = (SEARCHER_DIR / "run_local_phase2.ps1").read_text(encoding="utf-8")
     assert "Test-ValidPdfFile" in snap_src and "%PDF-" in snap_src
     assert "Test-ValidPdfFile" in p2_src and "%PDF-" in p2_src
     assert "INVALID_PDF_SKIPPED" in snap_src
@@ -1123,13 +1125,13 @@ def main() -> None:
 
     assert ".venv\\Scripts\\python.exe" in local_check_src
     assert '"monitor.py"), "--local"' in local_check_src
-    assert 'parser.add_argument("--local"' in (REPO_DIR / "monitor.py").read_text(encoding="utf-8")
+    assert 'parser.add_argument("--local"' in (SEARCHER_DIR / "monitor.py").read_text(encoding="utf-8")
     print("[PASS] Case 30: Removed-product handling, Gemini PDF OCR + cache, NBE empty-hash guard & unified local runner")
 
     # 31. V3.1 Safeguards: 10-minute retry watchdog, native interrupt signal trap, run marker & step streaming
-    mon_src_31 = (REPO_DIR / "monitor.py").read_text(encoding="utf-8")
-    lc_src_31 = (REPO_DIR / "run_local_check.ps1").read_text(encoding="utf-8")
-    retry_src_31 = (REPO_DIR / "retry_if_interrupted.ps1").read_text(encoding="utf-8")
+    mon_src_31 = (SEARCHER_DIR / "monitor.py").read_text(encoding="utf-8")
+    lc_src_31 = (SEARCHER_DIR / "run_local_check.ps1").read_text(encoding="utf-8")
+    retry_src_31 = (SEARCHER_DIR / "retry_if_interrupted.ps1").read_text(encoding="utf-8")
     assert "Ps5InterruptLogger" in lc_src_31 and "SetConsoleCtrlHandler" in lc_src_31
     assert "interrupt_audit.log" in lc_src_31 and "run_marker.json" in lc_src_31
     assert "-Stream" in lc_src_31 and '"-u"' in lc_src_31
@@ -1185,7 +1187,7 @@ def main() -> None:
     assert "(NBE:" in nbe_msg_on and "| QNB:" in nbe_msg_on
     assert "Under 3,000 EGP/mo Options (NBE 50K Card + Cash in Alexandria):" in nbe_msg_on
 
-    wk_32 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    wk_32 = (JARVIS_DIR / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     ps1_32 = (Path(monitor.__file__).resolve().parent / "run_local_check.ps1").read_text(encoding="utf-8")
     assert "all 26 stores verified" in wk_32 and "all 26 stores and bank offers right now" in wk_32
     assert "NBE + QNB" in wk_32 and "NBE_STANDARD_COMMISSION_RATES" in wk_32
@@ -1227,7 +1229,7 @@ def main() -> None:
     amz_txt = amz_soup.get_text(" ", strip=True)
     assert monitor.extract_price_egp(amz_soup, amz_txt, [], store_key="amazon_eg") is None
     assert monitor.detect_in_stock("amazon_eg", amz_soup, amz_txt, []) is False
-    wk_33 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    wk_33 = (JARVIS_DIR / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     assert "ALEXANDRIA_BRANCH_STORES" in wk_33 and "NO_ONLINE_NO_ALEX_STORES" in wk_33
     print("[PASS] Case 33: Disc-only digital rejection, Alexandria offer guard & Amazon buybox isolation")
 
@@ -1264,7 +1266,7 @@ def main() -> None:
     assert "Month-1 bill" in j_prompt_34 and "WAITING" in j_prompt_34
     assert "Slim Digital 825GB" in j_prompt_34
 
-    wk_34 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    wk_34 = (JARVIS_DIR / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     assert "Month-1 fee" in wk_34
 
     dp_long_page = (
@@ -1334,7 +1336,7 @@ def main() -> None:
     assert "Games2Egypt" in std_35
     assert "Amazon Egypt" not in std_35 and "Noon Egypt" not in std_35
 
-    wk_35 = (Path(monitor.__file__).resolve().parent / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    wk_35 = (JARVIS_DIR / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     assert "NBE_CREDIT_LIMIT_EGP" in wk_35 and "Active NBE 12/18/24M Offers Today:" in wk_35
     print("[PASS] Case 35: 50K NBE limit, cash down payment in Alexandria, 50/50 split & tenure threshold checks")
 
@@ -1373,7 +1375,7 @@ def main() -> None:
     assert "Active December QNB" not in j_prompt_36 and "checking QNB" not in j_prompt_36
 
     base_36 = Path(monitor.__file__).resolve().parent
-    assert "shell.Run cmd, 0, False" in (base_36 / "run_silent.vbs").read_text(encoding="utf-8")
+    assert "shell.Run cmd, 0, False" in (REPO_DIR / "run_silent.vbs").read_text(encoding="utf-8")
     assert "CreateNoWindow" in (base_36 / "run_local_check.ps1").read_text(encoding="utf-8")
     assert "powershell.exe" not in (base_36 / "retry_if_interrupted.ps1").read_text(encoding="utf-8")
     assert (base_36 / "make_tasks_silent.bat").exists() and (base_36 / "make_tasks_silent.ps1").exists()
@@ -1461,7 +1463,7 @@ def main() -> None:
     jp_37 = monitor.build_jarvis_system_prompt(s37)
     assert "Direction 1" in jp_37 and "Direction 2" in jp_37 and "[NBE Partner]" in jp_37
 
-    wk_37 = (base_36 / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    wk_37 = (JARVIS_DIR / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     assert "NBE_PARTNER_STORES" in wk_37 and "Direction 1 — Over" in wk_37 and "Direction 2 —" in wk_37 and "= Total " in wk_37
     print("[PASS] Case 37: Two-direction NBE routing (Dir 1 >50K physical Alex, Dir 2 <=50K online/Alex, NBE partner priority)")
 
@@ -1503,8 +1505,8 @@ def main() -> None:
 
     jp_38 = monitor.build_jarvis_system_prompt(s38)
     assert "PRIMARY TARGET" in jp_38 and "SECONDARY TARGET" in jp_38 and "rare steal" in jp_38
-    assert "DISC_STEAL_MAX_DIFF_EGP" in wk_37 or "DISC_STEAL_MAX_DIFF_EGP" in (base_36 / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
-    wk_38 = (base_36 / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    assert "DISC_STEAL_MAX_DIFF_EGP" in wk_37 or "DISC_STEAL_MAX_DIFF_EGP" in (JARVIS_DIR / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    wk_38 = (JARVIS_DIR / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     assert "DISC_STEAL_MAX_DIFF_EGP" in wk_38 and "DISC STEAL!" in wk_38 and "(Secondary — Disc)" in wk_38
     print("[PASS] Case 38: Digital 825GB primary priority & Disc 1TB secondary/steal detection")
 
@@ -1537,7 +1539,7 @@ def main() -> None:
     assert "Slim Digital 825GB + 2 Controllers" in dir2_39
     assert "2-CONTROLLER STEAL!" in dir2_39
 
-    wk_39 = (base_36 / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    wk_39 = (JARVIS_DIR / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
     assert "slim_digital_825gb_2c" in wk_39 and "BUNDLE_STEAL_MAX_EXTRA_EGP" in wk_39 and "2-CONTROLLER STEAL!" in wk_39
     print("[PASS] Case 39: 2-controller PS5 bundle detection & steal highlighting")
 

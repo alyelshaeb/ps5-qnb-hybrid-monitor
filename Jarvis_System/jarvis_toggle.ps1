@@ -5,14 +5,15 @@ param(
 )
 
 $ErrorActionPreference = "Continue"
-$RepoRoot = $PSScriptRoot
+$JarvisDir = $PSScriptRoot
+$RepoRoot = Split-Path -Parent $JarvisDir
 $FlagFile = Join-Path $RepoRoot "SYSTEM_PAUSED.flag"
-$PowerScript = Join-Path $RepoRoot "check_power_state.ps1"
+$PowerScript = Join-Path $JarvisDir "check_power_state.ps1"
 $EnvFile = Join-Path $RepoRoot ".env"
 $LogDir = Join-Path $RepoRoot "logs"
 $StatusLog = Join-Path $LogDir "toggle_status.txt"
 $SilentVbs = Join-Path $RepoRoot "run_silent.vbs"
-$ListenerScript = Join-Path $RepoRoot "jarvis_inbound_listener.ps1"
+$ListenerScript = Join-Path $JarvisDir "jarvis_inbound_listener.ps1"
 $PowerUrl = "https://ps5-qnb-monitor-worker.alyelshaeb.workers.dev/power-status"
 
 if (-not (Test-Path $LogDir)) {

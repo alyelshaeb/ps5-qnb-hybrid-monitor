@@ -2,9 +2,11 @@
 param()
 
 $ErrorActionPreference = "Stop"
-$RepoRoot = $PSScriptRoot
+$SearcherDir = $PSScriptRoot
+$RepoRoot = Split-Path -Parent $SearcherDir
+$JarvisDir = Join-Path $RepoRoot "Jarvis_System"
 $VbsPath = Join-Path $RepoRoot "run_silent.vbs"
-$SsdDir = Join-Path $RepoRoot "ssd_watcher"
+$SsdDir = Join-Path $SearcherDir "ssd_watcher"
 
 if (-not (Test-Path $VbsPath)) {
     throw "Could not find run_silent.vbs at: $VbsPath"
@@ -13,17 +15,17 @@ if (-not (Test-Path $VbsPath)) {
 $tasks = @(
     @{
         Name    = "PS5_Monitor_Hourly"
-        Arg     = "//B //Nologo `"$VbsPath`" `"$(Join-Path $RepoRoot 'run_local_check.ps1')`" -TriggerReason Hourly"
+        Arg     = "//B //Nologo `"$VbsPath`" `"$(Join-Path $SearcherDir 'run_local_check.ps1')`" -TriggerReason Hourly"
         WorkDir = $RepoRoot
     },
     @{
         Name    = "PS5_Monitor_OnUnlock"
-        Arg     = "//B //Nologo `"$VbsPath`" `"$(Join-Path $RepoRoot 'run_local_check.ps1')`" -TriggerReason OnUnlock"
+        Arg     = "//B //Nologo `"$VbsPath`" `"$(Join-Path $SearcherDir 'run_local_check.ps1')`" -TriggerReason OnUnlock"
         WorkDir = $RepoRoot
     },
     @{
         Name    = "PS5_Monitor_Retry_Watchdog"
-        Arg     = "//B //Nologo `"$VbsPath`" `"$(Join-Path $RepoRoot 'retry_if_interrupted.ps1')`""
+        Arg     = "//B //Nologo `"$VbsPath`" `"$(Join-Path $SearcherDir 'retry_if_interrupted.ps1')`""
         WorkDir = $RepoRoot
     },
     @{
@@ -33,7 +35,7 @@ $tasks = @(
     },
     @{
         Name    = "PS5_Jarvis_Inbound_Listener"
-        Arg     = "//B //Nologo `"$VbsPath`" `"$(Join-Path $RepoRoot 'jarvis_inbound_listener.ps1')`""
+        Arg     = "//B //Nologo `"$VbsPath`" `"$(Join-Path $JarvisDir 'jarvis_inbound_listener.ps1')`""
         WorkDir = $RepoRoot
     }
 )

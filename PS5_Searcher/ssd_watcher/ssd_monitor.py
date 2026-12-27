@@ -18,7 +18,7 @@ from bs4 import BeautifulSoup
 import requests
 
 BASE_DIR = Path(__file__).resolve().parent
-ROOT_DIR = BASE_DIR.parent
+ROOT_DIR = BASE_DIR.parent.parent
 STATE_FILE = BASE_DIR / "ssd_state.json"
 ENV_FILE = ROOT_DIR / ".env"
 

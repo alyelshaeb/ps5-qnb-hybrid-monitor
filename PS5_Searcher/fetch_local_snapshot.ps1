@@ -2,13 +2,14 @@
 param()
 
 $ErrorActionPreference = "Continue"
-$RepoRoot = $PSScriptRoot
+$SearcherDir = $PSScriptRoot
+$RepoRoot = Split-Path -Parent $SearcherDir
 $LogDir = Join-Path $RepoRoot "logs"
 $PdfDir = Join-Path $LogDir "qnb_pdfs"
 $SnapshotFile = Join-Path $LogDir "latest_snapshot.txt"
 $HashFile = Join-Path $LogDir "qnb_pdf_hashes.json"
 $StateFile = Join-Path $RepoRoot "state.json"
-$ConfigFile = Join-Path $RepoRoot "monitor_config.json"
+$ConfigFile = Join-Path $SearcherDir "monitor_config.json"
 
 $EnableNbe = $false
 if (Test-Path $ConfigFile) {

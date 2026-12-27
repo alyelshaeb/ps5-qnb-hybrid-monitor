@@ -2,8 +2,9 @@
 param()
 
 $ErrorActionPreference = "Stop"
-$RepoRoot = $PSScriptRoot
-$powerCheckScript = Join-Path $RepoRoot "check_power_state.ps1"
+$SearcherDir = $PSScriptRoot
+$RepoRoot = Split-Path -Parent $SearcherDir
+$powerCheckScript = Join-Path $RepoRoot "Jarvis_System\check_power_state.ps1"
 if ((Test-Path $powerCheckScript) -and ((& $powerCheckScript | Select-Object -Last 1) -eq "OFF")) { exit 0 }
 $LogDir = Join-Path $RepoRoot "logs"
 $LogFile = Join-Path $LogDir "local_check.log"
@@ -12,7 +13,7 @@ $RunMarkerFile = Join-Path $LogDir "run_marker.json"
 $HealthFile = Join-Path $LogDir "health.json"
 $RetryStateFile = Join-Path $LogDir "retry_state.json"
 $StateFile = Join-Path $RepoRoot "state.json"
-$MainScript = Join-Path $RepoRoot "run_local_check.ps1"
+$MainScript = Join-Path $SearcherDir "run_local_check.ps1"
 
 if (-not (Test-Path $LogDir)) {
     New-Item -ItemType Directory -Path $LogDir -Force | Out-Null

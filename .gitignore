@@ -13,8 +13,8 @@ venv/
 # Logs & OS artifacts
 logs/
 *.log
-ssd_watcher/ssd_state.json
-ssd_watcher/ssd_watcher.log
-simulations/
+PS5_Searcher/ssd_watcher/ssd_state.json
+PS5_Searcher/ssd_watcher/ssd_watcher.log
+PS5_Searcher/simulations/
 .DS_Store
 Thumbs.db

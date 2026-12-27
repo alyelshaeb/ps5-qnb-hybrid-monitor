@@ -2,13 +2,15 @@
 param()
 
 $ErrorActionPreference = "Stop"
-$RepoRoot = $PSScriptRoot
+$SearcherDir = $PSScriptRoot
+$RepoRoot = Split-Path -Parent $SearcherDir
+$JarvisDir = Join-Path $RepoRoot "Jarvis_System"
 $VbsPath = Join-Path $RepoRoot "run_silent.vbs"
-$LocalCheckPath = Join-Path $RepoRoot "run_local_check.ps1"
-$RetryPath = Join-Path $RepoRoot "retry_if_interrupted.ps1"
-$SsdDir = Join-Path $RepoRoot "ssd_watcher"
+$LocalCheckPath = Join-Path $SearcherDir "run_local_check.ps1"
+$RetryPath = Join-Path $SearcherDir "retry_if_interrupted.ps1"
+$SsdDir = Join-Path $SearcherDir "ssd_watcher"
 $SsdCheckPath = Join-Path $SsdDir "run_ssd_check.ps1"
-$InboundPath = Join-Path $RepoRoot "jarvis_inbound_listener.ps1"
+$InboundPath = Join-Path $JarvisDir "jarvis_inbound_listener.ps1"
 
 foreach ($req in @($VbsPath, $LocalCheckPath, $RetryPath, $SsdCheckPath, $InboundPath)) {
     if (-not (Test-Path $req)) {

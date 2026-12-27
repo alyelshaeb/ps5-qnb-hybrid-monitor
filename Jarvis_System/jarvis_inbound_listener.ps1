@@ -1,11 +1,12 @@
 ﻿$ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$RepoRoot = Split-Path -Parent $ScriptDir
 $powerCheckScript = Join-Path $ScriptDir "check_power_state.ps1"
 if ((Test-Path $powerCheckScript) -and ((& $powerCheckScript | Select-Object -Last 1) -eq "OFF")) { exit 0 }
-$EnvFile = Join-Path $ScriptDir ".env"
+$EnvFile = Join-Path $RepoRoot ".env"
 $BridgeCsFile = Join-Path $ScriptDir "jarvis_live_bridge.cs"
-$StateFile = Join-Path $ScriptDir "state.json"
-$LogDir = Join-Path $ScriptDir "logs"
+$StateFile = Join-Path $RepoRoot "state.json"
+$LogDir = Join-Path $RepoRoot "logs"
 $LogFile = Join-Path $LogDir "jarvis_inbound_listener.log"
 
 if (-not (Test-Path $LogDir)) {

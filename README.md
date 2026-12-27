@@ -3,14 +3,18 @@
 24/7 hybrid monitoring system combining **local laptop checks** (`run_local_check.ps1` + headless browser/AI verification), **GitHub Actions** (`.github/workflows/ps5_monitor.yml` Playwright Chromium cloud fallback), **Cloudflare Worker** (`cloudflare-worker/worker.js` Telegram webhook & remote power switch), and the standalone **PS5 Internal SSD Cash Watcher** (`ssd_watcher/`), coordinated via `state.json` and **Telegram** alerts.
 
 ## Project Layout (`ps5-qnb-hybrid-monitor/`)
-- `monitor.py` — Unified 24-store PS5 monitor (Slim Digital 825GB primary + Slim Disc 1TB & 2-controller bundles), NBE/QNB installment engine, Telegram alerts, and SIP/Gemini voice bridge.
-- `monitor_config.json` — Feature flags (`enable_nbe_monitoring`, `enable_qnb_monitoring`).
-- `state.json` — Shared laptop/cloud monitor state and heartbeats.
-- `ssd_watcher/` — Standalone PS5 M.2 NVMe Gen4 (built-in heatsink, 1TB/2TB under 10,000 EGP) cash watcher (`ssd_monitor.py`, `run_ssd_check.ps1`, `test_ssd_watcher.py`).
-- `cloudflare-worker/worker.js` — 24/7 Telegram bot command webhook, remote pause/resume switch, and GitHub Actions dispatch proxy.
-- `run_local_check.ps1`, `retry_if_interrupted.ps1`, `check_power_state.ps1`, `jarvis_toggle.ps1`, `JARVIS_ON_OFF.vbs`, `run_silent.vbs` — Local orchestration and silent execution wrappers.
-- `setup_windows_tasks.ps1` & `make_tasks_silent.ps1` — Path-independent (`$PSScriptRoot`) Windows Task Scheduler setup & silent-execution configurators for all 5 `PS5_*` tasks.
-- `test_v2_suite.py` — Automated verification suite for the core PS5/NBE/QNB monitor.
+- **`PS5_Searcher/`** — Everything for finding PS5 & SSD prices and running simulations:
+  - `monitor.py` — Unified 26-store PS5 monitor (Slim Digital 825GB primary + Slim Disc 1TB & 2-controller bundles), NBE/QNB installment engine, Telegram alerts, and SIP/Gemini voice bridge.
+  - `monitor_config.json` — Feature flags (`enable_nbe_monitoring`, `enable_qnb_monitoring`).
+  - `ssd_watcher/` — Standalone PS5 M.2 NVMe Gen4 (built-in heatsink, 1TB/2TB under 10,000 EGP) cash watcher (`ssd_monitor.py`, `run_ssd_check.ps1`, `test_ssd_watcher.py`).
+  - `run_local_check.ps1`, `retry_if_interrupted.ps1`, `fetch_local_snapshot.ps1`, `fetch_single_url.ps1`, `capture_screenshot.ps1`, `run_local_phase1.ps1`, `run_local_phase2.ps1` — Local checking helpers.
+  - `setup_windows_tasks.ps1`, `make_tasks_silent.ps1`, `make_tasks_silent.bat` — Windows Task Scheduler setup & silent-execution configurators for all 5 `PS5_*` tasks.
+  - `test_v2_suite.py` — Automated 43-case verification suite.
+- **`Jarvis_System/`** — Everything for Jarvis voice calls, Telegram bot, and the ON/OFF power switch:
+  - `jarvis_inbound_listener.ps1`, `jarvis_live_bridge.cs`, `send_sip_call.ps1` — Two-way voice bridge & SIP phone calling.
+  - `check_power_state.ps1`, `jarvis_toggle.ps1`, `JARVIS_ON_OFF.vbs` — Remote/local ON & OFF power switch.
+  - `cloudflare-worker/worker.js` — 24/7 Telegram bot command webhook, remote pause/resume switch, and GitHub Actions dispatch proxy.
+- **Shared root files** — `state.json` (kept at root for zero-downtime live cloud sync), `run_silent.vbs`, `requirements.txt`, `.env` (gitignored), `logs/`.
 
 ## Monitored Stores (24 Egypt Retailers)
 1. **Dubai Phone** (`dubai_phone`)

@@ -164,8 +164,8 @@ jobs:
       - name: Run V2 verification suite (when requested)
         if: ${{ github.event.inputs.run_tests == 'true' }}
         run: |
-          python -m py_compile monitor.py
-          python test_v2_suite.py
+          python -m py_compile PS5_Searcher/monitor.py
+          python PS5_Searcher/test_v2_suite.py
 
       - name: Run live test call (when requested)
         if: ${{ github.event.inputs.test_call == 'true' }}
@@ -180,7 +180,7 @@ jobs:
           SIP_CALLER_USER: ${{ secrets.SIP_CALLER_USER }}
           SIP_CALLER_PASS: ${{ secrets.SIP_CALLER_PASS }}
           SIP_TARGET_USER: ${{ secrets.SIP_TARGET_USER }}
-        run: python monitor.py --test-call
+        run: python PS5_Searcher/monitor.py --test-call
 
       - name: Run live two-way Jarvis talk call (when requested)
         if: ${{ github.event.inputs.talk_call == 'true' }}
@@ -195,7 +195,7 @@ jobs:
           SIP_CALLER_USER: ${{ secrets.SIP_CALLER_USER }}
           SIP_CALLER_PASS: ${{ secrets.SIP_CALLER_PASS }}
           SIP_TARGET_USER: ${{ secrets.SIP_TARGET_USER }}
-        run: python monitor.py --talk
+        run: python PS5_Searcher/monitor.py --talk
 
       - name: Run morning briefing call (when requested)
         if: ${{ github.event.inputs.morning_briefing == 'true' }}
@@ -210,7 +210,7 @@ jobs:
           SIP_CALLER_USER: ${{ secrets.SIP_CALLER_USER }}
           SIP_CALLER_PASS: ${{ secrets.SIP_CALLER_PASS }}
           SIP_TARGET_USER: ${{ secrets.SIP_TARGET_USER }}
-        run: python monitor.py --morning-briefing
+        run: python PS5_Searcher/monitor.py --morning-briefing
 
       - name: Run cloud fallback monitor
         if: steps.gate.outputs.run_live == 'true'
@@ -234,7 +234,7 @@ jobs:
           if [ "${{ github.event.inputs.notify_status }}" = "true" ]; then
             args+=("--notify-status")
           fi
-          python monitor.py "${args[@]}"
+          python PS5_Searcher/monitor.py "${args[@]}"
 
       - name: Commit and push updated state.json
         if: steps.gate.outputs.run_live == 'true' || github.event.inputs.morning_briefing == 'true' || github.event.inputs.talk_call == 'true'

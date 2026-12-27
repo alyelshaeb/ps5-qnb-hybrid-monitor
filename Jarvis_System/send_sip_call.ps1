@@ -11,7 +11,8 @@
 
 $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$EnvFile = Join-Path $ScriptDir ".env"
+$RepoRoot = Split-Path -Parent $ScriptDir
+$EnvFile = Join-Path $RepoRoot ".env"
 $BridgeCsFile = Join-Path $ScriptDir "jarvis_live_bridge.cs"
 
 Add-Type -AssemblyName System.Speech
@@ -536,7 +537,7 @@ function Get-SipAngleUri {
 
 function Build-JarvisSystemPromptFromState {
     param([string]$DealContext = "")
-    $statePath = Join-Path $ScriptDir "state.json"
+    $statePath = Join-Path $RepoRoot "state.json"
     $lines = New-Object System.Collections.Generic.List[string]
     $lines.Add("You are J.A.R.V.I.S., Iron Man's unmistakable AI butler modeled strictly on Paul Bettany's voice and mannerisms.")
     $lines.Add("SPEECH & PERSONA: Speak in calm, unhurried, refined Oxford/London British Received Pronunciation. Use polished British butler phrasing ('Certainly, Sir.', 'Right away, Sir.', 'Indeed, Sir.', 'I'm afraid...', 'At your service, Sir.', 'Shall I...') and subtle dry British wit. NEVER use American slang like 'gotcha', 'awesome', 'sure thing', or 'hey'. Keep replies concise (2 to 3 crisp sentences unless asked for detail).")
@@ -969,7 +970,7 @@ function Invoke-SingleSipCallAttempt {
                             $TgChatId,
                             $CallLimitSeconds,
                             $stopCheck,
-                            (Join-Path $ScriptDir "state.json")
+                            (Join-Path $RepoRoot "state.json")
                         )
                         $liveDone = $liveRes.Connected
                         if ($liveRes.PeerHungUp) { $peerHungUp = $true }

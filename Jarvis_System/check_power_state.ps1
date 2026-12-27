@@ -1,5 +1,5 @@
 $ErrorActionPreference = "SilentlyContinue"
-$RepoRoot = $PSScriptRoot
+$RepoRoot = Split-Path -Parent $PSScriptRoot
 $FlagFile = Join-Path $RepoRoot "SYSTEM_PAUSED.flag"
 $PowerUrl = "https://ps5-qnb-monitor-worker.alyelshaeb.workers.dev/power-status"
 

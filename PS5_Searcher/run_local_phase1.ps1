@@ -5,13 +5,14 @@ param()
 # Writes strictly to logs/phase1_draft.json. Never edits state.json or sends Telegram messages.
 
 $ErrorActionPreference = "Stop"
-$RepoRoot = $PSScriptRoot
+$SearcherDir = $PSScriptRoot
+$RepoRoot = Split-Path -Parent $SearcherDir
 $LogDir = Join-Path $RepoRoot "logs"
 $PdfDir = Join-Path $LogDir "qnb_pdfs"
 $SnapshotFile = Join-Path $LogDir "latest_snapshot.txt"
 $DraftFile = Join-Path $LogDir "phase1_draft.json"
 $StateFile = Join-Path $RepoRoot "state.json"
-$ConfigFile = Join-Path $RepoRoot "monitor_config.json"
+$ConfigFile = Join-Path $SearcherDir "monitor_config.json"
 
 $EnableNbe = $false
 if (Test-Path $ConfigFile) {

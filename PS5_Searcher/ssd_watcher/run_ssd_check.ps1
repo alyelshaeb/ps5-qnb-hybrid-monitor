@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 $SsdDir = $PSScriptRoot
-$RepoRoot = Split-Path -Parent $SsdDir
-$powerCheckScript = Join-Path $RepoRoot "check_power_state.ps1"
+$RepoRoot = Split-Path -Parent (Split-Path -Parent $SsdDir)
+$powerCheckScript = Join-Path $RepoRoot "Jarvis_System\check_power_state.ps1"
 if ((Test-Path $powerCheckScript) -and ((& $powerCheckScript | Select-Object -Last 1) -eq "OFF")) { exit 0 }
 $PythonExe = Join-Path $RepoRoot ".venv\Scripts\python.exe"
 $MonitorScript = Join-Path $SsdDir "ssd_monitor.py"

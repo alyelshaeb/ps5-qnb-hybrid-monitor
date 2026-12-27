@@ -5,13 +5,15 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$RepoRoot = $PSScriptRoot
-$powerCheckScript = Join-Path $RepoRoot "check_power_state.ps1"
+$SearcherDir = $PSScriptRoot
+$RepoRoot = Split-Path -Parent $SearcherDir
+$JarvisDir = Join-Path $RepoRoot "Jarvis_System"
+$powerCheckScript = Join-Path $JarvisDir "check_power_state.ps1"
 if ((Test-Path $powerCheckScript) -and ((& $powerCheckScript | Select-Object -Last 1) -eq "OFF")) { exit 0 }
 $LogDir = Join-Path $RepoRoot "logs"
 $LogFile = Join-Path $LogDir "local_check.log"
-$Phase1Script = Join-Path $RepoRoot "run_local_phase1.ps1"
-$Phase2Script = Join-Path $RepoRoot "run_local_phase2.ps1"
+$Phase1Script = Join-Path $SearcherDir "run_local_phase1.ps1"
+$Phase2Script = Join-Path $SearcherDir "run_local_phase2.ps1"
 $Phase1DraftFile = Join-Path $LogDir "phase1_draft.json"
 $Phase2AuditFile = Join-Path $LogDir "phase2_audit.json"
 $LockFile = Join-Path $LogDir "local_check.lock"
@@ -20,7 +22,7 @@ $InterruptAuditFile = Join-Path $LogDir "interrupt_audit.log"
 $StateFile = Join-Path $RepoRoot "state.json"
 $EnvFile = Join-Path $RepoRoot ".env"
 $HealthFile = Join-Path $LogDir "health.json"
-$ConfigFile = Join-Path $RepoRoot "monitor_config.json"
+$ConfigFile = Join-Path $SearcherDir "monitor_config.json"
 
 $EnableNbe = $false
 if (Test-Path $ConfigFile) {
@@ -1123,7 +1125,7 @@ try {
         $UsedUnifiedPython = $true
         Update-RunMarkerStep "Step 2: monitor.py --local"
         Write-Log "Step 2 (Unified V3.0 Engine): Running fast local monitor.py --local..."
-        $monExit = Invoke-Native -FilePath $VenvPython -Arguments @("-u", (Join-Path $RepoRoot "monitor.py"), "--local") -LogPrefix "monitor" -Stream
+        $monExit = Invoke-Native -FilePath $VenvPython -Arguments @("-u", (Join-Path $SearcherDir "monitor.py"), "--local") -LogPrefix "monitor" -Stream
         if ($monExit -ne 0) {
             Write-Log "ERROR: monitor.py --local failed (exit=$monExit). Restoring pre-run state.json so unverified data is NOT pushed."
             if ($PreRunStateRaw) {
@@ -1141,7 +1143,7 @@ try {
         }
 
         Write-Log "Step 2: Capturing live home-IP snapshot of NBE, QNB, store bank pages, and all 26 stores..."
-        $SnapshotScript = Join-Path $RepoRoot "fetch_local_snapshot.ps1"
+        $SnapshotScript = Join-Path $SearcherDir "fetch_local_snapshot.ps1"
         if (Test-Path $SnapshotScript) {
             $snapExit = Invoke-Native -FilePath "powershell.exe" -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $SnapshotScript) -LogPrefix "snapshot"
             Write-Log "Snapshot capture finished (exit=$snapExit)."
