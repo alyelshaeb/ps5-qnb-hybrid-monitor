@@ -420,7 +420,7 @@
     },
     "elaraby": {
       "model": "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": 43499.0,
       "url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
@@ -1225,12 +1225,12 @@
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
-    "raneen": 1,
+    "raneen": 0,
     "miami_center": 0,
     "carrefour_eg": 0,
-    "el_hoda_tel": 1,
+    "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 10,
+    "sharaf_dg": 11,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1240,39 +1240,37 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-27T03:21:17Z",
+  "previous_check_timestamp": "2026-12-27T03:51:42Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-27T03:55:19Z",
+    "audited_at_utc": "2026-12-27T04:24:27Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
       "btech",
+      "el_hoda_tel",
       "games2egypt",
       "miami_center",
       "noon_eg",
+      "raneen",
       "shamy_stores",
       "taha_game_shop",
       "xprs"
     ],
-    "corrections_made": [
-      "Raneen: prevented false flip on blocked/failed fetch (kept IN STOCK)",
-      "El-Hoda Tel: prevented false flip on blocked/failed fetch (kept IN STOCK)"
-    ],
+    "corrections_made": [],
     "blocked_stores": [
-      "el_hoda_tel",
+      "amazon_eg",
       "games_world_eg",
-      "raneen",
       "sharaf_dg"
     ],
     "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-26T22:28:49Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-27T03:51:42Z",
+  "last_run_timestamp": "2026-12-27T04:21:31Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
