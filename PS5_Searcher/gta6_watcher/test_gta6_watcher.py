@@ -81,37 +81,45 @@ def main() -> None:
     assert wc_rows[0]["account_type"] == "primary" and wc_rows[0]["price_egp"] == 2500 and wc_rows[0]["in_stock"] is True
     assert wc_rows[1]["account_type"] == "full" and wc_rows[1]["in_stock"] is False
 
-    # 6. Alexandria physical branch priority sorting, <2K alert, [ALEX BRANCH] tag, +470 true cost & dedup
+    # 6. Ultimate Primary priority, Alex branch sorting, alert targets/drops, +470 true cost & dedup
     assert gta6_monitor.STORE_META["c4storeeg"]["has_alex_branch"] is False, "C4 Store confirmed online-only via WhatsApp"
-    unsorted_prim = [
-        {"store_key": "c4storeeg", "store_name": "C4 Store", "trust": "100%", "has_alex_branch": False, "alex_area": "", "price_egp": 2150, "url": "https://c4storeeg.com/g"},
-        {"store_key": "alex_walkin_demo", "store_name": "Alex Walk-In Store", "trust": "100%", "has_alex_branch": True, "alex_area": "Sidi Bishr, Alexandria", "price_egp": 2400, "url": "https://example.com/alex"},
+    assert "breakers" in gta6_monitor.STORE_META
+    unsorted_ult = [
+        {"store_key": "c4storeeg", "store_name": "C4 Store", "trust": "100%", "has_alex_branch": False, "alex_area": "", "price_egp": 3100, "url": "https://c4storeeg.com/g"},
+        {"store_key": "alex_walkin_demo", "store_name": "Alex Walk-In Store", "trust": "100%", "has_alex_branch": True, "alex_area": "Sidi Bishr, Alexandria", "price_egp": 3400, "url": "https://example.com/alex"},
     ]
-    sorted_prim = gta6_monitor.sort_primary_listings(unsorted_prim)
-    assert sorted_prim[0]["store_key"] == "alex_walkin_demo" and sorted_prim[1]["store_key"] == "c4storeeg", "Alex branch MUST rank first!"
+    sorted_ult = gta6_monitor.sort_primary_listings(unsorted_ult)
+    assert sorted_ult[0]["store_key"] == "alex_walkin_demo" and sorted_ult[1]["store_key"] == "c4storeeg", "Alex branch MUST rank first!"
 
-    baseline_scan = {"primary": sorted_prim}
+    baseline_scan = {
+        "ultimate_primary": sorted_ult,
+        "primary": [{"store_key": "c4storeeg", "store_name": "C4 Store", "trust": "100%", "has_alex_branch": False, "alex_area": "", "price_egp": 2400, "url": "https://c4storeeg.com/g"}],
+    }
     a0, m0 = gta6_monitor.evaluate_alerts(baseline_scan, {})
-    assert a0 == [], f"2,150/2,400 should NOT alert on first run: {a0}"
+    assert a0 == [], f"Baseline should NOT alert on first run: {a0}"
 
-    exact_2000 = {"primary": [{"store_key": "c4storeeg", "store_name": "C4 Store", "trust": "100%", "has_alex_branch": False, "price_egp": 2000, "url": "https://c4storeeg.com/g"}]}
-    a_2000, m_2000 = gta6_monitor.evaluate_alerts(exact_2000, m0)
-    assert len(a_2000) == 1 and "PRIMARY PRICE DROP" in a_2000[0] and "TARGET HIT" not in a_2000[0], f"2,000 is drop only, not <2K target: {a_2000}"
+    ult_drop_scan = {
+        "ultimate_primary": [{"store_key": "c4storeeg", "store_name": "C4 Store", "trust": "100%", "has_alex_branch": False, "alex_area": "", "price_egp": 2950, "url": "https://c4storeeg.com/g"}],
+        "primary": [],
+    }
+    a_ud, m_ud = gta6_monitor.evaluate_alerts(ult_drop_scan, m0)
+    assert len(a_ud) == 1 and "ULTIMATE PRIMARY DROP" in a_ud[0]
 
-    hit_alex = {"primary": [
-        {"store_key": "alex_walkin_demo", "store_name": "Alex Walk-In Store", "trust": "100%", "has_alex_branch": True, "alex_area": "Sidi Bishr, Alexandria", "price_egp": 1999, "url": "https://example.com/alex"},
-        {"store_key": "c4storeeg", "store_name": "C4 Store", "trust": "100%", "has_alex_branch": False, "alex_area": "", "price_egp": 2150, "url": "https://c4storeeg.com/g"},
-    ]}
-    a_hit, m_hit = gta6_monitor.evaluate_alerts(hit_alex, m_2000)
-    assert len(a_hit) == 1 and a_hit[0].startswith("[ALEX BRANCH] TARGET HIT (<2K PRIMARY)")
-    a_dup, _ = gta6_monitor.evaluate_alerts(hit_alex, m_hit)
-    assert a_dup == [], "Should not repeat already-alerted target hit price"
+    ult_hit_scan = {
+        "ultimate_primary": [{"store_key": "alex_walkin_demo", "store_name": "Alex Walk-In Store", "trust": "100%", "has_alex_branch": True, "alex_area": "Sidi Bishr, Alexandria", "price_egp": 2499, "url": "https://example.com/alex"}],
+        "primary": [{"store_key": "c4storeeg", "store_name": "C4 Store", "trust": "100%", "has_alex_branch": False, "alex_area": "", "price_egp": 1999, "url": "https://c4storeeg.com/g"}],
+    }
+    a_hit, m_hit = gta6_monitor.evaluate_alerts(ult_hit_scan, m_ud)
+    assert any(x.startswith("[ALEX BRANCH] TARGET HIT (<2.5K ULTIMATE PRIMARY)") for x in a_hit), f"Missing ult hit: {a_hit}"
+    assert any("TARGET HIT (<2K PRIMARY)" in x for x in a_hit), f"Missing std hit: {a_hit}"
+    a_dup, _ = gta6_monitor.evaluate_alerts(ult_hit_scan, m_hit)
+    assert a_dup == [], "Should not repeat already-alerted target hits"
 
-    msg = gta6_monitor.format_gta6_message(hit_alex, alert_reasons=a_hit)
-    assert "Priority 1 — Alexandria Physical Stores" in msg
-    assert "Other Online Stores (+470 EGP Home Download)" in msg
-    assert msg.index("Alexandria Physical Stores") < msg.index("Other Online Stores")
-    assert "2,620 EGP" in msg and "1,999 EGP" in msg and "Secondary" not in msg
+    msg = gta6_monitor.format_gta6_message(ult_hit_scan, alert_reasons=a_hit)
+    assert "Priority 1 — GTA 6 Ultimate Edition Primary PS5" in msg
+    assert "Backup — GTA 6 Standard Edition Primary PS5" in msg
+    assert msg.index("Ultimate Edition Primary") < msg.index("Standard Edition Primary")
+    assert "2,469 EGP" in msg and "2,499 EGP" in msg and "Secondary" not in msg
 
     # 7. Atomic state write
     orig_state = gta6_monitor.STATE_FILE
@@ -163,7 +171,26 @@ def main() -> None:
         gta6_monitor.send_whatsapp_alert = orig_wa
         gta6_monitor.send_telegram_html = orig_tg
 
-    print("ALL 8 GTA 6 WATCHER TESTS PASSED.")
+    # 9. Breakers' Store HTML parser selects active sale prices, skips crossed-out & Secondary rows
+    sample_breakers = """
+    <div>
+      <div><div><p>Primary - Standard</p></div><div><p class="line-through">E£<!-- -->3,250</p><p class="text-neon-green">E£<!-- -->2,665</p></div></div>
+      <div><div><p>Secondary - Standard</p></div><div><p class="line-through">E£<!-- -->1,950</p><p class="text-neon-green">E£<!-- -->1,657.5</p></div></div>
+      <div><div><p>Primary - Ultimate</p></div><div><p class="line-through">E£<!-- -->4,000</p><p class="text-neon-green">E£<!-- -->3,920</p></div></div>
+      <div><div><p>Full - Standard</p></div><div><p class="text-neon-green">E£<!-- -->4,200</p></div></div>
+    </div>
+    """
+    br_rows = gta6_monitor.parse_breakers_html(
+        sample_breakers, "breakers", "https://breakers-store.site/games/grand-theft-auto-vi"
+    )
+    br_map = {(r["edition"], r["account_type"]): r["price_egp"] for r in br_rows}
+    assert br_map == {
+        ("standard", "primary"): 2665,
+        ("ultimate", "primary"): 3920,
+        ("standard", "full"): 4200,
+    }, f"Unexpected Breakers parse: {br_map}"
+
+    print("ALL 9 GTA 6 WATCHER TESTS PASSED.")
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ import threading
 from typing import Any
 from urllib.parse import urlencode
 
+from bs4 import BeautifulSoup
 import requests
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -30,7 +31,8 @@ HEADERS = {
     "Accept-Language": "en-US,en;q=0.9,ar;q=0.8",
 }
 
-PRIMARY_TARGET_EGP = 1999.0  # Strictly less than 2,000 EGP
+ULTIMATE_PRIMARY_TARGET_EGP = 2499.0  # Strictly less than 2,500 EGP
+PRIMARY_TARGET_EGP = 1999.0  # Standard Primary strictly less than 2,000 EGP
 MIN_PRIMARY_DROP_EGP = 150.0
 HOME_DOWNLOAD_COST_EGP = 470
 
@@ -59,6 +61,7 @@ STORE_META: dict[str, dict[str, Any]] = {
         "platform": "wc_html",
         "product_title": "Grand Theft Auto VI (GTA 6) PS5",
         "url": "https://shikogamestore.com/grand-theft-auto-vi-gta-6/",
+        "ultimate_url": "https://shikogamestore.com/grand-theft-auto-vi-ultimate-edition/",
     },
     "playpack": {
         "name": "Play Pack Store",
@@ -67,6 +70,14 @@ STORE_META: dict[str, dict[str, Any]] = {
         "alex_area": "",
         "platform": "shopify_js",
         "url": "https://playpack.store/products/grand-theft-auto-vi-ps5-digital-account",
+    },
+    "breakers": {
+        "name": "Breakers' Store",
+        "trust": "Blue-check, 100% / 1,578 reviews, Tax ID (online only)",
+        "has_alex_branch": False,
+        "alex_area": "",
+        "platform": "breakers_html",
+        "url": "https://breakers-store.site/games/grand-theft-auto-vi",
     },
 }
 
@@ -269,6 +280,65 @@ def parse_wc_store_api_product(
     return items
 
 
+def parse_breakers_html(
+    html_text: str,
+    store_key: str,
+    product_url: str,
+) -> list[dict[str, Any]]:
+    """Parse Breakers' Store GTA 6 PS5 card markup, picking sale prices and skipping crossed-out & Secondary rows."""
+    if is_blocked_url(product_url):
+        return []
+    soup = BeautifulSoup(html_text or "", "html.parser")
+    label_re = re.compile(r"^(Primary|Full)\s*-\s*(Standard|Ultimate)$", re.I)
+    items: list[dict[str, Any]] = []
+    seen_keys: set[tuple[str, str]] = set()
+
+    for p_el in soup.find_all("p"):
+        label_txt = " ".join(p_el.get_text(" ", strip=True).split())
+        m = label_re.match(label_txt)
+        if not m:
+            continue
+        card = p_el
+        price_val: float | None = None
+        card_txt = ""
+        for _ in range(6):
+            card = card.parent
+            if card is None:
+                break
+            c_txt = card.get_text(" ", strip=True)
+            if "E£" not in c_txt:
+                continue
+            p_tags = card.find_all("p")
+            active_prices: list[float] = []
+            for cand_p in p_tags:
+                classes = " ".join(cand_p.get("class") or []).lower()
+                if "line-through" in classes:
+                    continue
+                ptxt = cand_p.get_text("", strip=True)
+                if "E£" not in ptxt:
+                    continue
+                pm = re.search(r"E£\s*([\d,]+(?:\.\d{1,2})?)", ptxt)
+                if pm:
+                    try:
+                        active_prices.append(float(pm.group(1).replace(",", "")))
+                    except ValueError:
+                        pass
+            if active_prices:
+                price_val = active_prices[-1]
+                card_txt = c_txt
+                break
+        if price_val is None:
+            continue
+        in_stock = not bool(re.search(r"out\s*of\s*stock|sold\s*out|unavailable", card_txt, re.I))
+        row = _build_listing(store_key, "Grand Theft Auto VI (GTA 6) PS5", label_txt, price_val, in_stock, product_url)
+        if row:
+            dedup_k = (row["edition"], row["account_type"])
+            if dedup_k not in seen_keys:
+                seen_keys.add(dedup_k)
+                items.append(row)
+    return items
+
+
 def fetch_store(session: requests.Session, store_key: str) -> list[dict[str, Any]]:
     """Fetch and parse live GTA 6 PS5 variants for one trusted store."""
     sm = STORE_META[store_key]
@@ -281,9 +351,25 @@ def fetch_store(session: requests.Session, store_key: str) -> list[dict[str, Any
             r = session.get(url.rstrip("/") + ".js", headers=HEADERS, timeout=15)
             return parse_shopify_product_js(r.json(), store_key, url) if r.ok else []
 
-        if platform == "wc_html":
+        if platform == "breakers_html":
             r = session.get(url, headers=HEADERS, timeout=15)
-            return parse_wc_html_variations(r.text, store_key, sm.get("product_title", "Grand Theft Auto VI PS5"), url) if r.ok else []
+            return parse_breakers_html(r.text, store_key, url) if r.ok else []
+
+        if platform == "wc_html":
+            rows: list[dict[str, Any]] = []
+            r = session.get(url, headers=HEADERS, timeout=15)
+            if r.ok:
+                rows.extend(
+                    parse_wc_html_variations(r.text, store_key, sm.get("product_title", "Grand Theft Auto VI PS5"), url)
+                )
+            ult_url = sm.get("ultimate_url")
+            if ult_url:
+                ru = session.get(ult_url, headers=HEADERS, timeout=15)
+                if ru.ok:
+                    rows.extend(
+                        parse_wc_html_variations(ru.text, store_key, "Grand Theft Auto VI: Ultimate Edition PS5", ult_url)
+                    )
+            return rows
 
         if platform == "wc_hybrid":
             r = session.get(url, headers=HEADERS, timeout=15)
@@ -359,15 +445,19 @@ def scan_all_stores() -> dict[str, Any]:
             except Exception:
                 pass
 
+    ultimate_primary = sort_primary_listings(
+        [x for x in all_listings if x["edition"] == "ultimate" and x["account_type"] == "primary" and x["in_stock"]]
+    )
     primary_std = sort_primary_listings(
         [x for x in all_listings if x["edition"] == "standard" and x["account_type"] == "primary" and x["in_stock"]]
     )
-    alex_primary = [x for x in primary_std if x.get("has_alex_branch")]
+    alex_primary = [x for x in (ultimate_primary + primary_std) if x.get("has_alex_branch")]
     full_std = sorted(
         [x for x in all_listings if x["edition"] == "standard" and x["account_type"] == "full" and x["in_stock"]],
         key=lambda x: (0 if x.get("has_alex_branch") else 1, x["price_egp"], x["store_name"]),
     )
     return {
+        "ultimate_primary": ultimate_primary,
         "primary": primary_std,
         "alex_primary": alex_primary,
         "full": full_std,
@@ -380,12 +470,44 @@ def evaluate_alerts(
     scan: dict[str, Any],
     prev_state: dict[str, Any],
 ) -> tuple[list[str], dict[str, Any]]:
-    """Trigger alerts when Standard Primary drops below 2,000 EGP or drops >=150 EGP at any trusted store."""
+    """Alert on Ultimate Primary (<2.5K / >=150 drop) first, then Standard Primary (<2K / >=150 drop)."""
+    best_ult_by_store: dict[str, int] = {
+        str(k): int(v) for k, v in (prev_state.get("best_ultimate_by_store") or {}).items() if v is not None
+    }
     best_by_store: dict[str, int] = {
         str(k): int(v) for k, v in (prev_state.get("best_primary_by_store") or {}).items() if v is not None
     }
     alerted_keys = set(prev_state.get("alerted_keys") or [])
     alert_reasons: list[str] = []
+
+    overall_best_ult = prev_state.get("overall_best_ultimate_egp")
+    for item in (scan.get("ultimate_primary") or []):
+        sk = item["store_key"]
+        price_val = int(item["price_egp"])
+        prev_store_best = best_ult_by_store.get(sk)
+        prefix = "[ALEX BRANCH] " if item.get("has_alex_branch") else ""
+
+        target_key = f"target:ultimate_primary:{sk}:{price_val}"
+        drop_key = f"drop:ultimate_primary:{sk}:{price_val}"
+
+        if price_val <= ULTIMATE_PRIMARY_TARGET_EGP:
+            if target_key not in alerted_keys:
+                alerted_keys.add(target_key)
+                alert_reasons.append(
+                    f"{prefix}TARGET HIT (<2.5K ULTIMATE PRIMARY): {item['store_name']} at {price_val:,} EGP!"
+                )
+        elif prev_store_best is not None and (prev_store_best - price_val) >= MIN_PRIMARY_DROP_EGP:
+            if drop_key not in alerted_keys:
+                alerted_keys.add(drop_key)
+                drop_amt = prev_store_best - price_val
+                alert_reasons.append(
+                    f"{prefix}ULTIMATE PRIMARY DROP: {item['store_name']} down {drop_amt:,} EGP to {price_val:,} EGP"
+                )
+
+        if prev_store_best is None or price_val < prev_store_best:
+            best_ult_by_store[sk] = price_val
+        if overall_best_ult is None or price_val < int(overall_best_ult):
+            overall_best_ult = price_val
 
     overall_best = prev_state.get("overall_best_primary_egp")
     for item in (scan.get("primary") or []):
@@ -417,9 +539,11 @@ def evaluate_alerts(
             overall_best = price_val
 
     updated_meta = {
+        "best_ultimate_by_store": best_ult_by_store,
+        "overall_best_ultimate_egp": int(overall_best_ult) if overall_best_ult is not None else None,
         "best_primary_by_store": best_by_store,
         "overall_best_primary_egp": int(overall_best) if overall_best is not None else None,
-        "alerted_keys": sorted(alerted_keys)[-80:],
+        "alerted_keys": sorted(alerted_keys)[-100:],
     }
     return alert_reasons, updated_meta
 
@@ -428,49 +552,45 @@ def format_gta6_message(
     scan: dict[str, Any],
     alert_reasons: list[str] | None = None,
 ) -> str:
-    """Build a concise HTML alert/report for verified GTA 6 PS5 digital account prices."""
+    """Build a concise HTML alert/report prioritizing GTA 6 Ultimate Edition Primary PS5."""
     cairo_now = datetime.now(timezone.utc).astimezone(CAIRO_TZ).strftime("%b %d, %I:%M %p Cairo")
     header = (
-        "<b>GTA 6 (PS5) Primary Price Alert!</b>"
+        "<b>GTA 6 (PS5) Ultimate Primary Price Alert!</b>"
         if alert_reasons
-        else "<b>GTA 6 (PS5) Trusted Store Prices</b>"
+        else "<b>GTA 6 (PS5) Ultimate Primary Prices</b>"
     )
     lines = [
         header,
-        f"<b>Checked:</b> {html.escape(cairo_now)} (Target: Standard Primary under 2,000 EGP)",
+        f"<b>Checked:</b> {html.escape(cairo_now)} (Priority: Ultimate Primary &lt; 2,500 EGP | Backup: Standard Primary &lt; 2,000 EGP)",
     ]
     if alert_reasons:
         lines.append("")
         for reason in alert_reasons:
             lines.append(f"- <b>{html.escape(reason)}</b>")
 
-    prim_rows = sort_primary_listings(list(scan.get("primary") or []))
-    alex_rows = [r for r in prim_rows if r.get("has_alex_branch")]
-    online_rows = [r for r in prim_rows if not r.get("has_alex_branch")]
-
-    lines.extend(["", "<b>Priority 1 — Alexandria Physical Stores (Walk-In):</b>"])
-    if alex_rows:
-        for row in alex_rows[:4]:
+    def _append_tier(title: str, rows: list[dict[str, Any]]) -> None:
+        lines.extend(["", f"<b>{title}</b>"])
+        sorted_rows = sort_primary_listings(list(rows or []))
+        if not sorted_rows:
+            lines.append("- None in stock right now")
+            return
+        for row in sorted_rows[:4]:
             link = f'<a href="{html.escape(row["url"], quote=True)}">{html.escape(row["store_name"])}</a>'
-            area_note = f" — {html.escape(row['alex_area'])}" if row.get("alex_area") else ""
-            lines.append(f"- {link}{area_note}: <b>{row['price_egp']:,} EGP</b> ({html.escape(row['trust'])})")
-    else:
-        lines.append("- None verified with a live website yet (all tracked stores below are online-only)")
+            if row.get("has_alex_branch"):
+                area_note = f" — {html.escape(row['alex_area'])}" if row.get("alex_area") else ""
+                lines.append(f"- [ALEX BRANCH] {link}{area_note}: <b>{row['price_egp']:,} EGP</b> ({html.escape(row['trust'])})")
+            else:
+                true_total = int(row["price_egp"]) + HOME_DOWNLOAD_COST_EGP
+                lines.append(
+                    f"- {link}: <b>{row['price_egp']:,} EGP</b> (+{HOME_DOWNLOAD_COST_EGP} internet = <b>{true_total:,} EGP</b>)"
+                )
 
-    lines.extend(["", f"<b>Other Online Stores (+{HOME_DOWNLOAD_COST_EGP} EGP Home Download):</b>"])
-    if online_rows:
-        for row in online_rows[:4]:
-            link = f'<a href="{html.escape(row["url"], quote=True)}">{html.escape(row["store_name"])}</a>'
-            true_total = int(row["price_egp"]) + HOME_DOWNLOAD_COST_EGP
-            lines.append(
-                f"- {link}: <b>{row['price_egp']:,} EGP</b> (+{HOME_DOWNLOAD_COST_EGP} internet = <b>{true_total:,} EGP</b>)"
-            )
-    else:
-        lines.append("- None in stock right now")
+    _append_tier("Priority 1 — GTA 6 Ultimate Edition Primary PS5:", scan.get("ultimate_primary") or [])
+    _append_tier("Backup — GTA 6 Standard Edition Primary PS5:", scan.get("primary") or [])
 
     lines.extend([
         "",
-        "<i>Walk-in Alexandria branches give you real face-to-face accountability if an account ever locks. Always confirm warranty terms in writing before paying.</i>",
+        "<i>Top Facebook Ultimate Primary benchmarks: GameHost 2,700 EGP (+470 = 3,170, 2-yr warranty) | GOAT Store 2,900 EGP (+470 = 3,370).</i>",
     ])
     return "\n".join(lines)
 
@@ -714,11 +834,16 @@ def main() -> int:
 
     new_state = {
         "last_checked_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "target_ultimate_primary_max_egp": int(ULTIMATE_PRIMARY_TARGET_EGP),
         "target_primary_max_egp": int(PRIMARY_TARGET_EGP),
+        "best_ultimate_primary": (scan["ultimate_primary"][0] if scan["ultimate_primary"] else None),
         "best_primary": (scan["primary"][0] if scan["primary"] else None),
         "best_alex_primary": (scan["alex_primary"][0] if scan.get("alex_primary") else None),
+        "ultimate_primary_listings": scan["ultimate_primary"],
         "primary_listings": scan["primary"],
         "full_listings": scan["full"],
+        "best_ultimate_by_store": meta["best_ultimate_by_store"],
+        "overall_best_ultimate_egp": meta["overall_best_ultimate_egp"],
         "best_primary_by_store": meta["best_primary_by_store"],
         "overall_best_primary_egp": meta["overall_best_primary_egp"],
         "alerted_keys": meta["alerted_keys"],
@@ -727,8 +852,10 @@ def main() -> int:
 
     if args.report:
         print(json.dumps({
+            "best_ultimate_primary": new_state["best_ultimate_primary"],
             "best_primary": new_state["best_primary"],
             "best_alex_primary": new_state["best_alex_primary"],
+            "ultimate_primary_listings": scan["ultimate_primary"],
             "primary_listings": scan["primary"],
             "full_listings": scan["full"],
         }, indent=2, ensure_ascii=False))
@@ -740,7 +867,7 @@ def main() -> int:
     else:
         print(
             f"GTA 6 check finished cleanly: stores={scan['stores_checked']} "
-            f"primary={len(scan['primary'])} alerts={len(alert_reasons)}"
+            f"ultimate_primary={len(scan['ultimate_primary'])} standard_primary={len(scan['primary'])} alerts={len(alert_reasons)}"
         )
     return 0
 
