@@ -34,7 +34,7 @@ PRIMARY_TARGET_EGP = 1999.0  # Strictly less than 2,000 EGP
 MIN_PRIMARY_DROP_EGP = 150.0
 HOME_DOWNLOAD_COST_EGP = 470
 
-BLOCKED_DOMAINS: tuple[str, ...] = ("pigamer.com",)
+BLOCKED_DOMAINS: tuple[str, ...] = ("pigamer.com", "s7sstore.com")
 
 PRICE_BOUNDS_EGP: dict[str, tuple[float, float]] = {
     "primary": (500.0, 5500.0),
@@ -42,14 +42,6 @@ PRICE_BOUNDS_EGP: dict[str, tuple[float, float]] = {
 }
 
 STORE_META: dict[str, dict[str, Any]] = {
-    "s7sstore": {
-        "name": "S7S Store",
-        "trust": "Verified FB page (12K)",
-        "has_alex_branch": False,
-        "alex_area": "",
-        "platform": "shopify_js",
-        "url": "https://s7sstore.com/products/grand-theft-auto-vi-ps",
-    },
     "c4storeeg": {
         "name": "C4 Store",
         "trust": "100% / 338 reviews, 2-yr warranty (online only)",

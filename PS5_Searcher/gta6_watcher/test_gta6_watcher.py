@@ -13,7 +13,7 @@ import gta6_monitor
 
 def main() -> None:
     # 1. Classifier accepts Primary (PS5 / Primary 5) and Full accounts ONLY
-    assert gta6_monitor.classify_gta6_variant("GTA 6 PS5 | Grand Theft Auto VI", "Standard / Primary PS5", "https://s7sstore.com/products/grand-theft-auto-vi-ps") == {
+    assert gta6_monitor.classify_gta6_variant("GTA 6 PS5 | Grand Theft Auto VI", "Standard / Primary PS5", "https://playpack.store/products/grand-theft-auto-vi-ps5-digital-account") == {
         "edition": "standard",
         "account_type": "primary",
     }
@@ -21,48 +21,51 @@ def main() -> None:
         "edition": "standard",
         "account_type": "primary",
     }
-    assert gta6_monitor.classify_gta6_variant("Grand Theft Auto VI", "Ultimate / Full Account", "https://s7sstore.com/gta6") == {
+    assert gta6_monitor.classify_gta6_variant("Grand Theft Auto VI", "Ultimate / Full Account", "https://playpack.store/gta6") == {
         "edition": "ultimate",
         "account_type": "full",
     }
 
     # 2. Classifier strictly rejects Secondary (incl. "Secondry" typo), Xbox, PC, GTA 5, 3D clock, rentals, PS4-only
     bad_cases = (
-        ("Grand Theft Auto VI (GTA 6) PS", "Standard / Secondary", "https://s7sstore.com/gta6"),
+        ("Grand Theft Auto VI (GTA 6) PS", "Standard / Secondary", "https://playpack.store/gta6"),
         ("Grand Theft Auto VI (GTA 6) PS", "Standard / Secondry", "https://c4storeeg.com/gta6"),
-        ("Grand Theft Auto VI (GTA 6) PS", "Ultimate / Secondary", "https://s7sstore.com/gta6"),
-        ("GTA 6 Xbox Series X|S", "Standard / Home", "https://s7sstore.com/x"),
+        ("Grand Theft Auto VI (GTA 6) PS", "Ultimate / Secondary", "https://playpack.store/gta6"),
+        ("GTA 6 Xbox Series X|S", "Standard / Home", "https://playpack.store/x"),
         ("Grand Theft Auto 6 Clock [3D Printed]", "Black", "https://playpack.store/clock"),
-        ("Grand Theft Auto V (GTA 5) PS5", "Primary PS5", "https://s7sstore.com/gta5"),
+        ("Grand Theft Auto V (GTA 5) PS5", "Primary PS5", "https://playpack.store/gta5"),
         ("Grand Theft Auto VI PS5", "Primary PS4", "https://c4storeeg.com/gta6"),
-        ("Grand Theft Auto VI PC Steam", "Full Account", "https://s7sstore.com/pc"),
+        ("Grand Theft Auto VI PC Steam", "Full Account", "https://playpack.store/pc"),
         ("Grand Theft Auto VI Weekly Rental", "Primary PS5", "https://c4storeeg.com/rent"),
     )
     for pt, vt, u in bad_cases:
         assert gta6_monitor.classify_gta6_variant(pt, vt, u) is None, f"Should reject: {pt} | {vt}"
 
-    # 3. PiGamer blocked-domain guard
-    assert gta6_monitor.is_blocked_url("https://pigamer.com/product/grand-theft-auto-vi/") is True
-    assert gta6_monitor.classify_gta6_variant(
-        "Grand Theft Auto VI", "Primary PS5", "https://pigamer.com/product/grand-theft-auto-vi/"
-    ) is None
+    # 3. PiGamer & S7S Store blocked-domain guards (removed after real buyer scam reports)
+    assert "s7sstore" not in gta6_monitor.STORE_META
+    for bad_url in (
+        "https://pigamer.com/product/grand-theft-auto-vi/",
+        "https://s7sstore.com/products/grand-theft-auto-vi-ps",
+    ):
+        assert gta6_monitor.is_blocked_url(bad_url) is True
+        assert gta6_monitor.classify_gta6_variant("Grand Theft Auto VI", "Primary PS5", bad_url) is None
 
     # 4. Shopify product .js parser (piasters -> EGP; Secondary excluded cleanly)
     sample_shopify = {
-        "title": "GTA 6 PS5 | Grand Theft Auto VI – جاتا 6 بلايستيشن 5",
+        "title": "Grand Theft Auto VI Standard Edition (Ps5) [Digital account]",
         "variants": [
-            {"title": "Standard / Primary PS5", "price": 215000, "available": True},
-            {"title": "Standard / Secondary", "price": 147200, "available": True},
-            {"title": "Standard / Full Account", "price": 373600, "available": True},
-            {"title": "Ultimate / Primary PS5", "price": 265000, "available": True},
+            {"title": "English / Primary Ps5", "price": 265000, "available": True},
+            {"title": "English / Secondary", "price": 165000, "available": True},
+            {"title": "English / Full", "price": 420000, "available": False},
+            {"title": "Ultimate / Primary PS5", "price": 325000, "available": True},
         ],
     }
     sp_rows = gta6_monitor.parse_shopify_product_js(
-        sample_shopify, "s7sstore", "https://s7sstore.com/products/grand-theft-auto-vi-ps"
+        sample_shopify, "playpack", "https://playpack.store/products/grand-theft-auto-vi-ps5-digital-account"
     )
     assert len(sp_rows) == 3
     prim_sp = [r for r in sp_rows if r["edition"] == "standard" and r["account_type"] == "primary"][0]
-    assert prim_sp["price_egp"] == 2150 and prim_sp["in_stock"] is True
+    assert prim_sp["price_egp"] == 2650 and prim_sp["in_stock"] is True
 
     # 5. WooCommerce HTML data-product_variations parser (Secondary excluded cleanly)
     sample_vars = [
@@ -81,23 +84,23 @@ def main() -> None:
     # 6. Alexandria physical branch priority sorting, <2K alert, [ALEX BRANCH] tag, +470 true cost & dedup
     assert gta6_monitor.STORE_META["c4storeeg"]["has_alex_branch"] is False, "C4 Store confirmed online-only via WhatsApp"
     unsorted_prim = [
-        {"store_key": "s7sstore", "store_name": "S7S Store", "trust": "Verified", "has_alex_branch": False, "alex_area": "", "price_egp": 2150, "url": "https://s7sstore.com/g"},
+        {"store_key": "c4storeeg", "store_name": "C4 Store", "trust": "100%", "has_alex_branch": False, "alex_area": "", "price_egp": 2150, "url": "https://c4storeeg.com/g"},
         {"store_key": "alex_walkin_demo", "store_name": "Alex Walk-In Store", "trust": "100%", "has_alex_branch": True, "alex_area": "Sidi Bishr, Alexandria", "price_egp": 2400, "url": "https://example.com/alex"},
     ]
     sorted_prim = gta6_monitor.sort_primary_listings(unsorted_prim)
-    assert sorted_prim[0]["store_key"] == "alex_walkin_demo" and sorted_prim[1]["store_key"] == "s7sstore", "Alex branch MUST rank first!"
+    assert sorted_prim[0]["store_key"] == "alex_walkin_demo" and sorted_prim[1]["store_key"] == "c4storeeg", "Alex branch MUST rank first!"
 
     baseline_scan = {"primary": sorted_prim}
     a0, m0 = gta6_monitor.evaluate_alerts(baseline_scan, {})
     assert a0 == [], f"2,150/2,400 should NOT alert on first run: {a0}"
 
-    exact_2000 = {"primary": [{"store_key": "s7sstore", "store_name": "S7S Store", "trust": "Verified", "has_alex_branch": False, "price_egp": 2000, "url": "https://s7sstore.com/g"}]}
+    exact_2000 = {"primary": [{"store_key": "c4storeeg", "store_name": "C4 Store", "trust": "100%", "has_alex_branch": False, "price_egp": 2000, "url": "https://c4storeeg.com/g"}]}
     a_2000, m_2000 = gta6_monitor.evaluate_alerts(exact_2000, m0)
     assert len(a_2000) == 1 and "PRIMARY PRICE DROP" in a_2000[0] and "TARGET HIT" not in a_2000[0], f"2,000 is drop only, not <2K target: {a_2000}"
 
     hit_alex = {"primary": [
         {"store_key": "alex_walkin_demo", "store_name": "Alex Walk-In Store", "trust": "100%", "has_alex_branch": True, "alex_area": "Sidi Bishr, Alexandria", "price_egp": 1999, "url": "https://example.com/alex"},
-        {"store_key": "s7sstore", "store_name": "S7S Store", "trust": "Verified", "has_alex_branch": False, "alex_area": "", "price_egp": 2150, "url": "https://s7sstore.com/g"},
+        {"store_key": "c4storeeg", "store_name": "C4 Store", "trust": "100%", "has_alex_branch": False, "alex_area": "", "price_egp": 2150, "url": "https://c4storeeg.com/g"},
     ]}
     a_hit, m_hit = gta6_monitor.evaluate_alerts(hit_alex, m_2000)
     assert len(a_hit) == 1 and a_hit[0].startswith("[ALEX BRANCH] TARGET HIT (<2K PRIMARY)")
