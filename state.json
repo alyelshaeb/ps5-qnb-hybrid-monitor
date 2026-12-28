@@ -71,9 +71,7 @@
       "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
       "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
     ],
-    "nbe_dec_2026_18_24m": [
-      "dubai_phone:2026-12-31:12"
-    ],
+    "nbe_dec_2026_18_24m": [],
     "nbe_dec_2026_non_qualifying": [],
     "nbe_news_alerts": [],
     "nbe_page_hashes": {
@@ -109,8 +107,8 @@
       "early_stock_alerted_key": null
     },
     "2b_egypt": {
-      "model": "Sony Playstation 5 Standard Slim  (1 year warranty)",
-      "edition": "slim_disc_1tb",
+      "model": "Sony Playstation 5 Slim Digital Edition 825GB (1 Year Warranty)",
+      "edition": "slim_digital_825gb",
       "models": {
         "slim_disc_1tb": {
           "model": "Sony Playstation 5 Standard Slim  (1 year warranty)",
@@ -118,10 +116,17 @@
           "url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
+        },
+        "slim_digital_825gb": {
+          "model": "Sony Playstation 5 Slim Digital Edition 825GB (1 Year Warranty)",
+          "price_egp": 56999.0,
+          "url": "https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 59999.0,
-      "url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
+      "price_egp": 56999.0,
+      "url": "https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html",
       "lowest_seen_price_egp": 48999.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": true,
@@ -160,17 +165,10 @@
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         },
-        "slim_digital_825gb_2c": {
-          "model": "Sony PlayStation 5 Slim (Digital Edition) 825 GB ,2 Controllers ,White",
-          "price_egp": 74999.0,
-          "url": "https://btech.com/en/p/d6fd6905-2060-4166-9e06-342b7db6fe12?offering_id=4a932f62-1860-46d0-903c-e904a5e695dd",
-          "in_stock": true,
-          "stock_channel": "Online / Alexandria Delivery"
-        },
         "slim_disc_1tb_2c": {
-          "model": "Sony Playstation 5 Slim Disc Edition 1 Terabyte ,2 Controllers ,White",
-          "price_egp": 68990.0,
-          "url": "https://btech.com/en/p/2573c0a0-5aee-4e6f-a2bd-d1e145fa7499?offering_id=86ac7f0b-ee26-4e5c-92d8-8d9e24b1a876",
+          "model": "Sony Playstation 5 Slim Disc Version 1 TB ,2 Controllers ,White",
+          "price_egp": 71999.0,
+          "url": "https://btech.com/en/p/sony-playstation-5-slim-disc-version-1-tb-2-controllers-white?offering_id=c307625c-90ea-4bc1-82a5-606c732044e4",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
@@ -211,19 +209,33 @@
       "early_stock_alerted_key": "amazon_eg:47999"
     },
     "noon_eg": {
-      "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
-      "edition": "slim_disc_1tb",
+      "model": "PlayStation 5 Slim Console (Digital Edition) - 825 GB - 1Y Warranty",
+      "edition": "slim_digital_825gb",
       "models": {
+        "slim_digital_825gb": {
+          "model": "PlayStation 5 Slim Console (Digital Edition) - 825 GB - 1Y Warranty",
+          "price_egp": 55555.0,
+          "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-digital-edition-825-gb-1y-warranty/N71638633V/p/?o=f0fb146561057cbd",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        },
         "slim_disc_1tb": {
           "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
-          "price_egp": 59999.0,
-          "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
+          "price_egp": 57510.1,
+          "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/",
+          "in_stock": true,
+          "stock_channel": "Online / Alexandria Delivery"
+        },
+        "slim_disc_1tb_2c": {
+          "model": "PlayStation 5 Slim Disc Console With Extra Wireless Controller",
+          "price_egp": 59895.0,
+          "url": "https://www.noon.com/egypt-en/playstation-5-slim-disc-console-with-extra-wireless-controller/N70052258V/p/",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 59999.0,
-      "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
+      "price_egp": 55555.0,
+      "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-digital-edition-825-gb-1y-warranty/N71638633V/p/?o=f0fb146561057cbd",
       "lowest_seen_price_egp": 46882.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": true,
@@ -1270,7 +1282,7 @@
     "raya": 0,
     "amazon_eg": 0,
     "noon_eg": 0,
-    "cairo_sales": 6,
+    "cairo_sales": 0,
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
@@ -1289,15 +1301,17 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-28T14:28:46Z",
+  "previous_check_timestamp": "2026-12-28T15:28:45Z",
   "nbe_enabled": true,
   "last_changes": [
-    "2B Egypt: price changed from 56,999 EGP to 59,999 EGP"
+    "Noon Egypt: price changed from 59,999 EGP to 55,555 EGP",
+    "2B Egypt: price changed from 59,999 EGP to 56,999 EGP",
+    "NBE 18/24M offer ended at Dubai Phone"
   ],
   "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-28T15:33:20Z",
+    "audited_at_utc": "2026-12-28T16:37:20Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1311,14 +1325,15 @@
       "xprs"
     ],
     "corrections_made": [],
-    "blocked_stores": [
-      "cairo_sales"
-    ],
-    "new_ads_found": []
+    "blocked_stores": [],
+    "new_ads_found": [
+      "2B Egypt: https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html",
+      "Noon Egypt: https://www.noon.com/egypt-en/playstation-5-slim-console-digital-edition-825-gb-1y-warranty/N71638633V/p/?o=f0fb146561057cbd"
+    ]
   },
-  "last_laptop_heartbeat": "2026-12-28T15:28:45Z",
+  "last_laptop_heartbeat": "2026-12-28T16:28:47Z",
   "last_run_source": "laptop",
-  "last_run_timestamp": "2026-12-28T15:28:45Z",
+  "last_run_timestamp": "2026-12-28T16:28:47Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
