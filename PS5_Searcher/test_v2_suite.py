@@ -868,7 +868,7 @@ def main() -> None:
     assert "--morning-briefing" in py_src and "check_store_live" in py_src and "mute_alerts_today" in py_src
     assert "check_store_live" in cs_src and "mute_alerts_today" in cs_src
     assert "morning_briefing" in wf_src and "--morning-briefing" in wf_src
-    assert '"/morning-briefing"' in wk_src and '"v2.15"' in wk_src
+    assert '"/morning-briefing"' in wk_src and ('"v2.15"' in wk_src or '"v2.16"' in wk_src)
     print("[PASS] Case 26: Wake-up morning briefing workflow, live store/mute tools & Worker route")
 
     # 27. V2.16 Anti-Interrupt VAD, Follow-Up Memory, Live Bank Check & Sports+Web Topic Dossier
@@ -1944,7 +1944,24 @@ def main() -> None:
         monitor.send_whatsapp_alert = orig_send_wa_46
         monitor.send_telegram_message = orig_send_tg_46
     print("[PASS] Case 46: WhatsApp-first update routing with Telegram fallback only on failure")
-    print("ALL 46 V4.7 VERIFICATION CASES PASSED.")
+
+    # Case 47: Two-way WhatsApp webhook, quick commands & Workers AI chat wiring
+    wk_47 = (JARVIS_DIR / "cloudflare-worker" / "worker.js").read_text(encoding="utf-8")
+    wr_47 = (JARVIS_DIR / "cloudflare-worker" / "wrangler.jsonc").read_text(encoding="utf-8")
+    for token in (
+        "/whatsapp/",
+        "handleWhatsAppMessage",
+        "handleWhatsAppAiChat",
+        "META_WA_WEBHOOK_SECRET",
+        "META_WA_VERIFY_TOKEN",
+        "wa_seen:",
+        "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    ):
+        assert token in wk_47, f"Missing {token!r} in worker.js"
+    for cfg_token in ("POWER_KV", '"AI"', "20,50 * * * *"):
+        assert cfg_token in wr_47, f"Missing {cfg_token!r} in wrangler.jsonc"
+    print("[PASS] Case 47: Two-way WhatsApp webhook, commands & AI chat wiring")
+    print("ALL 47 V4.8 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

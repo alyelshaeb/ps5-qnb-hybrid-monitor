@@ -1015,6 +1015,462 @@ async function handleTelegramCommand(env, cmd) {
   }
 }
 
+const WA_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const WA_HISTORY_KEY = "wa_history:main";
+const WA_HISTORY_MAX_ITEMS = 12;
+
+function normalizePhoneDigits(value) {
+  return String(value || "").replace(/\D/g, "");
+}
+
+function htmlToWhatsAppText(html) {
+  return String(html || "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<a\s+[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href, label) => {
+      const cleanLabel = String(label || "").replace(/<[^>]+>/g, "").trim();
+      const cleanHref = String(href || "").trim();
+      return cleanHref ? `${cleanLabel} (${cleanHref})` : cleanLabel;
+    })
+    .replace(/<\s*(?:b|strong)\s*>/gi, "*")
+    .replace(/<\s*\/\s*(?:b|strong)\s*>/gi, "*")
+    .replace(/<\s*(?:i|em)\s*>/gi, "_")
+    .replace(/<\s*\/\s*(?:i|em)\s*>/gi, "_")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\r\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function splitWhatsAppChunks(text, maxLen = 3800) {
+  const clean = String(text || "").trim();
+  if (!clean) return [];
+  if (clean.length <= maxLen) return [clean];
+  const chunks = [];
+  let remaining = clean;
+  while (remaining.length > maxLen) {
+    let splitAt = remaining.lastIndexOf("\n", maxLen);
+    if (splitAt < Math.floor(maxLen * 0.4)) {
+      splitAt = remaining.lastIndexOf(" ", maxLen);
+    }
+    if (splitAt < 1) {
+      splitAt = maxLen;
+    }
+    chunks.push(remaining.slice(0, splitAt).trim());
+    remaining = remaining.slice(splitAt).trim();
+  }
+  if (remaining) {
+    chunks.push(remaining);
+  }
+  return chunks.filter(Boolean);
+}
+
+async function sendWhatsAppText(env, text) {
+  const token = String(env.META_WA_TOKEN || "").trim();
+  const phoneId = String(env.META_WA_PHONE_NUMBER_ID || "").trim();
+  const toDigits = normalizePhoneDigits(env.META_WA_TO || "");
+  const ver = String(env.META_WA_API_VERSION || "v22.0").trim();
+  if (!token || !phoneId || !toDigits) {
+    console.log(JSON.stringify({ event: "wa_send_missing_config" }));
+    return false;
+  }
+  const chunks = splitWhatsAppChunks(text, 3800);
+  if (chunks.length === 0) return false;
+  let allOk = true;
+  for (const chunk of chunks) {
+    try {
+      const resp = await fetch(`https://graph.facebook.com/${ver}/${phoneId}/messages`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: toDigits,
+          type: "text",
+          text: {
+            preview_url: false,
+            body: chunk,
+          },
+        }),
+      });
+      if (!resp.ok) {
+        allOk = false;
+        console.log(JSON.stringify({ event: "wa_send_failed", status: resp.status }));
+      }
+    } catch (err) {
+      allOk = false;
+      console.log(JSON.stringify({ event: "wa_send_error", error: String(err) }));
+    }
+  }
+  return allOk;
+}
+
+async function markWhatsAppRead(env, messageId) {
+  const token = String(env.META_WA_TOKEN || "").trim();
+  const phoneId = String(env.META_WA_PHONE_NUMBER_ID || "").trim();
+  const ver = String(env.META_WA_API_VERSION || "v22.0").trim();
+  if (!token || !phoneId || !messageId) return;
+  try {
+    await fetch(`https://graph.facebook.com/${ver}/${phoneId}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        status: "read",
+        message_id: String(messageId),
+      }),
+    });
+  } catch {}
+}
+
+async function verifyMetaHubSignature(rawBody, signatureHeader, appSecret) {
+  if (!signatureHeader || !appSecret) return false;
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(appSecret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, encoder.encode(rawBody));
+  const hex = Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return timingSafeSecretMatch(String(signatureHeader).trim(), `sha256=${hex}`);
+}
+
+function buildWhatsAppAiContext(state, pwr, nowMs = Date.now()) {
+  const todayCairo = getTodayCairoDate(nowMs);
+  const nowCairo = formatCairoTimestamp(new Date(nowMs).toISOString(), true);
+  const lines = [
+    `Current Cairo time: ${nowCairo}`,
+    `Watcher power state: ${pwr?.isOn === false ? "OFF (Paused)" : "ON (Running)"}`,
+  ];
+  if (!state) {
+    lines.push("Live store snapshot: temporarily unavailable.");
+    return lines.join("\n");
+  }
+  const lastChecked = formatCairoTimestamp(state?.last_run_timestamp, true);
+  const sourceText = state?.last_run_source === "laptop" ? "Laptop" : "Online Backup";
+  lines.push(`Last checked: ${lastChecked} (${sourceText})`);
+
+  const labels = Object.fromEntries(STORE_ORDER);
+  const inStockRows = [];
+  for (const [key, entry] of Object.entries(state?.seen_stock || {})) {
+    if (!entry || !entry.in_stock || entry.price_egp == null) continue;
+    const price = Math.round(Number(entry.price_egp));
+    if (!Number.isFinite(price) || price <= 0) continue;
+    const edLabel = EDITION_LABELS[entry.edition] || entry.edition || "";
+    const altParts = [];
+    if (entry.models && typeof entry.models === "object") {
+      for (const [mk, mv] of Object.entries(entry.models)) {
+        if (mk !== entry.edition && mv?.in_stock && mv?.price_egp != null) {
+          altParts.push(`${EDITION_LABELS[mk] || mk}: ${Math.round(Number(mv.price_egp)).toLocaleString("en-US")} EGP`);
+        }
+      }
+    }
+    const altStr = altParts.length > 0 ? ` (also ${altParts.join(", ")})` : "";
+    const alexTag = ALEXANDRIA_BRANCH_STORES.has(key) ? " [Alexandria branch]" : " [Online]";
+    inStockRows.push({
+      price,
+      line: `- ${labels[key] || key}: ${price.toLocaleString("en-US")} EGP${edLabel ? ` [${edLabel}]` : ""}${alexTag}${altStr}`,
+    });
+  }
+  inStockRows.sort((a, b) => a.price - b.price);
+  lines.push("In-stock PS5 stores (cheapest first):");
+  if (inStockRows.length > 0) {
+    for (const row of inStockRows) {
+      lines.push(row.line);
+    }
+  } else {
+    lines.push("- None in stock in the latest saved check.");
+  }
+
+  const nbeMaps = getActiveNbeMaps(state, todayCairo);
+  const activeNbe = [];
+  for (const [key, label] of QNB_DISPLAY_ORDER) {
+    const offer = nbeMaps.qualifying.get(key);
+    if (!offer) continue;
+    const expStr = formatExpiryShort(offer.expiry);
+    activeNbe.push(`${label} (${offer.tenures.join("/")} months${expStr === "Active" ? "" : ` until ${expStr}`})`);
+  }
+  lines.push("Active National Bank of Egypt offers:");
+  lines.push(activeNbe.length > 0 ? activeNbe.join("; ") : "None listed in the latest saved check.");
+
+  const changes = Array.isArray(state?.last_changes) ? state.last_changes : [];
+  if (changes.length > 0) {
+    lines.push("Recent changes from previous check:");
+    for (const ch of changes.slice(0, 6)) {
+      lines.push(`- ${ch}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+async function handleWhatsAppAiChat(env, userText) {
+  let state = null;
+  try {
+    state = await fetchLiveState(env);
+  } catch (err) {
+    console.log(JSON.stringify({ event: "wa_ai_state_error", error: String(err) }));
+  }
+  const pwr = await getSystemPowerState(env);
+
+  let history = [];
+  try {
+    if (env.POWER_KV) {
+      const saved = await env.POWER_KV.get(WA_HISTORY_KEY, "json");
+      if (Array.isArray(saved)) {
+        history = saved
+          .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+          .slice(-WA_HISTORY_MAX_ITEMS);
+      }
+    }
+  } catch {}
+
+  const liveContext = buildWhatsAppAiContext(state, pwr, Date.now());
+  const systemPrompt = [
+    "You are Antigravity, Aly's personal assistant replying directly on WhatsApp.",
+    "STRICT STYLE RULES:",
+    "- Always speak in simple, warm, everyday English — OR natural Egyptian Arabic if Aly writes to you in Arabic.",
+    "- Assume Aly is not a developer or coder. Never use technical jargon, acronyms, or programming words.",
+    "- Keep replies concise, clear, and easy to read on a phone screen. Use WhatsApp *bold* lightly when helpful. Never output HTML tags.",
+    "",
+    "PERSONAL FACTS ALY HAS SHARED (always let the Live Snapshot below override store prices/stock):",
+    "- Confirmed PS5 order: XPRS Order #30280 for 50,675 EGP (PS5 Slim Digital 825GB, 1-year warranty, National Bank of Egypt 12-month zero-interest offer). Sales rep on WhatsApp is Mahmoud Taher (XPRS Team). Waiting on XPRS and the bank to finish their talks before Alexandria door delivery.",
+    "- Planned door payment split: 50,000 EGP on his National Bank of Egypt card (12 months, zero interest, zero fees) plus 675 EGP cash from outside Thndr.",
+    "- Savings plan: Thndr Instant Cloud balance is 25,635 EGP (17.95% yearly return), covering PS5 monthly top-ups and 8 monthly bills of 839 EGP (Feb–Sep 2027). His brother's half owed back to Aly is 9,737.50 EGP.",
+    "- GTA 6 plan: Chosen store is GameHost (2,700 EGP Ultimate Edition Primary account with 2-year warranty, plus 470 EGP for home download — never buy secondary accounts). Stay away from bad or scam stores: S7S Store, PiGamer, Roar Store, Console Gaming Store, Legend Store, CRAB STORE, and Game Station.",
+    "- Quick WhatsApp shortcuts Aly can text anytime: status, full, check, power, power on, power off, talk, testcall, reset, help.",
+    "",
+    "GROUNDING RULE:",
+    "- Never invent or guess live store prices or stock. Use only the Live Snapshot below.",
+    "- If Aly asks for a brand-new check right now, tell him to text check.",
+    "",
+    "LIVE SNAPSHOT:",
+    liveContext,
+  ].join("\n");
+
+  let reply = "";
+  try {
+    if (!env.AI) {
+      throw new Error("AI binding missing");
+    }
+    const aiRes = await env.AI.run(WA_AI_MODEL, {
+      messages: [
+        { role: "system", content: systemPrompt },
+        ...history,
+        { role: "user", content: userText },
+      ],
+      max_tokens: 550,
+      temperature: 0.45,
+    });
+    reply = String(aiRes?.response || aiRes?.choices?.[0]?.message?.content || "").trim();
+  } catch (err) {
+    console.log(JSON.stringify({ event: "wa_ai_error", error: String(err) }));
+  }
+
+  if (!reply) {
+    reply = "Sorry, I had a quick hiccup thinking through that — could you send that again?";
+  }
+
+  try {
+    if (env.POWER_KV) {
+      const updated = [
+        ...history,
+        { role: "user", content: userText },
+        { role: "assistant", content: reply },
+      ].slice(-WA_HISTORY_MAX_ITEMS);
+      await env.POWER_KV.put(WA_HISTORY_KEY, JSON.stringify(updated), { expirationTtl: 604800 });
+    }
+  } catch {}
+
+  await sendWhatsAppText(env, reply);
+}
+
+async function handleWhatsAppMessage(env, rawText) {
+  const text = String(rawText || "").trim();
+  if (!text) return;
+  const cmd = text.toLowerCase();
+
+  if (cmd === "help" || cmd === "/help" || cmd === "menu" || cmd === "commands") {
+    await sendWhatsAppText(
+      env,
+      [
+        "*Antigravity WhatsApp Shortcuts*",
+        "- *status* — Latest quick update",
+        "- *full* — Full store-by-store list",
+        "- *check* — Start a fresh live check of all 26 stores",
+        "- *power* — See if watchers are ON or OFF",
+        "- *power on* / *power off* — Pause or resume watchers",
+        "- *talk* — Have Jarvis call your phone",
+        "- *testcall* — Test the phone alarm",
+        "- *reset* — Start a fresh chat memory",
+        "",
+        "Or just text me normally about anything — in English or Arabic!",
+      ].join("\n")
+    );
+    return;
+  }
+
+  if (cmd === "reset" || cmd === "/reset" || cmd === "new chat" || cmd === "clear") {
+    try {
+      if (env.POWER_KV) {
+        await env.POWER_KV.delete(WA_HISTORY_KEY);
+      }
+    } catch {}
+    await sendWhatsAppText(env, "Fresh start! Memory cleared — what's on your mind?");
+    return;
+  }
+
+  if (cmd === "power" || cmd === "/power") {
+    const pwr = await getSystemPowerState(env);
+    await sendWhatsAppText(
+      env,
+      [
+        "*Master Power Switch*",
+        pwr.isOn ? "Current state: 🟢 *ON (Running)*" : "Current state: 🔴 *OFF (Paused)*",
+        "",
+        "Reply *power on* to resume or *power off* to pause everything.",
+      ].join("\n")
+    );
+    return;
+  }
+
+  if (
+    cmd === "power on" ||
+    cmd === "power_on" ||
+    cmd === "turn on" ||
+    cmd === "on" ||
+    cmd === "/on" ||
+    cmd === "resume" ||
+    cmd === "/resume"
+  ) {
+    const res = await setSystemPowerState(env, true);
+    await sendWhatsAppText(
+      env,
+      res.ok
+        ? "🟢 *Turned ON!* All watchers and alerts are active again. Text *check* anytime for an instant scan."
+        : "Sorry, I couldn't turn the watchers ON right now. Please try again in a moment."
+    );
+    return;
+  }
+
+  if (
+    cmd === "power off" ||
+    cmd === "power_off" ||
+    cmd === "turn off" ||
+    cmd === "off" ||
+    cmd === "/off" ||
+    cmd === "pause" ||
+    cmd === "/pause"
+  ) {
+    const res = await setSystemPowerState(env, false);
+    await sendWhatsAppText(
+      env,
+      res.ok
+        ? "🔴 *Turned OFF!* All watchers and automatic alerts are paused until you text *power on*."
+        : "Sorry, I couldn't pause the watchers right now. Please try again in a moment."
+    );
+    return;
+  }
+
+  if (cmd === "status" || cmd === "/status") {
+    try {
+      const [state, pwr] = await Promise.all([fetchLiveState(env), getSystemPowerState(env)]);
+      const statusText = htmlToWhatsAppText(formatStatusV2Auto(state, Date.now()));
+      const prefix =
+        pwr.ok && !pwr.isOn
+          ? "_System is currently PAUSED (OFF). Text *power on* anytime to resume._\n\n"
+          : "";
+      await sendWhatsAppText(env, prefix + statusText);
+    } catch (err) {
+      console.log(JSON.stringify({ event: "wa_status_fetch_error", error: String(err) }));
+      await sendWhatsAppText(
+        env,
+        "I couldn't read the latest saved report right now. Please try again in a few seconds."
+      );
+    }
+    return;
+  }
+
+  if (cmd === "full" || cmd === "/full" || cmd === "report" || cmd === "full report") {
+    try {
+      const state = await fetchLiveState(env);
+      await sendWhatsAppText(env, htmlToWhatsAppText(formatFullStatusV2Html(state, Date.now())));
+    } catch (err) {
+      console.log(JSON.stringify({ event: "wa_full_fetch_error", error: String(err) }));
+      await sendWhatsAppText(
+        env,
+        "I couldn't read the latest full report right now. Please try again in a few seconds."
+      );
+    }
+    return;
+  }
+
+  if (cmd === "check" || cmd === "/check" || cmd === "scan" || cmd === "check now") {
+    await sendWhatsAppText(
+      env,
+      "Got it! Starting a fresh check of all 26 stores and bank offers right now — I'll send you the update here in about 2–4 minutes."
+    );
+    const res = await dispatchGitHubWorkflow(env, { force: true, notifyStatus: true });
+    if (!res.ok) {
+      console.log(JSON.stringify({ event: "wa_check_dispatch_failed", status: res.status }));
+      await sendWhatsAppText(
+        env,
+        "Sorry, I couldn't start the fresh check right now. Please try again in a minute."
+      );
+    }
+    return;
+  }
+
+  if (cmd === "talk" || cmd === "/talk" || cmd === "call me") {
+    await sendWhatsAppText(
+      env,
+      "Calling your phone now so you can talk live with Jarvis — answer in about 15–20 seconds!"
+    );
+    const res = await dispatchGitHubWorkflow(env, { talkCall: true });
+    if (!res.ok) {
+      console.log(JSON.stringify({ event: "wa_talk_dispatch_failed", status: res.status }));
+      await sendWhatsAppText(
+        env,
+        "Sorry, I couldn't start the call right now. Please try again in a minute."
+      );
+    }
+    return;
+  }
+
+  if (cmd === "testcall" || cmd === "/testcall" || cmd === "test call") {
+    await sendWhatsAppText(
+      env,
+      "Dialing your phone to test the alarm — it should ring in about 15–20 seconds!"
+    );
+    const res = await dispatchGitHubWorkflow(env, { force: false, notifyStatus: false, testCall: true });
+    if (!res.ok) {
+      console.log(JSON.stringify({ event: "wa_testcall_dispatch_failed", status: res.status }));
+      await sendWhatsAppText(
+        env,
+        "Sorry, I couldn't start the test call right now. Please try again in a minute."
+      );
+    }
+    return;
+  }
+
+  await handleWhatsAppAiChat(env, text);
+}
+
 function evaluateStaleWatchdog(state, nowMs = Date.now()) {
   const iso = state?.last_run_timestamp;
   const lastMs = iso ? Date.parse(iso) : NaN;
@@ -1053,7 +1509,7 @@ export default {
       return Response.json({
         ok: true,
         service: "ps5-qnb-monitor-worker",
-        version: "v2.15",
+        version: "v2.16",
         focus: "nbe-alexandria-50k",
       });
     }
@@ -1146,6 +1602,90 @@ export default {
         { ok: res.ok, message: res.ok ? "J.A.R.V.I.S. is calling you now, Sir." : "Could not start call." },
         { status: res.ok ? 200 : 502 }
       );
+    }
+
+    if (url.pathname === "/whatsapp" || url.pathname.startsWith("/whatsapp/")) {
+      const providedPathSecret = url.pathname.startsWith("/whatsapp/")
+        ? url.pathname.slice("/whatsapp/".length)
+        : "";
+      const pathOk = await timingSafeSecretMatch(providedPathSecret, env.META_WA_WEBHOOK_SECRET || "");
+      if (!pathOk) {
+        return new Response("Forbidden", { status: 403 });
+      }
+
+      if (request.method === "GET") {
+        const mode = url.searchParams.get("hub.mode") || "";
+        const verifyTok = url.searchParams.get("hub.verify_token") || "";
+        const challenge = url.searchParams.get("hub.challenge") || "";
+        const tokenOk = await timingSafeSecretMatch(verifyTok, env.META_WA_VERIFY_TOKEN || "");
+        if (mode === "subscribe" && tokenOk) {
+          return new Response(challenge, { status: 200, headers: { "Content-Type": "text/plain" } });
+        }
+        return new Response("Forbidden", { status: 403 });
+      }
+
+      if (request.method === "POST") {
+        const rawBody = await request.text();
+        if (env.META_APP_SECRET) {
+          const sigHeader = request.headers.get("X-Hub-Signature-256") || "";
+          const sigOk = await verifyMetaHubSignature(rawBody, sigHeader, env.META_APP_SECRET);
+          if (!sigOk) {
+            return new Response("Forbidden", { status: 403 });
+          }
+        }
+        let payload;
+        try {
+          payload = JSON.parse(rawBody);
+        } catch {
+          return new Response("Bad Request", { status: 400 });
+        }
+
+        ctx.waitUntil(
+          (async () => {
+            const expectedPhoneId = String(env.META_WA_PHONE_NUMBER_ID || "").trim();
+            const allowedDigits = normalizePhoneDigits(env.META_WA_TO || "");
+            const entries = Array.isArray(payload?.entry) ? payload.entry : [];
+            for (const entry of entries) {
+              const changes = Array.isArray(entry?.changes) ? entry.changes : [];
+              for (const change of changes) {
+                const value = change?.value || {};
+                const metaPhoneId = String(value?.metadata?.phone_number_id || "").trim();
+                if (expectedPhoneId && metaPhoneId && metaPhoneId !== expectedPhoneId) {
+                  continue;
+                }
+                const messages = Array.isArray(value?.messages) ? value.messages : [];
+                for (const msg of messages) {
+                  const fromDigits = normalizePhoneDigits(msg?.from || "");
+                  if (!allowedDigits || fromDigits !== allowedDigits) {
+                    continue;
+                  }
+                  const msgId = String(msg?.id || "").trim();
+                  if (msgId && env.POWER_KV) {
+                    const seenKey = `wa_seen:${msgId}`;
+                    const already = await env.POWER_KV.get(seenKey);
+                    if (already) continue;
+                    await env.POWER_KV.put(seenKey, "1", { expirationTtl: 3600 });
+                  }
+                  await markWhatsAppRead(env, msgId);
+                  const msgType = String(msg?.type || "");
+                  console.log(JSON.stringify({ event: "wa_inbound", type: msgType }));
+                  if (msgType !== "text") {
+                    await sendWhatsAppText(
+                      env,
+                      "I can only read text messages on WhatsApp right now — send me a quick text and I'll jump right on it!"
+                    );
+                    continue;
+                  }
+                  await handleWhatsAppMessage(env, String(msg?.text?.body || "").trim());
+                }
+              }
+            }
+          })()
+        );
+        return new Response("OK", { status: 200 });
+      }
+
+      return new Response("Method Not Allowed", { status: 405 });
     }
 
     if (request.method === "POST" && url.pathname === "/telegram") {

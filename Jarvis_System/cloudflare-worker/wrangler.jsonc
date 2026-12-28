@@ -1,0 +1,23 @@
+{
+  "name": "ps5-qnb-monitor-worker",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-28",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "triggers": {
+    "crons": ["20,50 * * * *"]
+  },
+  "kv_namespaces": [
+    {
+      "binding": "POWER_KV",
+      "id": "85ea94eb8af641b3b4612fd855f0e370"
+    }
+  ],
+  "ai": {
+    "binding": "AI"
+  }
+}
