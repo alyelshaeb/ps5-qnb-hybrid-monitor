@@ -71,9 +71,7 @@
       "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
       "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
     ],
-    "nbe_dec_2026_18_24m": [
-      "dubai_phone:2026-12-31:12"
-    ],
+    "nbe_dec_2026_18_24m": [],
     "nbe_dec_2026_non_qualifying": [],
     "nbe_news_alerts": [],
     "nbe_page_hashes": {
@@ -211,11 +209,11 @@
       "early_stock_alerted_key": "amazon_eg:47999"
     },
     "noon_eg": {
-      "model": "Sony PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023 | Best Price Egypt | Cairo, Giza",
+      "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
       "edition": "slim_disc_1tb",
       "models": {
         "slim_disc_1tb": {
-          "model": "Sony PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023 | Best Price Egypt | Cairo, Giza",
+          "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
           "price_egp": 59999.0,
           "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
           "in_stock": true,
@@ -1279,7 +1277,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 22,
+    "sharaf_dg": 23,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1289,15 +1287,15 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-28T10:21:27Z",
+  "previous_check_timestamp": "2026-12-28T10:51:19Z",
   "nbe_enabled": true,
   "last_changes": [
-    "NBE 12M offer active at Dubai Phone (until Dec 31)"
+    "NBE 18/24M offer ended at Dubai Phone"
   ],
   "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-28T10:54:13Z",
+    "audited_at_utc": "2026-12-28T11:24:14Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1321,7 +1319,7 @@
   },
   "last_laptop_heartbeat": "2026-12-27T23:28:53Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-28T10:51:19Z",
+  "last_run_timestamp": "2026-12-28T11:21:30Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
