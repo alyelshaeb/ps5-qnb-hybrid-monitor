@@ -1,5 +1,5 @@
 {
-  "last_daily_ping_date": "2026-12-27",
+  "last_daily_ping_date": "2026-12-28",
   "consecutive_degraded_runs": 0,
   "last_health_alert_date": "2026-12-20",
   "telegram_last_update_id": 976413512,
@@ -209,11 +209,11 @@
       "early_stock_alerted_key": "amazon_eg:47999"
     },
     "noon_eg": {
-      "model": "Sony PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023 | Best Price Egypt | Cairo, Giza",
+      "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
       "edition": "slim_disc_1tb",
       "models": {
         "slim_disc_1tb": {
-          "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
+          "model": "Sony PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023 | Best Price Egypt | Cairo, Giza",
           "price_egp": 59999.0,
           "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
           "in_stock": true,
@@ -1268,7 +1268,7 @@
     "raya": 0,
     "amazon_eg": 0,
     "noon_eg": 0,
-    "cairo_sales": 1,
+    "cairo_sales": 0,
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
@@ -1277,7 +1277,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 13,
+    "sharaf_dg": 14,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1287,13 +1287,13 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-28T06:21:40Z",
+  "previous_check_timestamp": "2026-12-28T06:51:20Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-28T06:54:49Z",
+    "audited_at_utc": "2026-12-28T07:24:34Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1309,7 +1309,6 @@
     ],
     "corrections_made": [],
     "blocked_stores": [
-      "cairo_sales",
       "games_world_eg",
       "sharaf_dg"
     ],
@@ -1317,7 +1316,7 @@
   },
   "last_laptop_heartbeat": "2026-12-27T23:28:53Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-28T06:51:20Z",
+  "last_run_timestamp": "2026-12-28T07:21:27Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
