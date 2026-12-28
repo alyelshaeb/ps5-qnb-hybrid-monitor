@@ -51,10 +51,10 @@ STORE_META: dict[str, dict[str, Any]] = {
         "url": "https://s7sstore.com/products/grand-theft-auto-vi-ps",
     },
     "c4storeeg": {
-        "name": "C4 Store (Smouha, Alex)",
-        "trust": "100% / 338 reviews, Alexandria",
-        "has_alex_branch": True,
-        "alex_area": "Smouha, Alexandria",
+        "name": "C4 Store",
+        "trust": "100% / 338 reviews, 2-yr warranty (online only)",
+        "has_alex_branch": False,
+        "alex_area": "",
         "platform": "wc_hybrid",
         "base": "https://c4storeeg.com",
         "url": "https://c4storeeg.com/product/playstation/playstation-games/grand-theft-auto-vi-gta-6-ps/",
@@ -463,7 +463,7 @@ def format_gta6_message(
             area_note = f" — {html.escape(row['alex_area'])}" if row.get("alex_area") else ""
             lines.append(f"- {link}{area_note}: <b>{row['price_egp']:,} EGP</b> ({html.escape(row['trust'])})")
     else:
-        lines.append("- None in stock right now")
+        lines.append("- None verified with a live website yet (all tracked stores below are online-only)")
 
     lines.extend(["", f"<b>Other Online Stores (+{HOME_DOWNLOAD_COST_EGP} EGP Home Download):</b>"])
     if online_rows:

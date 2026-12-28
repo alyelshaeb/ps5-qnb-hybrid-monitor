@@ -79,12 +79,13 @@ def main() -> None:
     assert wc_rows[1]["account_type"] == "full" and wc_rows[1]["in_stock"] is False
 
     # 6. Alexandria physical branch priority sorting, <2K alert, [ALEX BRANCH] tag, +470 true cost & dedup
+    assert gta6_monitor.STORE_META["c4storeeg"]["has_alex_branch"] is False, "C4 Store confirmed online-only via WhatsApp"
     unsorted_prim = [
         {"store_key": "s7sstore", "store_name": "S7S Store", "trust": "Verified", "has_alex_branch": False, "alex_area": "", "price_egp": 2150, "url": "https://s7sstore.com/g"},
-        {"store_key": "c4storeeg", "store_name": "C4 Store (Smouha, Alex)", "trust": "100%", "has_alex_branch": True, "alex_area": "Smouha, Alexandria", "price_egp": 2400, "url": "https://c4storeeg.com/g"},
+        {"store_key": "alex_walkin_demo", "store_name": "Alex Walk-In Store", "trust": "100%", "has_alex_branch": True, "alex_area": "Sidi Bishr, Alexandria", "price_egp": 2400, "url": "https://example.com/alex"},
     ]
     sorted_prim = gta6_monitor.sort_primary_listings(unsorted_prim)
-    assert sorted_prim[0]["store_key"] == "c4storeeg" and sorted_prim[1]["store_key"] == "s7sstore", "Alex branch MUST rank first!"
+    assert sorted_prim[0]["store_key"] == "alex_walkin_demo" and sorted_prim[1]["store_key"] == "s7sstore", "Alex branch MUST rank first!"
 
     baseline_scan = {"primary": sorted_prim}
     a0, m0 = gta6_monitor.evaluate_alerts(baseline_scan, {})
@@ -95,7 +96,7 @@ def main() -> None:
     assert len(a_2000) == 1 and "PRIMARY PRICE DROP" in a_2000[0] and "TARGET HIT" not in a_2000[0], f"2,000 is drop only, not <2K target: {a_2000}"
 
     hit_alex = {"primary": [
-        {"store_key": "c4storeeg", "store_name": "C4 Store (Smouha, Alex)", "trust": "100%", "has_alex_branch": True, "alex_area": "Smouha, Alexandria", "price_egp": 1999, "url": "https://c4storeeg.com/g"},
+        {"store_key": "alex_walkin_demo", "store_name": "Alex Walk-In Store", "trust": "100%", "has_alex_branch": True, "alex_area": "Sidi Bishr, Alexandria", "price_egp": 1999, "url": "https://example.com/alex"},
         {"store_key": "s7sstore", "store_name": "S7S Store", "trust": "Verified", "has_alex_branch": False, "alex_area": "", "price_egp": 2150, "url": "https://s7sstore.com/g"},
     ]}
     a_hit, m_hit = gta6_monitor.evaluate_alerts(hit_alex, m_2000)
