@@ -71,7 +71,9 @@
       "https://www.qnb.com.eg/sites/qnb/qnbegypt/document/en/envodaf",
       "https://www.qnb.com/sites/qnb/qnbglobal/document/en/encookie"
     ],
-    "nbe_dec_2026_18_24m": [],
+    "nbe_dec_2026_18_24m": [
+      "dubai_phone:2026-12-31:12"
+    ],
     "nbe_dec_2026_non_qualifying": [],
     "nbe_news_alerts": [],
     "nbe_page_hashes": {
@@ -214,14 +216,14 @@
       "models": {
         "slim_disc_1tb": {
           "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
-          "price_egp": 57730.8,
-          "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/",
+          "price_egp": 59999.0,
+          "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         }
       },
-      "price_egp": 57730.8,
-      "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/",
+      "price_egp": 59999.0,
+      "url": "https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/?o=fe603ba873644aab",
       "lowest_seen_price_egp": 46882.0,
       "last_price_drop_alerted_egp": null,
       "in_stock": true,
@@ -247,9 +249,9 @@
       "edition": "slim_digital_825gb",
       "models": {
         "slim_disc_1tb": {
-          "model": "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - 1Y Warranty",
-          "price_egp": 57899.0,
-          "url": "https://www.games2egypt.com/Product/35796/sony-playstation-5-slim-console-disc-edition-1tb-1y-warranty",
+          "model": "Sony PlayStation 5 Slim Console (Disc Edition) - 1TB - International",
+          "price_egp": 55899.0,
+          "url": "https://www.games2egypt.com/Product/51439/sony-playstation-5-slim-console-disc-edition-1tb-international",
           "in_stock": true,
           "stock_channel": "Online / Alexandria Delivery"
         },
@@ -379,7 +381,7 @@
     },
     "sharaf_dg": {
       "model": "Sony PlayStation 5 Slim Console Blu-ray Edition 1TP – White",
-      "edition": null,
+      "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 31999.0,
       "url": "https://egypt.sharafdg.com/product/sony-playstation-5-slim-console-blu-ray-edition-1tp-white/",
@@ -1261,14 +1263,14 @@
   },
   "consecutive_store_failures": {
     "dubai_phone": 0,
-    "vodafone_egypt": 1,
+    "vodafone_egypt": 0,
     "2b_egypt": 0,
     "dream_2000": 0,
     "btech": 0,
-    "raya": 1,
+    "raya": 0,
     "amazon_eg": 0,
     "noon_eg": 0,
-    "cairo_sales": 4,
+    "cairo_sales": 5,
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
@@ -1287,16 +1289,16 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-28T12:34:49Z",
+  "previous_check_timestamp": "2026-12-28T13:28:59Z",
   "nbe_enabled": true,
   "last_changes": [
-    "Noon Egypt: price changed from 55,555 EGP to 57,731 EGP",
-    "Games2Egypt: price changed from 53,899 EGP to 53,999 EGP"
+    "Noon Egypt: price changed from 57,731 EGP to 59,999 EGP",
+    "NBE 12M offer active at Dubai Phone (until Dec 31)"
   ],
   "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-28T13:43:56Z",
+    "audited_at_utc": "2026-12-28T14:33:01Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1311,18 +1313,13 @@
     ],
     "corrections_made": [],
     "blocked_stores": [
-      "cairo_sales",
-      "raya",
-      "vodafone_egypt"
+      "cairo_sales"
     ],
-    "new_ads_found": [
-      "Noon Egypt: https://www.noon.com/egypt-en/playstation-5-slim-console-international-version-disc-version-with-controller-new-model-2023/N70022609V/p/",
-      "Games2Egypt: https://www.games2egypt.com/Product/45157/sony-playstation-5-slim-console-fortnite-digital-edition-825-gb-1y-warranty"
-    ]
+    "new_ads_found": []
   },
-  "last_laptop_heartbeat": "2026-12-28T13:28:59Z",
+  "last_laptop_heartbeat": "2026-12-28T14:28:46Z",
   "last_run_source": "laptop",
-  "last_run_timestamp": "2026-12-28T13:28:59Z",
+  "last_run_timestamp": "2026-12-28T14:28:46Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
