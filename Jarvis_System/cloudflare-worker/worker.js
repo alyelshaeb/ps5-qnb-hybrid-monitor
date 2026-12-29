@@ -1300,28 +1300,146 @@ async function handleWhatsAppAiChat(env, userText) {
   await sendWhatsAppText(env, reply);
 }
 
+const WA_INTERACTIVE_MAP = {
+  cmd_status: "status",
+  cmd_full: "full",
+  cmd_check: "check",
+  cmd_power: "power",
+  cmd_power_on: "power on",
+  cmd_power_off: "power off",
+  cmd_talk: "talk",
+  cmd_testcall: "testcall",
+  cmd_reset: "reset",
+};
+
+async function sendWhatsAppInteractive(env, interactiveObj, fallbackText = "") {
+  const token = String(env.META_WA_TOKEN || "").trim();
+  const phoneId = String(env.META_WA_PHONE_NUMBER_ID || "").trim();
+  const toDigits = normalizePhoneDigits(env.META_WA_TO || "");
+  const ver = String(env.META_WA_API_VERSION || "v22.0").trim();
+  if (!token || !phoneId || !toDigits) {
+    console.log(JSON.stringify({ event: "wa_interactive_missing_config" }));
+    return false;
+  }
+  try {
+    const resp = await fetch(`https://graph.facebook.com/${ver}/${phoneId}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: toDigits,
+        type: "interactive",
+        interactive: interactiveObj,
+      }),
+    });
+    if (resp.ok) {
+      return true;
+    }
+    console.log(JSON.stringify({ event: "wa_interactive_failed", status: resp.status }));
+  } catch (err) {
+    console.log(JSON.stringify({ event: "wa_interactive_error", error: String(err) }));
+  }
+  if (fallbackText) {
+    return sendWhatsAppText(env, fallbackText);
+  }
+  return false;
+}
+
+async function sendWhatsAppCommandMenu(env) {
+  const fallbackText = [
+    "*Antigravity Menu*",
+    "- *status* — Quick latest update",
+    "- *full* — Full store-by-store list",
+    "- *check* — Start a fresh live check of all 26 stores",
+    "- *power* — Turn all watchers ON or OFF",
+    "- *talk* — Have Jarvis call your phone",
+    "- *testcall* — Test the phone alarm",
+    "- *reset* — Start a fresh chat memory",
+    "",
+    "Type */* in the chat box anytime, or just text me normally!",
+  ].join("\n");
+
+  return sendWhatsAppInteractive(
+    env,
+    {
+      type: "list",
+      header: { type: "text", text: "Antigravity Menu" },
+      body: {
+        text: "Tap *Open Menu* below to pick any shortcut, type */* in the chat box anytime, or just text me normally!",
+      },
+      footer: { text: "Works in English or Arabic" },
+      action: {
+        button: "Open Menu",
+        sections: [
+          {
+            title: "PS5 & Bank Updates",
+            rows: [
+              { id: "cmd_status", title: "Quick Status", description: "Latest PS5 and bank offer update" },
+              { id: "cmd_full", title: "Full Report", description: "All 26 stores with current prices" },
+              { id: "cmd_check", title: "Check Now", description: "Run a fresh live check (2-4 min)" },
+            ],
+          },
+          {
+            title: "Controls & Calls",
+            rows: [
+              { id: "cmd_power", title: "Power Switch", description: "Turn all watchers ON or OFF" },
+              { id: "cmd_talk", title: "Call Jarvis", description: "Start a live voice call on your phone" },
+              { id: "cmd_testcall", title: "Test Alarm Call", description: "Ring your phone to test alerts" },
+              { id: "cmd_reset", title: "Fresh Chat", description: "Clear WhatsApp chat memory" },
+            ],
+          },
+        ],
+      },
+    },
+    fallbackText
+  );
+}
+
+async function sendWhatsAppPowerButtons(env, isOn, note = "") {
+  const statusLine = isOn
+    ? "Current state: 🟢 *ON (Running)*"
+    : "Current state: 🔴 *OFF (Paused)*";
+  const bodyLines = ["*Master Power Switch*", statusLine];
+  if (note) {
+    bodyLines.push("", note);
+  }
+  bodyLines.push("", "Tap a button below anytime to switch.");
+  const bodyText = bodyLines.join("\n");
+
+  return sendWhatsAppInteractive(
+    env,
+    {
+      type: "button",
+      body: { text: bodyText },
+      action: {
+        buttons: [
+          { type: "reply", reply: { id: "cmd_power_on", title: "🟢 Turn ON" } },
+          { type: "reply", reply: { id: "cmd_power_off", title: "🔴 Turn OFF" } },
+        ],
+      },
+    },
+    bodyText
+  );
+}
+
 async function handleWhatsAppMessage(env, rawText) {
   const text = String(rawText || "").trim();
   if (!text) return;
   const cmd = text.toLowerCase();
 
-  if (cmd === "help" || cmd === "/help" || cmd === "menu" || cmd === "commands") {
-    await sendWhatsAppText(
-      env,
-      [
-        "*Antigravity WhatsApp Shortcuts*",
-        "- *status* — Latest quick update",
-        "- *full* — Full store-by-store list",
-        "- *check* — Start a fresh live check of all 26 stores",
-        "- *power* — See if watchers are ON or OFF",
-        "- *power on* / *power off* — Pause or resume watchers",
-        "- *talk* — Have Jarvis call your phone",
-        "- *testcall* — Test the phone alarm",
-        "- *reset* — Start a fresh chat memory",
-        "",
-        "Or just text me normally about anything — in English or Arabic!",
-      ].join("\n")
-    );
+  if (
+    cmd === "help" ||
+    cmd === "/help" ||
+    cmd === "menu" ||
+    cmd === "/menu" ||
+    cmd === "commands" ||
+    cmd === "show me the command menu"
+  ) {
+    await sendWhatsAppCommandMenu(env);
     return;
   }
 
@@ -1335,17 +1453,9 @@ async function handleWhatsAppMessage(env, rawText) {
     return;
   }
 
-  if (cmd === "power" || cmd === "/power") {
+  if (cmd === "power" || cmd === "/power" || cmd === "turn watchers on or off") {
     const pwr = await getSystemPowerState(env);
-    await sendWhatsAppText(
-      env,
-      [
-        "*Master Power Switch*",
-        pwr.isOn ? "Current state: 🟢 *ON (Running)*" : "Current state: 🔴 *OFF (Paused)*",
-        "",
-        "Reply *power on* to resume or *power off* to pause everything.",
-      ].join("\n")
-    );
+    await sendWhatsAppPowerButtons(env, pwr.isOn);
     return;
   }
 
@@ -1359,12 +1469,15 @@ async function handleWhatsAppMessage(env, rawText) {
     cmd === "/resume"
   ) {
     const res = await setSystemPowerState(env, true);
-    await sendWhatsAppText(
-      env,
-      res.ok
-        ? "🟢 *Turned ON!* All watchers and alerts are active again. Text *check* anytime for an instant scan."
-        : "Sorry, I couldn't turn the watchers ON right now. Please try again in a moment."
-    );
+    if (res.ok) {
+      await sendWhatsAppPowerButtons(
+        env,
+        true,
+        "All watchers and alerts are active again! Tap Check Now from the menu anytime for an instant scan."
+      );
+    } else {
+      await sendWhatsAppText(env, "Sorry, I couldn't turn the watchers ON right now. Please try again in a moment.");
+    }
     return;
   }
 
@@ -1378,12 +1491,15 @@ async function handleWhatsAppMessage(env, rawText) {
     cmd === "/pause"
   ) {
     const res = await setSystemPowerState(env, false);
-    await sendWhatsAppText(
-      env,
-      res.ok
-        ? "🔴 *Turned OFF!* All watchers and automatic alerts are paused until you text *power on*."
-        : "Sorry, I couldn't pause the watchers right now. Please try again in a moment."
-    );
+    if (res.ok) {
+      await sendWhatsAppPowerButtons(
+        env,
+        false,
+        "All watchers and automatic alerts are paused until you tap Turn ON."
+      );
+    } else {
+      await sendWhatsAppText(env, "Sorry, I couldn't pause the watchers right now. Please try again in a moment.");
+    }
     return;
   }
 
@@ -1420,7 +1536,13 @@ async function handleWhatsAppMessage(env, rawText) {
     return;
   }
 
-  if (cmd === "check" || cmd === "/check" || cmd === "scan" || cmd === "check now") {
+  if (
+    cmd === "check" ||
+    cmd === "/check" ||
+    cmd === "scan" ||
+    cmd === "check now" ||
+    cmd === "check all 26 stores now"
+  ) {
     await sendWhatsAppText(
       env,
       "Got it! Starting a fresh check of all 26 stores and bank offers right now — I'll send you the update here in about 2–4 minutes."
@@ -1669,6 +1791,19 @@ export default {
                   await markWhatsAppRead(env, msgId);
                   const msgType = String(msg?.type || "");
                   console.log(JSON.stringify({ event: "wa_inbound", type: msgType }));
+                  if (msgType === "interactive") {
+                    const interactiveId = String(
+                      msg?.interactive?.list_reply?.id || msg?.interactive?.button_reply?.id || ""
+                    ).trim();
+                    const interactiveTitle = String(
+                      msg?.interactive?.list_reply?.title || msg?.interactive?.button_reply?.title || ""
+                    ).trim();
+                    const mapped = WA_INTERACTIVE_MAP[interactiveId] || interactiveTitle;
+                    if (mapped) {
+                      await handleWhatsAppMessage(env, mapped);
+                    }
+                    continue;
+                  }
                   if (msgType !== "text") {
                     await sendWhatsAppText(
                       env,
