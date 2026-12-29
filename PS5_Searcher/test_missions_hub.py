@@ -149,13 +149,13 @@ def main() -> None:
     c_lap_ar, _ = missions_hub.classify_mission_category("لابتوب ديل جديد")
     assert c_lap_ar == "laptops_pc"
     c_phone, m_phone = missions_hub.classify_mission_category("iPhone 17 Pro 256GB")
-    assert c_phone == "phones_tablets" and "dubai_phone" in m_phone["stores"] and "2b_egypt" in m_phone["stores"]
+    assert c_phone == "phones_tablets" and "xprs" in m_phone["stores"] and "2b_egypt" in m_phone["stores"] and "ehab_center" in m_phone["stores"]
     c_tv, m_tv = missions_hub.classify_mission_category("LG C4 OLED TV 55 inch")
-    assert c_tv == "tv_appliances" and "raneen" in m_tv["stores"] and "ehab_center" in m_tv["stores"]
+    assert c_tv == "tv_appliances" and "ehab_center" in m_tv["stores"] and "2b_egypt" in m_tv["stores"] and "xprs" in m_tv["stores"]
     c_game, m_game = missions_hub.classify_mission_category("GTA 6 Primary PS5")
     assert c_game == "digital_games" and "c4storeeg" in m_game["stores"]
     c_audio, m_audio = missions_hub.classify_mission_category("Sony WH-1000XM5 Headphones")
-    assert c_audio == "audio_accessories" and "dubai_phone" in m_audio["stores"]
+    assert c_audio == "audio_accessories" and "xprs" in m_audio["stores"] and "2b_egypt" in m_audio["stores"] and "compumarts" in m_audio["stores"]
     c_ssd, _ = missions_hub.classify_mission_category("PS5 1TB Gen4 NVMe SSD Heatsink")
     assert c_ssd == "laptops_pc"
     print("[PASS] Case 7: Smart category routing picks exact right Egyptian stores (EN + AR)")

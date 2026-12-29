@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-29T20:26:00Z",
+  "updated_at": "2026-12-29T20:36:00Z",
   "updated_by": "init",
   "priority_rules": {
     "high": {
@@ -32,7 +32,7 @@
       "engine": "ps5",
       "category": "gaming_consoles",
       "category_label": "Gaming & Consoles",
-      "stores": ["xprs", "shamy_stores", "taha_game_shop", "kimo_store", "miami_center", "2b_egypt", "dubai_phone"],
+      "stores": ["xprs", "shamy_stores", "taha_game_shop", "kimo_store", "miami_center", "2b_egypt"],
       "enabled": true,
       "priority": "high",
       "target_price_egp": 50000,

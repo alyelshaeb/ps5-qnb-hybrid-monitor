@@ -110,7 +110,7 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
     },
     "phones_tablets": {
         "label": "Phones & Tablets",
-        "stores": ["dubai_phone", "xprs", "2b_egypt", "ehab_center", "raneen", "amazon_eg"],
+        "stores": ["xprs", "2b_egypt", "ehab_center", "miami_center", "kimo_store", "amazon_eg"],
         "keywords": [
             "iphone", "samsung", "galaxy", "s24", "s25", "s26", "xiaomi", "redmi", "poco",
             "oppo", "realme", "pixel", "ipad", "tablet", "apple watch", "smart watch",
@@ -119,7 +119,7 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
     },
     "gaming_consoles": {
         "label": "Gaming & Consoles",
-        "stores": ["xprs", "shamy_stores", "taha_game_shop", "kimo_store", "miami_center", "2b_egypt", "dubai_phone"],
+        "stores": ["xprs", "shamy_stores", "taha_game_shop", "kimo_store", "miami_center", "2b_egypt"],
         "keywords": [
             "ps5", "ps4", "playstation", "xbox", "nintendo", "switch", "dualsense",
             "controller", "steam deck", "rog ally", "psvr", "بلايستيشن", "دراع",
@@ -127,7 +127,7 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
     },
     "tv_appliances": {
         "label": "TVs & Home Appliances",
-        "stores": ["raneen", "ehab_center", "2b_egypt", "xprs", "miami_center", "amazon_eg"],
+        "stores": ["ehab_center", "2b_egypt", "xprs", "miami_center", "amazon_eg"],
         "keywords": [
             "tv", "oled", "qled", "smart tv", "fridge", "refrigerator", "freezer",
             "washing machine", "washer", "dryer", "air conditioner", "ac ", "microwave",
@@ -137,7 +137,7 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
     },
     "audio_accessories": {
         "label": "Audio & Accessories",
-        "stores": ["xprs", "dubai_phone", "2b_egypt", "compumarts", "elbadr", "ehab_center", "amazon_eg"],
+        "stores": ["xprs", "2b_egypt", "compumarts", "elbadr", "ehab_center", "kimo_store", "amazon_eg"],
         "keywords": [
             "airpods", "headphones", "earbuds", "sony wh", "bose", "jbl", "speaker",
             "soundbar", "powerbank", "charger", "router", "camera", "gopro",
@@ -146,7 +146,7 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
     },
     "general": {
         "label": "General Electronics",
-        "stores": ["xprs", "2b_egypt", "raneen", "ehab_center", "compumarts", "amazon_eg"],
+        "stores": ["xprs", "2b_egypt", "ehab_center", "compumarts", "miami_center", "amazon_eg"],
         "keywords": [],
     },
 }
@@ -1079,7 +1079,7 @@ def build_ps5_snapshot_from_state(state_dict: dict[str, Any], source: str = "lap
             continue
         listings.append({
             "store_key": store_key,
-            "store_name": store_key.replace("_", " ").title(),
+            "store_name": store_display_name(store_key),
             "title": str(entry.get("edition") or "PS5 Slim"),
             "price_egp": price,
             "url": str(entry.get("url") or ""),
@@ -1733,9 +1733,8 @@ def run_due_missions(
                 import gta6_monitor  # type: ignore
                 g_state = gta6_monitor.run_once(notify=notify, source=source) if hasattr(gta6_monitor, "run_once") else None
                 if isinstance(g_state, dict):
-                    snap = build_gta6_snapshot_from_state(g_state, source=source)
-                    push_mission_snapshot(mid, snap)
-                    state.setdefault("missions", {})[mid] = snap
+                    fresh = (load_missions_state().get("missions") or {}).get(mid)
+                    state.setdefault("missions", {})[mid] = fresh if isinstance(fresh, dict) else build_gta6_snapshot_from_state(g_state, source=source)
                     ran.append(mid)
             except Exception as exc:
                 print(f"[WARN] GTA6 mission failed: {exc}")
@@ -1746,9 +1745,8 @@ def run_due_missions(
                 import ssd_monitor  # type: ignore
                 s_state = ssd_monitor.run_once(notify=notify, source=source) if hasattr(ssd_monitor, "run_once") else None
                 if isinstance(s_state, dict):
-                    snap = build_ssd_snapshot_from_state(s_state, source=source)
-                    push_mission_snapshot(mid, snap)
-                    state.setdefault("missions", {})[mid] = snap
+                    fresh = (load_missions_state().get("missions") or {}).get(mid)
+                    state.setdefault("missions", {})[mid] = fresh if isinstance(fresh, dict) else build_ssd_snapshot_from_state(s_state, source=source)
                     ran.append(mid)
             except Exception as exc:
                 print(f"[WARN] SSD mission failed: {exc}")

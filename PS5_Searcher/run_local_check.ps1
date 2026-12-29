@@ -1097,10 +1097,13 @@ try {
         Write-Log "WARNING: Found unfinished git merge from an earlier run; aborting cleanly..."
         $null = Invoke-Native -FilePath $GitExe -Arguments @("merge", "--abort") -LogPrefix "git self-heal"
     }
-    $unmergedState = & $GitExe ls-files -u state.json 2>$null
-    if ($unmergedState) {
-        Write-Log "WARNING: state.json had unresolved conflict markers; restoring clean file..."
-        $null = Invoke-Native -FilePath $GitExe -Arguments @("checkout", "HEAD", "--", "state.json") -LogPrefix "git self-heal"
+    $syncedJsonFiles = @("state.json", "shopping_list.json", "missions_state.json", "price_history.json")
+    foreach ($sf in $syncedJsonFiles) {
+        $unmergedSf = & $GitExe ls-files -u $sf 2>$null
+        if ($unmergedSf) {
+            Write-Log "WARNING: $sf had unresolved conflict markers; restoring clean file..."
+            $null = Invoke-Native -FilePath $GitExe -Arguments @("checkout", "HEAD", "--", $sf) -LogPrefix "git self-heal"
+        }
     }
 
     Write-Log "Step 1: Syncing latest state.json from GitHub..."
@@ -1112,12 +1115,13 @@ try {
         $fetchExit = Invoke-Native -FilePath $GitExe -Arguments @("fetch", "origin", "main") -LogPrefix "git fetch heal"
         if ($fetchExit -eq 0) {
             $localFiles = @(& $GitExe log --name-only --pretty=format: "origin/main..HEAD" 2>$null | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" } | Sort-Object -Unique)
-            $dirtyNonState = @(& $GitExe status --porcelain 2>$null | Where-Object { $_ -and ($_ -notmatch '^\?\?') -and ($_ -notmatch '\sstate\.json$') })
-            $onlyStateDiverged = ($dirtyNonState.Count -eq 0) -and (($localFiles.Count -eq 0) -or (($localFiles.Count -eq 1) -and ($localFiles[0] -eq "state.json")))
+            $dirtyNonState = @(& $GitExe status --porcelain 2>$null | Where-Object { $_ -and ($_ -notmatch '^\?\?') -and ($_ -notmatch '\s(state|shopping_list|missions_state|price_history)\.json$') })
+            $nonSyncedCommits = @($localFiles | Where-Object { $_ -notin $syncedJsonFiles })
+            $onlyStateDiverged = ($dirtyNonState.Count -eq 0) -and ($nonSyncedCommits.Count -eq 0)
             if ($onlyStateDiverged) {
                 $resetExit = Invoke-Native -FilePath $GitExe -Arguments @("reset", "--hard", "origin/main") -LogPrefix "git sync heal"
                 if ($resetExit -eq 0) {
-                    Write-Log "Auto-healed diverged state.json by syncing cleanly to origin/main."
+                    Write-Log "Auto-healed diverged state files by syncing cleanly to origin/main."
                 } else {
                     Write-Log "WARNING: git reset heal returned exit code $resetExit; continuing with local state."
                 }
@@ -1330,7 +1334,7 @@ try {
         if ($pushExit -ne 0) {
             Write-Log "Online backup updated state.json simultaneously; pulling latest and merging cleanly before retry..."
             $null = Invoke-Native -FilePath $GitExe -Arguments @("reset", "--mixed", "HEAD~1") -LogPrefix "git reset"
-            $null = Invoke-Native -FilePath $GitExe -Arguments @("checkout", "--", "state.json") -LogPrefix "git checkout state"
+            $null = Invoke-Native -FilePath $GitExe -Arguments @("checkout", "--", "state.json", "shopping_list.json", "missions_state.json", "price_history.json") -LogPrefix "git checkout state"
 
             $pullRetryExit = Invoke-Native -FilePath $GitExe -Arguments @("pull", "--rebase", "--autostash", "origin", "main") -LogPrefix "git pull retry"
             if ($pullRetryExit -ne 0) {
@@ -1341,6 +1345,12 @@ try {
                 }
                 $null = Invoke-Native -FilePath $GitExe -Arguments @("fetch", "origin", "main") -LogPrefix "git fetch"
                 $null = Invoke-Native -FilePath $GitExe -Arguments @("reset", "--hard", "origin/main") -LogPrefix "git sync remote"
+            }
+
+            if ((Test-Path $VenvPython) -and (Test-Path $MissionsHub)) {
+                try {
+                    $null = Invoke-Native -FilePath $VenvPython -Arguments @($MissionsHub, "--sync") -LogPrefix "missions-resync"
+                } catch {}
             }
 
             if (Test-Path $LaptopStateBackupFile) {

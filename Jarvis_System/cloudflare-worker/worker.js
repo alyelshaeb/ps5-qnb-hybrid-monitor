@@ -1269,7 +1269,7 @@ const CATEGORY_META_WA = {
   },
   phones_tablets: {
     label: "Phones & Tablets",
-    stores: ["dubai_phone", "xprs", "2b_egypt", "ehab_center", "raneen", "amazon_eg"],
+    stores: ["xprs", "2b_egypt", "ehab_center", "miami_center", "kimo_store", "amazon_eg"],
     keywords: [
       "iphone", "samsung", "galaxy", "s24", "s25", "s26", "xiaomi", "redmi", "poco",
       "oppo", "realme", "pixel", "ipad", "tablet", "apple watch", "smart watch",
@@ -1278,7 +1278,7 @@ const CATEGORY_META_WA = {
   },
   gaming_consoles: {
     label: "Gaming & Consoles",
-    stores: ["xprs", "shamy_stores", "taha_game_shop", "kimo_store", "miami_center", "2b_egypt", "dubai_phone"],
+    stores: ["xprs", "shamy_stores", "taha_game_shop", "kimo_store", "miami_center", "2b_egypt"],
     keywords: [
       "ps5", "ps4", "playstation", "xbox", "nintendo", "switch", "dualsense",
       "controller", "steam deck", "rog ally", "psvr", "بلايستيشن", "دراع",
@@ -1286,7 +1286,7 @@ const CATEGORY_META_WA = {
   },
   tv_appliances: {
     label: "TVs & Home Appliances",
-    stores: ["raneen", "ehab_center", "2b_egypt", "xprs", "miami_center", "amazon_eg"],
+    stores: ["ehab_center", "2b_egypt", "xprs", "miami_center", "amazon_eg"],
     keywords: [
       "tv", "oled", "qled", "smart tv", "fridge", "refrigerator", "freezer",
       "washing machine", "washer", "dryer", "air conditioner", "ac ", "microwave",
@@ -1296,7 +1296,7 @@ const CATEGORY_META_WA = {
   },
   audio_accessories: {
     label: "Audio & Accessories",
-    stores: ["xprs", "dubai_phone", "2b_egypt", "compumarts", "elbadr", "ehab_center", "amazon_eg"],
+    stores: ["xprs", "2b_egypt", "compumarts", "elbadr", "ehab_center", "kimo_store", "amazon_eg"],
     keywords: [
       "airpods", "headphones", "earbuds", "sony wh", "bose", "jbl", "speaker",
       "soundbar", "powerbank", "charger", "router", "camera", "gopro",
@@ -1305,7 +1305,7 @@ const CATEGORY_META_WA = {
   },
   general: {
     label: "General Electronics",
-    stores: ["xprs", "2b_egypt", "raneen", "ehab_center", "compumarts", "amazon_eg"],
+    stores: ["xprs", "2b_egypt", "ehab_center", "compumarts", "miami_center", "amazon_eg"],
     keywords: [],
   },
 };
@@ -2142,6 +2142,7 @@ async function sendWhatsAppCommandMenu(env) {
   const fallbackText = [
     "*Antigravity Menu*",
     "- *list* — View & manage your shopping list",
+    "- *history* — See price rises, drops & all-time lows",
     "- *priority* — Change any item's check speed",
     "- *status* — Quick status across all items",
     "- *full* — Full store-by-store report",
@@ -2351,8 +2352,14 @@ async function sendWhatsAppPowerButtons(env, isOn, note = "") {
   );
 }
 
+function normalizeArabicDigits(value) {
+  return String(value || "")
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+}
+
 async function handleWhatsAppMessage(env, rawText, ctx = null) {
-  const text = String(rawText || "").trim();
+  const text = normalizeArabicDigits(rawText).trim();
   if (!text) return;
   const cmd = text.toLowerCase();
 
