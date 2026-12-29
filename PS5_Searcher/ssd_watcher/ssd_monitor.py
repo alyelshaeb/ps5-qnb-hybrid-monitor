@@ -99,6 +99,12 @@ OUT_OF_STOCK_RE = re.compile(
     r"notify\s*me|نفذت\s*الكمية|غير\s*متوفر|قريبا)",
     re.I,
 )
+AMAZON_USED_RE = re.compile(
+    r"(?:amazon\s+(?:resale|warehouse)|condition\s*:\s*used|"
+    r"\bused\s*[:\-–]\s*(?:egp|le|like\s*new|very\s*good|good|acceptable)|"
+    r"\bpre-?owned\b|\brenewed\b|\brefurbished\b|مستعمل|مجدد)",
+    re.I,
+)
 
 
 def extract_capacity(text: str) -> str | None:
@@ -244,6 +250,8 @@ def parse_amazon_search(html_text: str, base_url: str = "https://www.amazon.eg")
         title = title_el.get_text(" ", strip=True)
         price_val = parse_egp_price(price_el.get_text(" ", strip=True))
         card_txt = card.get_text(" ", strip=True)
+        if AMAZON_USED_RE.search(card_txt):
+            continue
         is_oos = bool(re.search(r"currently\s*unavailable|out\s*of\s*stock", card_txt, re.I))
         cand = _build_candidate("amazon_eg", title, href, price_val, not is_oos)
         if cand:
@@ -328,6 +336,16 @@ def verify_candidate_page(session: requests.Session, cand: dict[str, Any]) -> di
         soup = BeautifulSoup(r.text, "html.parser")
 
         if store_key == "amazon_eg":
+            has_new_box = bool(soup.select_one("#newBuyBoxPrice, #buyNewSection"))
+            if soup.select_one("#usedOnlyBuybox") or (soup.select_one("#usedBuySection") and not has_new_box):
+                return None
+            bb_el = soup.select_one("#desktop_buybox") or soup.select_one("#buybox")
+            if bb_el is not None:
+                bb_copy = BeautifulSoup(str(bb_el), "html.parser")
+                for sec in bb_copy.select("#olpLinkWidget_feature_div, #moreBuyingChoices_feature_div"):
+                    sec.decompose()
+                if AMAZON_USED_RE.search(bb_copy.get_text(" ", strip=True)):
+                    return None
             buybox = soup.select_one("#desktop_buybox, #centerCol") or soup
             avail_el = buybox.select_one("#availability")
             avail_txt = avail_el.get_text(" ", strip=True) if avail_el else ""
@@ -685,6 +703,37 @@ def build_meta_whatsapp_payload(
     }
 
 
+def _log_meta_wa_alert_to_worker(wamid: str, message_html: str) -> None:
+    """Best-effort log of outgoing Meta WhatsApp alert text keyed by wamid."""
+    token = os.environ.get("CALL_TRIGGER_TOKEN", "").strip()
+    if not token and ENV_FILE.exists():
+        try:
+            for raw_line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+                s = raw_line.strip()
+                if s.startswith("CALL_TRIGGER_TOKEN="):
+                    token = s.split("=", 1)[1].strip().strip('"').strip("'")
+                    break
+        except Exception:
+            pass
+    if not token:
+        return
+    base_url = os.environ.get(
+        "WORKER_BASE_URL", "https://ps5-qnb-monitor-worker.alyelshaeb.workers.dev"
+    ).strip().rstrip("/")
+    plain_text = html_to_whatsapp_text(message_html, max_len=1000)
+    if not plain_text:
+        return
+    try:
+        requests.post(
+            f"{base_url}/wa-alert-log",
+            headers={"X-Jarvis-Token": token, "User-Agent": "antigravity-ssd/1.0", "Content-Type": "application/json"},
+            json={"wamid": str(wamid or "").strip(), "text": plain_text},
+            timeout=5,
+        )
+    except Exception:
+        pass
+
+
 def send_meta_whatsapp_alert(message: str, timeout: int = 15) -> bool:
     """Mirror an urgent SSD alert via official Meta WhatsApp Cloud API."""
     cfg = _read_env_meta_whatsapp()
@@ -704,7 +753,10 @@ def send_meta_whatsapp_alert(message: str, timeout: int = 15) -> bool:
     )
     try:
         resp = requests.post(endpoint, headers=headers, json=payload, timeout=timeout)
-        if resp.ok and (resp.json().get("messages") if resp.content else None):
+        msgs = resp.json().get("messages") if (resp.ok and resp.content) else None
+        if msgs:
+            wamid = str((msgs[0] or {}).get("id") or "") if isinstance(msgs, list) and msgs else ""
+            _log_meta_wa_alert_to_worker(wamid, message)
             return True
         fb_payload = {
             "messaging_product": "whatsapp",
@@ -713,7 +765,12 @@ def send_meta_whatsapp_alert(message: str, timeout: int = 15) -> bool:
             "text": {"preview_url": False, "body": html_to_whatsapp_text(message, max_len=3500)},
         }
         fb_resp = requests.post(endpoint, headers=headers, json=fb_payload, timeout=timeout)
-        return bool(fb_resp.ok and (fb_resp.json().get("messages") if fb_resp.content else None))
+        fb_msgs = fb_resp.json().get("messages") if (fb_resp.ok and fb_resp.content) else None
+        if fb_msgs:
+            wamid = str((fb_msgs[0] or {}).get("id") or "") if isinstance(fb_msgs, list) and fb_msgs else ""
+            _log_meta_wa_alert_to_worker(wamid, message)
+            return True
+        return False
     except Exception:
         return False
 

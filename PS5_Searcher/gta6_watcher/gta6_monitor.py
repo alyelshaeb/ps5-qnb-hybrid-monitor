@@ -745,6 +745,29 @@ def is_whatsapp_configured() -> bool:
     return bool(normalize_whatsapp_phone(phone) and apikey)
 
 
+def _log_meta_wa_alert_to_worker(wamid: str, message_html: str) -> None:
+    """Best-effort log of outgoing Meta WhatsApp alert text keyed by wamid."""
+    token = _read_env_map(("CALL_TRIGGER_TOKEN",))["CALL_TRIGGER_TOKEN"]
+    if not token:
+        return
+    base_url = (
+        _read_env_map(("WORKER_BASE_URL",))["WORKER_BASE_URL"]
+        or "https://ps5-qnb-monitor-worker.alyelshaeb.workers.dev"
+    ).rstrip("/")
+    plain_text = html_to_whatsapp_text(message_html, max_len=1000)
+    if not plain_text:
+        return
+    try:
+        requests.post(
+            f"{base_url}/wa-alert-log",
+            headers={"X-Jarvis-Token": token, "User-Agent": "antigravity-gta6/1.0", "Content-Type": "application/json"},
+            json={"wamid": str(wamid or "").strip(), "text": plain_text},
+            timeout=5,
+        )
+    except Exception:
+        pass
+
+
 def send_whatsapp_alert(message: str, timeout: int = 15) -> bool:
     meta = _read_env_meta_whatsapp()
     token = meta["META_WA_TOKEN"]
@@ -761,7 +784,10 @@ def send_whatsapp_alert(message: str, timeout: int = 15) -> bool:
         )
         try:
             resp = requests.post(endpoint, headers=headers, json=payload, timeout=timeout)
-            if resp.ok and (resp.json().get("messages") if resp.content else None):
+            msgs = resp.json().get("messages") if (resp.ok and resp.content) else None
+            if msgs:
+                wamid = str((msgs[0] or {}).get("id") or "") if isinstance(msgs, list) and msgs else ""
+                _log_meta_wa_alert_to_worker(wamid, message)
                 return True
             fb_payload = {
                 "messaging_product": "whatsapp",
@@ -770,7 +796,12 @@ def send_whatsapp_alert(message: str, timeout: int = 15) -> bool:
                 "text": {"preview_url": False, "body": html_to_whatsapp_text(message, max_len=3500)},
             }
             fb = requests.post(endpoint, headers=headers, json=fb_payload, timeout=timeout)
-            return bool(fb.ok and (fb.json().get("messages") if fb.content else None))
+            fb_msgs = fb.json().get("messages") if (fb.ok and fb.content) else None
+            if fb_msgs:
+                wamid = str((fb_msgs[0] or {}).get("id") or "") if isinstance(fb_msgs, list) and fb_msgs else ""
+                _log_meta_wa_alert_to_worker(wamid, message)
+                return True
+            return False
         except Exception:
             return False
 

@@ -868,7 +868,7 @@ def main() -> None:
     assert "--morning-briefing" in py_src and "check_store_live" in py_src and "mute_alerts_today" in py_src
     assert "check_store_live" in cs_src and "mute_alerts_today" in cs_src
     assert "morning_briefing" in wf_src and "--morning-briefing" in wf_src
-    assert '"/morning-briefing"' in wk_src and ('"v2.15"' in wk_src or '"v2.16"' in wk_src or '"v3.0"' in wk_src or '"v3.1"' in wk_src)
+    assert '"/morning-briefing"' in wk_src and ('"v2.15"' in wk_src or '"v2.16"' in wk_src or '"v3.0"' in wk_src or '"v3.1"' in wk_src or '"v3.2"' in wk_src)
     print("[PASS] Case 26: Wake-up morning briefing workflow, live store/mute tools & Worker route")
 
     # 27. V2.16 Anti-Interrupt VAD, Follow-Up Memory, Live Bank Check & Sports+Web Topic Dossier
@@ -1974,7 +1974,56 @@ def main() -> None:
     for cfg_token in ("POWER_KV", '"AI"', "20,50 * * * *"):
         assert cfg_token in wr_47, f"Missing {cfg_token!r} in wrangler.jsonc"
     print("[PASS] Case 47: Two-way WhatsApp webhook, commands & AI chat wiring")
-    print("ALL 47 V4.8 VERIFICATION CASES PASSED.")
+
+    # Case 48: Amazon Used / Amazon Resale Buy Box rejection & WhatsApp reply-context wiring
+    amz_used_html = """
+    <html><head><title>Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]</title></head><body>
+    <h1>Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]</h1>
+    <div id="corePriceDisplay_desktop_feature_div"><span>EGP 40,501.65</span></div>
+    <div id="desktop_buybox">
+      <div id="buybox">
+        <div id="usedOnlyBuybox">
+          <div id="usedBuySection">Used : EGP 40,501.65</div>
+          <div>Used: Very Good | Sold by Amazon Resale Fulfilled by Amazon Condition: Used: Very Good</div>
+          <input id="add-to-cart-button" type="submit" value="Add to Cart" />
+        </div>
+      </div>
+    </div>
+    </body></html>
+    """
+    soup_amz_used = BeautifulSoup(amz_used_html, "html.parser")
+    txt_amz_used = soup_amz_used.get_text(" ", strip=True)
+    assert monitor.is_amazon_used_buybox(soup_amz_used) is True
+    assert monitor.detect_in_stock("amazon_eg", soup_amz_used, txt_amz_used, []) is False
+    assert monitor.extract_price_sources(soup_amz_used, txt_amz_used, [], store_key="amazon_eg") == {
+        "json_ld": None,
+        "meta": None,
+        "dom": None,
+    }
+
+    amz_new_html = """
+    <html><head><title>Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]</title></head><body>
+    <h1>Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]</h1>
+    <div id="corePriceDisplay_desktop_feature_div"><span>EGP 51,999.00</span></div>
+    <div id="desktop_buybox">
+      <div id="buybox">
+        <div id="buyNewSection"><span id="newBuyBoxPrice">EGP 51,999.00</span></div>
+        <input id="add-to-cart-button" type="submit" value="Add to Cart" />
+        <div id="olpLinkWidget_feature_div">Used &amp; new (3) from EGP 40,501.65</div>
+      </div>
+    </div>
+    </body></html>
+    """
+    soup_amz_new = BeautifulSoup(amz_new_html, "html.parser")
+    txt_amz_new = soup_amz_new.get_text(" ", strip=True)
+    assert monitor.is_amazon_used_buybox(soup_amz_new) is False
+    assert monitor.detect_in_stock("amazon_eg", soup_amz_new, txt_amz_new, []) is True
+    assert monitor.extract_price_egp(soup_amz_new, txt_amz_new, [], store_key="amazon_eg") == 51999.0
+
+    for tok48 in ("/wa-alert-log", "msg?.context?.id", "wa_alert:", 'url.searchParams.get("replace") === "1"'):
+        assert tok48 in wk_47, f"Missing {tok48!r} in worker.js"
+    print("[PASS] Case 48: Amazon Used/Resale Buy Box blocked & WhatsApp reply-context wired")
+    print("ALL 48 V4.8 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

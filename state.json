@@ -200,23 +200,15 @@
     "amazon_eg": {
       "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
       "edition": "slim_disc_1tb",
-      "models": {
-        "slim_disc_1tb": {
-          "model": "Sony PlayStation 5 SLIM Disc [ NEW 2023 Model ]",
-          "price_egp": 40501.65,
-          "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
-          "in_stock": true,
-          "stock_channel": "Online / Alexandria Delivery"
-        }
-      },
-      "price_egp": 40501.65,
+      "models": {},
+      "price_egp": null,
       "url": "https://www.amazon.eg/-/en/Sony-PlayStation-SLIM-Disc-Model/dp/B0CKYM15RJ",
-      "lowest_seen_price_egp": 40501.65,
-      "last_price_drop_alerted_egp": 40501,
-      "in_stock": true,
+      "lowest_seen_price_egp": 45300.0,
+      "last_price_drop_alerted_egp": null,
+      "in_stock": false,
       "last_alerted_key": null,
       "nbe_last_alerted_key": null,
-      "early_stock_alerted_key": "amazon_eg:40501"
+      "early_stock_alerted_key": null
     },
     "noon_eg": {
       "model": "PlayStation 5 Slim Console (International Version) Disc Version With Controller - New Model 2023",
@@ -713,10 +705,6 @@
       {
         "date": "2026-12-12",
         "price_egp": 54000
-      },
-      {
-        "date": "2026-12-29",
-        "price_egp": 40502
       }
     ],
     "noon_eg": [
@@ -1354,9 +1342,7 @@
   },
   "previous_check_timestamp": "2026-12-29T20:29:05Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "Amazon Egypt: back IN STOCK — 40,502 EGP"
-  ],
+  "last_changes": [],
   "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,

@@ -230,7 +230,25 @@ def main() -> None:
             ssd_monitor.STATE_FILE = orig_state_file
             ssd_monitor.ENV_FILE = orig_env_file
 
-    print("ALL 9 SSD CASH WATCHER TESTS PASSED.")
+    # 10. Amazon search parser rejects Used / Amazon Resale listings while keeping brand-new
+    amz_html = """
+    <div>
+      <div class="s-result-item" data-asin="B0USED0001">
+        <h2><a href="/dp/B0USED0001"><span>Lexar NM790 1TB NVMe SSD with Heatsink</span></a></h2>
+        <span class="a-price"><span class="a-offscreen">EGP 7,500.00</span></span>
+        <div>Condition: Used - Very Good Sold by Amazon Resale</div>
+      </div>
+      <div class="s-result-item" data-asin="B0NEW00002">
+        <h2><a href="/dp/B0NEW00002"><span>Lexar NM790 1TB NVMe SSD with Heatsink</span></a></h2>
+        <span class="a-price"><span class="a-offscreen">EGP 8,900.00</span></span>
+        <div>In stock Ships from Amazon</div>
+      </div>
+    </div>
+    """
+    amz_items = ssd_monitor.parse_amazon_search(amz_html)
+    assert len(amz_items) == 1 and amz_items[0]["price_egp"] == 8900, f"Unexpected: {amz_items}"
+
+    print("ALL 10 SSD CASH WATCHER TESTS PASSED.")
 
 
 if __name__ == "__main__":

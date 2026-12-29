@@ -1070,6 +1070,19 @@ function splitWhatsAppChunks(text, maxLen = 3800) {
   return chunks.filter(Boolean);
 }
 
+async function logWhatsAppOutgoingMessage(env, wamid, text) {
+  if (!env.POWER_KV || !text) return;
+  const clean = String(text).trim().slice(0, 1000);
+  if (!clean) return;
+  const payload = JSON.stringify({ text: clean, ts: new Date().toISOString() });
+  try {
+    if (wamid) {
+      await env.POWER_KV.put(`wa_alert:${String(wamid).trim()}`, payload, { expirationTtl: 604800 });
+    }
+    await env.POWER_KV.put("wa_last_alert", payload, { expirationTtl: 604800 });
+  } catch {}
+}
+
 async function sendWhatsAppText(env, text) {
   const token = String(env.META_WA_TOKEN || "").trim();
   const phoneId = String(env.META_WA_PHONE_NUMBER_ID || "").trim();
@@ -1104,6 +1117,10 @@ async function sendWhatsAppText(env, text) {
       if (!resp.ok) {
         allOk = false;
         console.log(JSON.stringify({ event: "wa_send_failed", status: resp.status }));
+      } else {
+        const data = await resp.json().catch(() => null);
+        const wamid = data?.messages?.[0]?.id || "";
+        await logWhatsAppOutgoingMessage(env, wamid, chunk);
       }
     } catch (err) {
       allOk = false;
@@ -1963,7 +1980,7 @@ function formatMarkdownForWhatsApp(text) {
     .trim();
 }
 
-async function handleWhatsAppAiChat(env, userText, ctx = null) {
+async function handleWhatsAppAiChat(env, userText, ctx = null, replyToText = "") {
   let state = null;
   try {
     state = await fetchLiveState(env);
@@ -2019,7 +2036,7 @@ async function handleWhatsAppAiChat(env, userText, ctx = null) {
     "- Assume Aly is not a developer or coder. Never use technical jargon, acronyms, or programming words.",
     "- Keep replies concise, clear, and easy to read on a phone screen. Always format bold with SINGLE asterisks (*word*), NEVER double asterisks (**word**). Never output HTML tags.",
     "- Speak in present tense about Aly's active plan and orders (do not say 'you had a plan' when the item is still active).",
-    "- ANTI-HALLUCINATION RULE: Never blindly agree with or repeat a false assumption. All items on Aly's shopping list are for BRAND-NEW sealed products (XPRS Order #30280 is brand-new sealed with a 1-year warranty; the watcher rejects used/open-box items). If Aly sends a short or ambiguous message like 'it is used', politely clarify the true fact and ask which store or listing he means.",
+    "- ANTI-HALLUCINATION RULE: Never blindly agree with or repeat a false assumption. All items on Aly's shopping list are for BRAND-NEW sealed products (XPRS Order #30280 is brand-new sealed with a 1-year warranty; the watcher rejects used/open-box items). If Aly sends a short or ambiguous message like 'it is used', politely clarify the true fact and ask which store or listing he means. If Aly replies directly to an earlier store alert saying an item is used, wrong, or out of stock, thank him for catching it, acknowledge the exact store and price from the quoted alert, confirm we only track brand-new sealed items, and tell him the real cheapest brand-new option from the Live Snapshot.",
     "- When Aly asks for his plan, briefly cover all active pieces from the list (XPRS Order #30280 + 50,000/675 split + Thndr 25,635 EGP + brother's 9,737.50 EGP + GTA 6 from GameHost 2,700 EGP).",
     "",
     "CURRENT SHOPPING LIST (LIVE — ALWAYS USE THIS AS SOURCE OF TRUTH):",
@@ -2053,6 +2070,10 @@ async function handleWhatsAppAiChat(env, userText, ctx = null) {
     liveContext,
   ].join("\n");
 
+  const aiUserContent = replyToText
+    ? `[Aly is replying directly to this earlier message we sent him:\n"${String(replyToText).slice(0, 700)}"\n]\n\nAly's reply: ${userText}`
+    : userText;
+
   let rawReply = "";
   try {
     if (!env.AI) {
@@ -2062,7 +2083,7 @@ async function handleWhatsAppAiChat(env, userText, ctx = null) {
       messages: [
         { role: "system", content: systemPrompt },
         ...history,
-        { role: "user", content: userText },
+        { role: "user", content: aiUserContent },
       ],
       max_tokens: 600,
       temperature: 0.4,
@@ -2088,9 +2109,12 @@ async function handleWhatsAppAiChat(env, userText, ctx = null) {
 
   try {
     if (env.POWER_KV) {
+      const savedUserText = replyToText
+        ? `(replying to: "${String(replyToText).replace(/\s+/g, " ").slice(0, 140)}") ${userText}`
+        : userText;
       const updated = [
         ...history,
-        { role: "user", content: userText },
+        { role: "user", content: savedUserText },
         { role: "assistant", content: reply },
       ].slice(-WA_HISTORY_MAX_ITEMS);
       await env.POWER_KV.put(WA_HISTORY_KEY, JSON.stringify(updated), { expirationTtl: 604800 });
@@ -2372,7 +2396,7 @@ function normalizeArabicDigits(value) {
     .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
 }
 
-async function handleWhatsAppMessage(env, rawText, ctx = null) {
+async function handleWhatsAppMessage(env, rawText, ctx = null, replyToText = "") {
   const text = normalizeArabicDigits(rawText).trim();
   if (!text) return;
   const cmd = text.toLowerCase();
@@ -2638,7 +2662,7 @@ async function handleWhatsAppMessage(env, rawText, ctx = null) {
     return;
   }
 
-  await handleWhatsAppAiChat(env, text, ctx);
+  await handleWhatsAppAiChat(env, text, ctx, replyToText);
 }
 
 function evaluateStaleWatchdog(state, nowMs = Date.now()) {
@@ -2679,9 +2703,28 @@ export default {
       return Response.json({
         ok: true,
         service: "ps5-qnb-monitor-worker",
-        version: "v3.1",
+        version: "v3.2",
         focus: "unified-shopping-missions",
       });
+    }
+
+    if (request.method === "POST" && url.pathname === "/wa-alert-log") {
+      const providedToken = url.searchParams.get("token") || request.headers.get("X-Jarvis-Token") || "";
+      const validLog = await timingSafeSecretMatch(providedToken, env.CALL_TRIGGER_TOKEN || "");
+      if (!validLog) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return Response.json({ ok: false, error: "Invalid JSON" }, { status: 400 });
+      }
+      if (!body || typeof body.text !== "string" || !body.text.trim()) {
+        return Response.json({ ok: false, error: "Missing text" }, { status: 400 });
+      }
+      await logWhatsAppOutgoingMessage(env, String(body.wamid || "").trim(), body.text);
+      return Response.json({ ok: true });
     }
 
     if (url.pathname === "/price-history") {
@@ -2700,6 +2743,18 @@ export default {
           incoming = await request.json();
         } catch {
           return Response.json({ ok: false, error: "Invalid JSON" }, { status: 400 });
+        }
+        if (url.searchParams.get("replace") === "1" && incoming && typeof incoming.missions === "object" && incoming.missions !== null) {
+          const replaced = { updated_at: new Date().toISOString(), missions: incoming.missions };
+          if (env.POWER_KV) {
+            await env.POWER_KV.put(WA_HISTORY_LEDGER_KEY, JSON.stringify(replaced));
+          }
+          return Response.json({
+            ok: true,
+            replaced: true,
+            updated_at: replaced.updated_at,
+            count: Object.keys(replaced.missions || {}).length,
+          });
         }
         const merged = await mergePriceHistory(env, incoming);
         return Response.json({
@@ -2774,6 +2829,18 @@ export default {
           incoming = await request.json();
         } catch {
           return Response.json({ ok: false, error: "Invalid JSON" }, { status: 400 });
+        }
+        if (url.searchParams.get("replace") === "1" && incoming && typeof incoming.missions === "object" && incoming.missions !== null) {
+          const replaced = { updated_at: new Date().toISOString(), missions: incoming.missions };
+          if (env.POWER_KV) {
+            await env.POWER_KV.put(WA_MISSIONS_STATE_KEY, JSON.stringify(replaced));
+          }
+          return Response.json({
+            ok: true,
+            replaced: true,
+            updated_at: replaced.updated_at,
+            count: Object.keys(replaced.missions || {}).length,
+          });
         }
         const merged = await mergeMissionsState(env, incoming);
         return Response.json({
@@ -3005,7 +3072,22 @@ export default {
                     );
                     continue;
                   }
-                  await handleWhatsAppMessage(env, String(msg?.text?.body || "").trim(), ctx);
+                  let replyToText = "";
+                  const replyContextId = String(msg?.context?.id || "").trim();
+                  if (replyContextId && env.POWER_KV) {
+                    try {
+                      const exact = await env.POWER_KV.get(`wa_alert:${replyContextId}`, "json");
+                      if (exact?.text) {
+                        replyToText = String(exact.text);
+                      } else {
+                        const lastAlert = await env.POWER_KV.get("wa_last_alert", "json");
+                        if (lastAlert?.text) {
+                          replyToText = `(most recent alert) ${String(lastAlert.text)}`;
+                        }
+                      }
+                    } catch {}
+                  }
+                  await handleWhatsAppMessage(env, String(msg?.text?.body || "").trim(), ctx, replyToText);
                 }
               }
             }

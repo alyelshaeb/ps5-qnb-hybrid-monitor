@@ -1861,6 +1861,43 @@ def is_whatsapp_configured() -> bool:
     )
 
 
+def _log_meta_wa_alert_to_worker(wamid: str, message_html: str) -> None:
+    """Best-effort log of outgoing Meta WhatsApp alert text keyed by wamid for swipe-to-reply context."""
+    token = os.environ.get("CALL_TRIGGER_TOKEN", "").strip()
+    if not token:
+        env_path = REPO_ROOT / ".env"
+        if env_path.exists():
+            try:
+                for line in env_path.read_text(encoding="utf-8").splitlines():
+                    s = line.strip()
+                    if s.startswith("CALL_TRIGGER_TOKEN="):
+                        token = s.split("=", 1)[1].strip().strip('"').strip("'")
+                        break
+            except Exception:
+                pass
+    if not token:
+        return
+    base_url = os.environ.get(
+        "WORKER_BASE_URL", "https://ps5-qnb-monitor-worker.alyelshaeb.workers.dev"
+    ).strip().rstrip("/")
+    plain_text = html_to_whatsapp_text(message_html, max_len=1000)
+    if not plain_text:
+        return
+    try:
+        requests.post(
+            f"{base_url}/wa-alert-log",
+            headers={
+                "X-Jarvis-Token": token,
+                "User-Agent": "antigravity-monitor/1.0",
+                "Content-Type": "application/json",
+            },
+            json={"wamid": str(wamid or "").strip(), "text": plain_text},
+            timeout=5,
+        )
+    except Exception:
+        pass
+
+
 def send_meta_whatsapp_alert(message: str, timeout: int = 15) -> bool:
     """Send an urgent alert via official Meta WhatsApp Cloud API (template with 24h text fallback)."""
     token = os.environ.get("META_WA_TOKEN", "").strip()
@@ -1891,7 +1928,10 @@ def send_meta_whatsapp_alert(message: str, timeout: int = 15) -> bool:
                 body_json = resp.json()
             except ValueError:
                 body_json = {}
-            if body_json.get("messages"):
+            msgs = body_json.get("messages")
+            if msgs:
+                wamid = str((msgs[0] or {}).get("id") or "") if isinstance(msgs, list) and msgs else ""
+                _log_meta_wa_alert_to_worker(wamid, message)
                 return True
         err_code = None
         err_msg = ""
@@ -1920,7 +1960,10 @@ def send_meta_whatsapp_alert(message: str, timeout: int = 15) -> bool:
                 fb_json = fb_resp.json()
             except ValueError:
                 fb_json = {}
-            if fb_json.get("messages"):
+            fb_msgs = fb_json.get("messages")
+            if fb_msgs:
+                wamid = str((fb_msgs[0] or {}).get("id") or "") if isinstance(fb_msgs, list) and fb_msgs else ""
+                _log_meta_wa_alert_to_worker(wamid, message)
                 return True
         return False
     except requests.RequestException as exc:
@@ -6013,10 +6056,72 @@ def extract_json_ld_itemlist_urls(soup: BeautifulSoup, base_url: str) -> list[tu
     return results
 
 
+_AMAZON_RESALE_CONDITION_RE = re.compile(
+    r"(?:\bamazon\s+(?:resale|warehouse)\b"
+    r"|\bcondition\s*:\s*used\b"
+    r"|\bused\s*[:\-–]\s*(?:egp|le|like\s*new|very\s*good|good|acceptable|mint)\b"
+    r"|\bsold\s+by\s+amazon\s+(?:resale|warehouse)\b)",
+    re.IGNORECASE,
+)
+_AMAZON_USED_FALLBACK_RE = re.compile(
+    r"(?:\b(?:pre-?owned|refurbished|renewed|second\s*hand|open\s*box)\b"
+    r"|(?:مستعمل|مجدد|شراء\s+مستعمل|كسر\s+زيرو))",
+    re.IGNORECASE,
+)
+
+
+def is_amazon_used_buybox(soup: BeautifulSoup | None) -> bool:
+    """Return True if Amazon's primary Buy Box is a Used / Resale / Warehouse / Renewed offer."""
+    if soup is None:
+        return False
+    has_active_new_box = bool(soup.select_one("#newBuyBoxPrice, #buyNewSection"))
+    if soup.select_one("#usedOnlyBuybox") and not has_active_new_box:
+        return True
+    if soup.select_one("#usedBuySection") and not has_active_new_box:
+        return True
+    if soup.select_one("#usedAccordionRow_0.a-accordion-active, #usedAccordionRow.a-accordion-active"):
+        return True
+
+    used_active = bool(
+        soup.select_one("#usedAccordionRow_0.a-accordion-active, #usedAccordionRow.a-accordion-active")
+    )
+    bb_parts: list[str] = []
+    bb = soup.select_one("#desktop_buybox") or soup.select_one("#buybox") or soup.select_one("#buybox_feature_div")
+    if bb is not None:
+        bb_copy = BeautifulSoup(str(bb), "html.parser")
+        strip_selectors = [
+            "#olpLinkWidget_feature_div",
+            "#moreBuyingChoices_feature_div",
+            "#all-offers-display",
+            "#aod-container",
+        ]
+        if used_active:
+            strip_selectors.append("#newAccordionRow_0")
+        for sel in strip_selectors:
+            for node in bb_copy.select(sel):
+                node.decompose()
+        bb_parts.append(bb_copy.get_text(" ", strip=True))
+    for sel in ("#merchant-info", "#sellerProfileTriggerId", "#tabular-buybox"):
+        el = soup.select_one(sel)
+        if el is not None:
+            bb_parts.append(el.get_text(" ", strip=True))
+
+    bb_text = " ".join(bb_parts).lower()
+    if not bb_text:
+        return False
+    if _AMAZON_RESALE_CONDITION_RE.search(bb_text):
+        return True
+    if not has_active_new_box and _AMAZON_USED_FALLBACK_RE.search(bb_text):
+        return True
+    return False
+
+
 def extract_price_sources(
     soup: BeautifulSoup, page_text: str, products: list[dict[str, Any]], store_key: str = ""
 ) -> dict[str, float | None]:
     """Extract realistic EGP price independently from JSON-LD, meta tags, and visible DOM text."""
+    if store_key == "amazon_eg" and is_amazon_used_buybox(soup):
+        return {"json_ld": None, "meta": None, "dom": None}
     json_ld_price: float | None = None
     for prod in products:
         offers = prod.get("offers")
@@ -6095,6 +6200,8 @@ def extract_price_egp(
 def detect_in_stock(store_key: str, soup: BeautifulSoup, page_text: str, products: list[dict[str, Any]]) -> bool:
     """Determine if a product page indicates live online or Alexandria stock."""
     if store_key == "amazon_eg":
+        if is_amazon_used_buybox(soup):
+            return False
         buybox_el = soup.select_one("#buybox") or soup.select_one("#desktop_buybox")
         if soup.select_one("#add-to-cart-button") or soup.select_one("#buy-now-button"):
             return True
@@ -6305,6 +6412,23 @@ def inspect_product_url(
             products = extract_json_ld_products(soup)
             price_sources = extract_price_sources(soup, page_text, products, store_key=store_key)
             price_egp = extract_price_egp(soup, page_text, products, store_key=store_key)
+
+    if store_key == "amazon_eg" and is_amazon_used_buybox(soup):
+        return {
+            "store_name": store_name,
+            "url": url,
+            "reachable": True,
+            "fetch_status": "ok",
+            "model": model_label,
+            "edition": None,
+            "valid_model": False,
+            "in_stock": False,
+            "stock_channel": "Out of stock",
+            "price_egp": None,
+            "price_sources": {"json_ld": None, "meta": None, "dom": None},
+            "is_new_ad": False,
+            "evidence_note": "amazon_used_buybox_rejected",
+        }
 
     ld_names = " ".join(str(p.get("name", "")) for p in products)
     identity_blob = f"{title} {h1_text} {ld_names}".strip() or page_text[:1500]

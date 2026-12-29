@@ -543,6 +543,12 @@ OUT_OF_STOCK_RE = re.compile(
     r"notify\s*me|نفذت\s*الكمية|غير\s*متوفر|قريبا)",
     re.I,
 )
+AMAZON_USED_RE = re.compile(
+    r"(?:amazon\s+(?:resale|warehouse)|condition\s*:\s*used|"
+    r"\bused\s*[:\-–]\s*(?:egp|le|like\s*new|very\s*good|good|acceptable)|"
+    r"\bpre-?owned\b|\brenewed\b|\brefurbished\b|مستعمل|مجدد)",
+    re.I,
+)
 PRICE_EGP_RE = re.compile(r"([0-9][0-9,\.]{1,10})\s*(?:egp|le|l\.e\.|جنيه|ج\.م)?", re.I)
 
 
@@ -1397,6 +1403,19 @@ def _fetch_custom_url(url: str) -> list[dict[str, Any]]:
             return results
         soup = BeautifulSoup(resp.text, "html.parser")
         host = urlparse(url).netloc.replace("www.", "")
+        if "amazon." in host.lower():
+            has_new_box = bool(soup.select_one("#newBuyBoxPrice, #buyNewSection"))
+            if soup.select_one("#usedOnlyBuybox") or (soup.select_one("#usedBuySection") and not has_new_box):
+                return results
+            bb_el = soup.select_one("#desktop_buybox, #buybox")
+            if bb_el is not None:
+                bb_copy = BeautifulSoup(str(bb_el), "html.parser")
+                for sec in bb_copy.select("#olpLinkWidget_feature_div, #moreBuyingChoices_feature_div"):
+                    sec.decompose()
+                if AMAZON_USED_RE.search(bb_copy.get_text(" ", strip=True)[:800]):
+                    return results
+            elif AMAZON_USED_RE.search(soup.get_text(" ", strip=True)[:800]):
+                return results
         title = ""
         price: float | None = None
         in_stock = not bool(OUT_OF_STOCK_RE.search(soup.get_text(" ", strip=True)[:4000]))
@@ -1551,6 +1570,8 @@ def _search_amazon_eg(query: str) -> list[dict[str, Any]]:
             classes = card.get("class") or []
             card_txt = card.get_text(" ", strip=True)
             if "AdHolder" in classes or "Sponsored" in card_txt[:80]:
+                continue
+            if AMAZON_USED_RE.search(card_txt):
                 continue
             title_el = card.select_one("h2 a span, h2 span")
             link_el = card.select_one("h2 a[href], a.a-link-normal.s-no-outline[href]")
