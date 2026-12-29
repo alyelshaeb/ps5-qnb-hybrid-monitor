@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-29T20:36:00Z",
+  "updated_at": "2026-12-29T21:46:00Z",
   "updated_by": "init",
   "priority_rules": {
     "high": {
@@ -61,7 +61,7 @@
       ],
       "custom_urls": [],
       "blocked_domains": [],
-      "notes": "Confirmed XPRS Order #30280 at 50,675 EGP (1-yr warranty, NBE 12M 0%-0%-0%, rep Mahmoud Taher). Planned door split: 50,000 EGP NBE card + 675 EGP cash outside Thndr. Thndr Instant Cloud balance: 25,635 EGP (17.95% yearly return, covers PS5 top-ups + 8x 839 EGP bills); brother half owed: 9,737.50 EGP."
+      "notes": "Confirmed XPRS Order #30280 for a BRAND-NEW SEALED PS5 Slim Digital 825GB at 50,675 EGP (1-yr warranty, NBE 12M 0%-0%-0%, rep Mahmoud Taher). Planned door split: 50,000 EGP NBE card + 675 EGP cash outside Thndr. Thndr Instant Cloud balance: 25,635 EGP (17.95% yearly return, covers PS5 top-ups + 8x 839 EGP bills); brother half owed: 9,737.50 EGP."
     },
     {
       "id": "gta6",

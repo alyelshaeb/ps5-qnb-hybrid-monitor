@@ -1954,6 +1954,15 @@ function extractHiddenAction(replyRaw) {
   }
 }
 
+function formatMarkdownForWhatsApp(text) {
+  return String(text || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/^\s*#{1,4}\s+(.+?)\s*$/gm, "*$1*")
+    .replace(/\*\*([^\n*]+?)\*\*/g, "*$1*")
+    .replace(/__([^\n_]+?)__/g, "*$1*")
+    .trim();
+}
+
 async function handleWhatsAppAiChat(env, userText, ctx = null) {
   let state = null;
   try {
@@ -2008,7 +2017,10 @@ async function handleWhatsAppAiChat(env, userText, ctx = null) {
     "STRICT STYLE RULES:",
     "- Always speak in simple, warm, everyday English — OR natural Egyptian Arabic if Aly writes to you in Arabic.",
     "- Assume Aly is not a developer or coder. Never use technical jargon, acronyms, or programming words.",
-    "- Keep replies concise, clear, and easy to read on a phone screen. Use WhatsApp *bold* lightly when helpful. Never output HTML tags.",
+    "- Keep replies concise, clear, and easy to read on a phone screen. Always format bold with SINGLE asterisks (*word*), NEVER double asterisks (**word**). Never output HTML tags.",
+    "- Speak in present tense about Aly's active plan and orders (do not say 'you had a plan' when the item is still active).",
+    "- ANTI-HALLUCINATION RULE: Never blindly agree with or repeat a false assumption. All items on Aly's shopping list are for BRAND-NEW sealed products (XPRS Order #30280 is brand-new sealed with a 1-year warranty; the watcher rejects used/open-box items). If Aly sends a short or ambiguous message like 'it is used', politely clarify the true fact and ask which store or listing he means.",
+    "- When Aly asks for his plan, briefly cover all active pieces from the list (XPRS Order #30280 + 50,000/675 split + Thndr 25,635 EGP + brother's 9,737.50 EGP + GTA 6 from GameHost 2,700 EGP).",
     "",
     "CURRENT SHOPPING LIST (LIVE — ALWAYS USE THIS AS SOURCE OF TRUTH):",
     missionLines.length > 0 ? missionLines.join("\n") : "- Empty shopping list right now.",
@@ -2067,6 +2079,8 @@ async function handleWhatsAppAiChat(env, userText, ctx = null) {
     const badge = actRes.ok ? `✅ ${actRes.message}` : `⚠️ ${actRes.message}`;
     reply = reply ? `${reply}\n\n${badge}` : badge;
   }
+
+  reply = formatMarkdownForWhatsApp(reply);
 
   if (!reply) {
     reply = "Sorry, I had a quick hiccup thinking through that — could you send that again?";
