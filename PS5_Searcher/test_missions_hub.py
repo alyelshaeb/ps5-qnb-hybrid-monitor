@@ -143,7 +143,71 @@ def main() -> None:
     assert ssd_monitor.STEAL_THRESHOLDS_EGP["1TB"] == 8500.0
     print("[PASS] Case 6: Built-in GTA 6 & SSD watchers read mission calibration cleanly")
 
-    print("ALL 6 UNIFIED MISSIONS HUB TESTS PASSED.")
+    # 7. Smart category routing (English & Arabic) picks exact right Egyptian stores
+    c_lap, m_lap = missions_hub.classify_mission_category("Lenovo Legion 5 Laptop RTX 4060")
+    assert c_lap == "laptops_pc" and "compumarts" in m_lap["stores"] and "elbadr" in m_lap["stores"] and "elnekhely" in m_lap["stores"]
+    c_lap_ar, _ = missions_hub.classify_mission_category("لابتوب ديل جديد")
+    assert c_lap_ar == "laptops_pc"
+    c_phone, m_phone = missions_hub.classify_mission_category("iPhone 17 Pro 256GB")
+    assert c_phone == "phones_tablets" and "dubai_phone" in m_phone["stores"] and "2b_egypt" in m_phone["stores"]
+    c_tv, m_tv = missions_hub.classify_mission_category("LG C4 OLED TV 55 inch")
+    assert c_tv == "tv_appliances" and "raneen" in m_tv["stores"] and "ehab_center" in m_tv["stores"]
+    c_game, m_game = missions_hub.classify_mission_category("GTA 6 Primary PS5")
+    assert c_game == "digital_games" and "c4storeeg" in m_game["stores"]
+    c_audio, m_audio = missions_hub.classify_mission_category("Sony WH-1000XM5 Headphones")
+    assert c_audio == "audio_accessories" and "dubai_phone" in m_audio["stores"]
+    c_ssd, _ = missions_hub.classify_mission_category("PS5 1TB Gen4 NVMe SSD Heatsink")
+    assert c_ssd == "laptops_pc"
+    print("[PASS] Case 7: Smart category routing picks exact right Egyptian stores (EN + AR)")
+
+    # 8. Magento & Dubai Phone HTML parsers extract clean structured results
+    magento_html = """
+    <li class="product-item">
+      <div class="product-item-info">
+        <a class="product-item-link" href="https://2b.com.eg/en/lenovo-legion.html">Lenovo Legion 5 Laptop</a>
+        <div class="price-wrapper" data-price-amount="62999"><span class="price">EGP 62,999</span></div>
+      </div>
+    </li>
+    <li class="product-item">
+      <div class="product-item-info">
+        <a class="product-item-link" href="https://2b.com.eg/en/old-laptop.html">Old Laptop Out of stock</a>
+        <div class="price-wrapper" data-price-amount="39999"><span class="price">EGP 39,999</span></div>
+      </div>
+    </li>
+    """
+    m_res = missions_hub.parse_magento_cards(magento_html, "2b_egypt", "2B Egypt", "https://2b.com.eg")
+    assert len(m_res) == 2 and m_res[0]["price_egp"] == 62999.0 and m_res[0]["in_stock"] is True and m_res[1]["in_stock"] is False
+
+    dp_html = """
+    <div class="product-card">
+      <a href="/en/shop/iphone-17-pro"><h3>Apple iPhone 17 Pro</h3></a>
+      <span class="price">54,999 EGP</span>
+    </div>
+    """
+    dp_res = missions_hub.parse_dubaiphone_cards(dp_html)
+    assert len(dp_res) == 1 and dp_res[0]["price_egp"] == 54999.0 and dp_res[0]["store_key"] == "dubai_phone"
+    print("[PASS] Case 8: Magento (2B/Raneen) and Dubai Phone HTML parsers work cleanly")
+
+    # 9. Price history ledger recording, delta math & conflict-safe merge
+    with tempfile.TemporaryDirectory() as td:
+        tmp_h = Path(td) / "price_history.json"
+        missions_hub.record_price_point("demo", 50000, "XPRS", date_str="2026-12-01", store_prices={"xprs": ("XPRS", 50000), "btech": ("B.TECH", 52000)}, path=tmp_h, push_remote=False)
+        missions_hub.record_price_point("demo", 49000, "XPRS", date_str="2026-12-01", store_prices={"xprs": ("XPRS", 49000)}, path=tmp_h, push_remote=False)
+        missions_hub.record_price_point("demo", 53900, "B.TECH", date_str="2026-12-29", store_prices={"xprs": ("XPRS", 55000), "btech": ("B.TECH", 53900)}, path=tmp_h, push_remote=False)
+        trend = missions_hub.summarize_price_trend("demo", missions_hub.load_price_history(tmp_h))
+        assert trend["has_history"] is True
+        assert trend["started_price_egp"] == 49000 and trend["latest_price_egp"] == 53900
+        assert trend["delta_egp"] == 4900 and trend["delta_pct"] == 10.0
+        assert trend["lowest_ever_egp"] == 49000 and trend["highest_ever_egp"] == 53900
+        merged = missions_hub.merge_price_history_dicts(
+            {"missions": {"demo": {"daily": [{"date": "2026-12-01", "best_egp": 50000, "store": "XPRS"}], "by_store": {}}}},
+            {"missions": {"demo": {"daily": [{"date": "2026-12-01", "best_egp": 48500, "store": "2B Egypt"}, {"date": "2026-12-10", "best_egp": 51000, "store": "XPRS"}], "by_store": {}}}},
+        )
+        assert merged["missions"]["demo"]["lowest_ever_egp"] == 48500
+        assert len(merged["missions"]["demo"]["daily"]) == 2
+    print("[PASS] Case 9: Price history ledger tracks daily lows, deltas & merges cleanly")
+
+    print("ALL 9 UNIFIED MISSIONS HUB TESTS PASSED.")
 
 
 if __name__ == "__main__":

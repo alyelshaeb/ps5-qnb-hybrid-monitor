@@ -1322,7 +1322,7 @@ try {
         }
     }
 
-    $null = Invoke-Native -FilePath $GitExe -Arguments @("add", "state.json", "shopping_list.json", "missions_state.json") -LogPrefix "git add"
+    $null = Invoke-Native -FilePath $GitExe -Arguments @("add", "state.json", "shopping_list.json", "missions_state.json", "price_history.json") -LogPrefix "git add"
     $diffExit = Invoke-Native -FilePath $GitExe -Arguments @("diff", "--cached", "--quiet") -LogPrefix "git diff"
     if ($diffExit -ne 0) {
         $null = Invoke-Native -FilePath $GitExe -Arguments @("commit", "-m", $CommitMsg) -LogPrefix "git commit"
@@ -1373,7 +1373,7 @@ try {
                 [System.IO.File]::WriteAllText($StateFile, $mergedJson, (New-Object System.Text.UTF8Encoding($false)))
             }
 
-            $null = Invoke-Native -FilePath $GitExe -Arguments @("add", "state.json", "shopping_list.json", "missions_state.json") -LogPrefix "git add retry"
+            $null = Invoke-Native -FilePath $GitExe -Arguments @("add", "state.json", "shopping_list.json", "missions_state.json", "price_history.json") -LogPrefix "git add retry"
             $diffRetry = Invoke-Native -FilePath $GitExe -Arguments @("diff", "--cached", "--quiet") -LogPrefix "git diff retry"
             if ($diffRetry -ne 0) {
                 $null = Invoke-Native -FilePath $GitExe -Arguments @("commit", "-m", $CommitMsg) -LogPrefix "git commit retry"

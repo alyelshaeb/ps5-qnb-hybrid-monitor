@@ -22,6 +22,7 @@ SEARCHER_DIR = Path(__file__).resolve().parent
 ROOT_DIR = SEARCHER_DIR.parent
 SHOPPING_LIST_FILE = ROOT_DIR / "shopping_list.json"
 MISSIONS_STATE_FILE = ROOT_DIR / "missions_state.json"
+PRICE_HISTORY_FILE = ROOT_DIR / "price_history.json"
 PS5_STATE_FILE = ROOT_DIR / "state.json"
 GTA6_STATE_FILE = SEARCHER_DIR / "gta6_watcher" / "gta6_state.json"
 SSD_STATE_FILE = SEARCHER_DIR / "ssd_watcher" / "ssd_state.json"
@@ -46,22 +47,496 @@ PRIORITY_META: dict[str, dict[str, Any]] = {
 
 DEFAULT_PRIORITY = "medium"
 
-GENERIC_SHOPIFY_STORES: tuple[tuple[str, str, str], ...] = (
-    ("xprs", "XPRS", "https://myxprs.com"),
-    ("shamy_stores", "Shamy Stores", "https://shamystores.com"),
-    ("kimo_store", "Kimo Store", "https://kimostore.net"),
-    ("al_sheikh", "Al Sheikh Stores", "https://alsheikhstores.com"),
+STORE_CATALOG: dict[str, dict[str, str]] = {
+    "compumarts": {"name": "CompuMarts Egypt", "adapter": "shopify", "base_url": "https://www.compumarts.com"},
+    "xprs": {"name": "XPRS", "adapter": "shopify", "base_url": "https://myxprs.com"},
+    "shamy_stores": {"name": "Shamy Stores", "adapter": "shopify", "base_url": "https://shamystores.com"},
+    "kimo_store": {"name": "Kimo Store", "adapter": "shopify", "base_url": "https://kimostore.net"},
+    "elbadr": {"name": "El Badr Group", "adapter": "opencart", "base_url": "https://elbadrgroupeg.store"},
+    "elnekhely": {"name": "El Nekhely Technology", "adapter": "opencart", "base_url": "https://www.elnekhelytechnology.com"},
+    "maximum": {"name": "Maximum Hardware", "adapter": "opencart", "base_url": "https://maximumhardware.store"},
+    "ehab_center": {"name": "Ehab Center", "adapter": "wc", "base_url": "https://ehabcenter.com"},
+    "miami_center": {"name": "Miami Center", "adapter": "wc", "base_url": "https://miamicenters.com"},
+    "taha_game_shop": {"name": "Taha Game Shop", "adapter": "wc", "base_url": "https://tahagame.com"},
+    "2b_egypt": {"name": "2B Egypt", "adapter": "magento", "base_url": "https://2b.com.eg"},
+    "raneen": {"name": "Raneen", "adapter": "magento", "base_url": "https://www.raneen.com"},
+    "dubai_phone": {"name": "Dubai Phone", "adapter": "dubaiphone", "base_url": "https://www.dubaiphone.net"},
+    "amazon_eg": {"name": "Amazon Egypt", "adapter": "amazon", "base_url": "https://www.amazon.eg"},
+}
+
+STORE_DISPLAY_NAMES: dict[str, str] = {
+    **{k: v["name"] for k, v in STORE_CATALOG.items()},
+    "btech": "B.TECH",
+    "noon_eg": "Noon Egypt",
+    "vodafone_egypt": "Vodafone Egypt",
+    "dream_2000": "Dream 2000",
+    "raya": "Raya Shop",
+    "cairo_sales": "Cairo Sales",
+    "games2egypt": "Games2Egypt",
+    "games_world_eg": "Games World Egypt",
+    "elghazawy": "Elghazawy",
+    "carrefour_eg": "Carrefour Egypt",
+    "el_hoda_tel": "El-Hoda Tel",
+    "rizkalla": "Rizkalla",
+    "sharaf_dg": "Sharaf DG Egypt",
+    "al_sheikh": "Al Sheikh Stores",
+    "elaraby": "El Araby Group",
+    "cairo_cart": "Cairo Cart",
+    "c4storeeg": "C4 Store",
+    "breakers": "Breakers' Store",
+    "shikogamestore": "Shiko Game Store",
+    "playpack": "Play Pack Store",
+}
+
+CATEGORY_META: dict[str, dict[str, Any]] = {
+    "digital_games": {
+        "label": "Digital Games",
+        "stores": ["c4storeeg", "breakers", "shikogamestore", "playpack"],
+        "keywords": [
+            "gta", "fc 26", "fc 27", "fifa", "primary account", "digital game", "psn",
+            "call of duty", "spider-man", "god of war", "elden ring", "red dead",
+            "جاتا", "برايمري",
+        ],
+    },
+    "laptops_pc": {
+        "label": "Laptops & PC",
+        "stores": ["compumarts", "elbadr", "elnekhely", "maximum", "2b_egypt", "xprs", "amazon_eg"],
+        "keywords": [
+            "laptop", "macbook", "notebook", "legion", "ideapad", "thinkpad", "victus",
+            "tuf", "rog", "pavilion", "zenbook", "vivobook", "inspiron", "xps", "latitude",
+            "acer", "msi", "gpu", "rtx", "rx ", "cpu", "ryzen", "intel", "monitor", "ssd",
+            "nvme", "ram", "motherboard", "pc", "لابتوب", "لاب توب", "كمبيوتر", "شاشة كمبيوتر",
+        ],
+    },
+    "phones_tablets": {
+        "label": "Phones & Tablets",
+        "stores": ["dubai_phone", "xprs", "2b_egypt", "ehab_center", "raneen", "amazon_eg"],
+        "keywords": [
+            "iphone", "samsung", "galaxy", "s24", "s25", "s26", "xiaomi", "redmi", "poco",
+            "oppo", "realme", "pixel", "ipad", "tablet", "apple watch", "smart watch",
+            "phone", "mobile", "موبايل", "تليفون", "ايفون", "تابلت",
+        ],
+    },
+    "gaming_consoles": {
+        "label": "Gaming & Consoles",
+        "stores": ["xprs", "shamy_stores", "taha_game_shop", "kimo_store", "miami_center", "2b_egypt", "dubai_phone"],
+        "keywords": [
+            "ps5", "ps4", "playstation", "xbox", "nintendo", "switch", "dualsense",
+            "controller", "steam deck", "rog ally", "psvr", "بلايستيشن", "دراع",
+        ],
+    },
+    "tv_appliances": {
+        "label": "TVs & Home Appliances",
+        "stores": ["raneen", "ehab_center", "2b_egypt", "xprs", "miami_center", "amazon_eg"],
+        "keywords": [
+            "tv", "oled", "qled", "smart tv", "fridge", "refrigerator", "freezer",
+            "washing machine", "washer", "dryer", "air conditioner", "ac ", "microwave",
+            "oven", "vacuum", "air fryer", "coffee", "espresso", "تلفزيون", "شاشة",
+            "ثلاجة", "غسالة", "تكييف", "مكنسة",
+        ],
+    },
+    "audio_accessories": {
+        "label": "Audio & Accessories",
+        "stores": ["xprs", "dubai_phone", "2b_egypt", "compumarts", "elbadr", "ehab_center", "amazon_eg"],
+        "keywords": [
+            "airpods", "headphones", "earbuds", "sony wh", "bose", "jbl", "speaker",
+            "soundbar", "powerbank", "charger", "router", "camera", "gopro",
+            "سماعة", "سماعات", "سبيكر",
+        ],
+    },
+    "general": {
+        "label": "General Electronics",
+        "stores": ["xprs", "2b_egypt", "raneen", "ehab_center", "compumarts", "amazon_eg"],
+        "keywords": [],
+    },
+}
+
+CATEGORY_CHECK_ORDER: tuple[str, ...] = (
+    "digital_games",
+    "audio_accessories",
+    "laptops_pc",
+    "phones_tablets",
+    "gaming_consoles",
+    "tv_appliances",
 )
 
-GENERIC_WC_STORES: tuple[tuple[str, str, str], ...] = (
-    ("taha_game_shop", "Taha Game Shop", "https://tahagame.com"),
-    ("miami_center", "Miami Center", "https://miamicenters.com"),
-)
 
-GENERIC_OPENCART_STORES: tuple[tuple[str, str, str], ...] = (
-    ("maximum", "Maximum Hardware", "https://maximumhardware.store"),
-    ("elbadr", "El Badr Group", "https://elbadrgroupeg.store"),
-)
+def classify_mission_category(
+    name: str,
+    notes: str = "",
+    queries: list[str] | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """Smartly classify an item (English or Arabic) into the best Egyptian store category."""
+    q_text = " ".join(str(q or "") for q in (queries or []))
+    hay = f" {name} {q_text} {notes} ".lower()
+    for cat_key in CATEGORY_CHECK_ORDER:
+        meta = CATEGORY_META[cat_key]
+        for kw in meta["keywords"]:
+            kw_low = kw.lower()
+            if len(kw_low) <= 3 and kw_low.isascii():
+                if re.search(rf"(?<![a-z0-9]){re.escape(kw_low.strip())}(?![a-z0-9])", hay):
+                    return cat_key, meta
+            elif kw_low in hay:
+                return cat_key, meta
+    return "general", CATEGORY_META["general"]
+
+
+def store_display_name(store_key: str) -> str:
+    return STORE_DISPLAY_NAMES.get(store_key, store_key.replace("_", " ").title())
+
+
+def _today_cairo_str(now_utc: datetime | None = None) -> str:
+    dt = now_utc if now_utc is not None else datetime.now(timezone.utc)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return (dt.astimezone(timezone.utc) + timedelta(hours=2)).strftime("%Y-%m-%d")
+
+
+def load_price_history(path: Path | None = None) -> dict[str, Any]:
+    target = path or PRICE_HISTORY_FILE
+    data = _read_json_safe(target)
+    if not isinstance(data.get("missions"), dict):
+        return {"updated_at": utc_now_iso(), "missions": {}}
+    return data
+
+
+def save_price_history(data: dict[str, Any], path: Path | None = None) -> dict[str, Any]:
+    target = path or PRICE_HISTORY_FILE
+    out = {
+        "updated_at": data.get("updated_at") or utc_now_iso(),
+        "missions": data.get("missions") if isinstance(data.get("missions"), dict) else {},
+    }
+    _atomic_write_json(target, out)
+    return out
+
+
+def _recompute_mission_history_stats(entry: dict[str, Any]) -> dict[str, Any]:
+    daily_raw = entry.get("daily") if isinstance(entry.get("daily"), list) else []
+    by_date: dict[str, dict[str, Any]] = {}
+    for row in daily_raw:
+        if not isinstance(row, dict) or not row.get("date") or row.get("best_egp") is None:
+            continue
+        d = str(row["date"])
+        try:
+            p = round(float(row["best_egp"]))
+        except Exception:
+            continue
+        if p <= 0:
+            continue
+        prev = by_date.get(d)
+        if prev is None or p < prev["best_egp"]:
+            by_date[d] = {
+                "date": d,
+                "best_egp": p,
+                "store": str(row.get("store") or (prev or {}).get("store") or ""),
+                "median_egp": round(float(row["median_egp"])) if row.get("median_egp") is not None else p,
+                "store_count": int(row.get("store_count") or 1),
+            }
+    daily = [by_date[d] for d in sorted(by_date.keys())][-730:]
+    out = {
+        "daily": daily,
+        "by_store": entry.get("by_store") if isinstance(entry.get("by_store"), dict) else {},
+    }
+    if daily:
+        first = daily[0]
+        low_row = min(daily, key=lambda r: r["best_egp"])
+        high_row = max(daily, key=lambda r: r["best_egp"])
+        out.update({
+            "started_date": first["date"],
+            "started_price_egp": first["best_egp"],
+            "started_store": first.get("store", ""),
+            "lowest_ever_egp": low_row["best_egp"],
+            "lowest_ever_date": low_row["date"],
+            "lowest_ever_store": low_row.get("store", ""),
+            "highest_ever_egp": high_row["best_egp"],
+            "highest_ever_date": high_row["date"],
+            "highest_ever_store": high_row.get("store", ""),
+        })
+    return out
+
+
+def merge_price_history_dicts(local_h: dict[str, Any], remote_h: dict[str, Any]) -> dict[str, Any]:
+    l_map = local_h.get("missions") if isinstance(local_h.get("missions"), dict) else {}
+    r_map = remote_h.get("missions") if isinstance(remote_h.get("missions"), dict) else {}
+    merged: dict[str, Any] = {}
+    for mid in set(l_map.keys()) | set(r_map.keys()):
+        le = l_map.get(mid) if isinstance(l_map.get(mid), dict) else {}
+        re_ = r_map.get(mid) if isinstance(r_map.get(mid), dict) else {}
+        daily = list(le.get("daily") or []) + list(re_.get("daily") or [])
+        by_store: dict[str, Any] = {}
+        lb = le.get("by_store") if isinstance(le.get("by_store"), dict) else {}
+        rb = re_.get("by_store") if isinstance(re_.get("by_store"), dict) else {}
+        for sk in set(lb.keys()) | set(rb.keys()):
+            ls = lb.get(sk) if isinstance(lb.get(sk), dict) else {}
+            rs = rb.get(sk) if isinstance(rb.get(sk), dict) else {}
+            if ls and not rs:
+                by_store[sk] = ls
+            elif rs and not ls:
+                by_store[sk] = rs
+            else:
+                first_src = ls if str(ls.get("first_date", "9999")) <= str(rs.get("first_date", "9999")) else rs
+                last_src = ls if str(ls.get("last_date", "")) >= str(rs.get("last_date", "")) else rs
+                mins = [int(x) for x in (ls.get("min_egp"), rs.get("min_egp")) if x is not None]
+                maxs = [int(x) for x in (ls.get("max_egp"), rs.get("max_egp")) if x is not None]
+                by_store[sk] = {
+                    "name": ls.get("name") or rs.get("name") or store_display_name(sk),
+                    "first_date": first_src.get("first_date", ""),
+                    "first_egp": first_src.get("first_egp"),
+                    "last_date": last_src.get("last_date", ""),
+                    "last_egp": last_src.get("last_egp"),
+                    "min_egp": min(mins) if mins else None,
+                    "max_egp": max(maxs) if maxs else None,
+                }
+        merged[mid] = _recompute_mission_history_stats({"daily": daily, "by_store": by_store})
+    return {"updated_at": utc_now_iso(), "missions": merged}
+
+
+def sync_price_history(path: Path | None = None, base_url: str = WORKER_BASE_URL, timeout: int = 10) -> dict[str, Any]:
+    local = load_price_history(path)
+    tok = _read_env_value("CALL_TRIGGER_TOKEN")
+    if not tok:
+        return local
+    headers = _worker_headers()
+    try:
+        resp = requests.get(f"{base_url.rstrip('/')}/price-history", headers=headers, timeout=timeout)
+        remote = resp.json() if resp.ok else {}
+    except Exception:
+        return local
+    merged = merge_price_history_dicts(local, remote if isinstance(remote, dict) else {})
+    save_price_history(merged, path=path)
+    try:
+        requests.post(
+            f"{base_url.rstrip('/')}/price-history",
+            headers={**headers, "Content-Type": "application/json"},
+            json=merged,
+            timeout=timeout,
+        )
+    except Exception:
+        pass
+    return merged
+
+
+def _update_store_history_entry(by_store: dict[str, Any], store_key: str, date_str: str, price_egp: int, store_name: str = "") -> None:
+    if price_egp <= 0 or not store_key or not date_str:
+        return
+    cur = by_store.get(store_key)
+    disp = store_name or store_display_name(store_key)
+    if not isinstance(cur, dict):
+        by_store[store_key] = {
+            "name": disp,
+            "first_date": date_str,
+            "first_egp": price_egp,
+            "last_date": date_str,
+            "last_egp": price_egp,
+            "min_egp": price_egp,
+            "max_egp": price_egp,
+        }
+        return
+    if not cur.get("first_date") or date_str < str(cur["first_date"]):
+        cur["first_date"] = date_str
+        cur["first_egp"] = price_egp
+    if not cur.get("last_date") or date_str >= str(cur["last_date"]):
+        cur["last_date"] = date_str
+        cur["last_egp"] = price_egp
+    cur["min_egp"] = min(int(cur.get("min_egp") or price_egp), price_egp)
+    cur["max_egp"] = max(int(cur.get("max_egp") or price_egp), price_egp)
+    cur["name"] = disp
+
+
+def record_price_point(
+    mission_id: str,
+    best_price_egp: float | int | None,
+    best_store: str | None = "",
+    date_str: str | None = None,
+    store_prices: dict[str, tuple[str, float | int]] | None = None,
+    path: Path | None = None,
+    push_remote: bool = True,
+    base_url: str = WORKER_BASE_URL,
+) -> dict[str, Any]:
+    """Record a daily verified price point and per-store trend for any mission."""
+    hist = load_price_history(path)
+    m_map = hist.setdefault("missions", {})
+    entry = m_map.get(mission_id) if isinstance(m_map.get(mission_id), dict) else {"daily": [], "by_store": {}}
+    day = date_str or _today_cairo_str()
+    by_store = entry.setdefault("by_store", {})
+    daily = list(entry.get("daily") or [])
+
+    prices_list: list[int] = []
+    if store_prices:
+        for sk, (sname, raw_p) in store_prices.items():
+            try:
+                p_int = round(float(raw_p))
+            except Exception:
+                continue
+            if p_int > 0:
+                _update_store_history_entry(by_store, sk, day, p_int, store_name=sname)
+                prices_list.append(p_int)
+
+    if best_price_egp is not None and float(best_price_egp) > 0:
+        bp = round(float(best_price_egp))
+        sorted_p = sorted(prices_list) if prices_list else [bp]
+        mid = sorted_p[len(sorted_p) // 2]
+        daily.append({
+            "date": day,
+            "best_egp": bp,
+            "store": str(best_store or ""),
+            "median_egp": mid,
+            "store_count": len(sorted_p),
+        })
+
+    recomputed = _recompute_mission_history_stats({"daily": daily, "by_store": by_store})
+    m_map[mission_id] = recomputed
+    hist["updated_at"] = utc_now_iso()
+    save_price_history(hist, path=path)
+
+    if push_remote:
+        tok = _read_env_value("CALL_TRIGGER_TOKEN")
+        if tok:
+            try:
+                requests.post(
+                    f"{base_url.rstrip('/')}/price-history",
+                    headers={**_worker_headers(), "Content-Type": "application/json"},
+                    json={"updated_at": hist["updated_at"], "missions": {mission_id: recomputed}},
+                    timeout=10,
+                )
+            except Exception:
+                pass
+    return recomputed
+
+
+def seed_price_history_from_existing_states(path: Path | None = None, push_remote: bool = True) -> dict[str, Any]:
+    """Backfill real PS5 history from state.json (to Dec 2, 2026) plus current GTA 6 and SSD snapshots."""
+    hist = load_price_history(path)
+    m_map = hist.setdefault("missions", {})
+    ineligible_ps5 = {"el_hoda_tel"}
+
+    ps5_state = _read_json_safe(PS5_STATE_FILE)
+    raw_ph = ps5_state.get("price_history") if isinstance(ps5_state.get("price_history"), dict) else {}
+    if raw_ph:
+        by_date: dict[str, list[tuple[str, str, int]]] = {}
+        by_store: dict[str, Any] = {}
+        for sk, rows in raw_ph.items():
+            if not isinstance(rows, list):
+                continue
+            sname = store_display_name(sk)
+            for row in rows:
+                if not isinstance(row, dict) or not row.get("date") or row.get("price_egp") is None:
+                    continue
+                d = str(row["date"])
+                try:
+                    p = round(float(row["price_egp"]))
+                except Exception:
+                    continue
+                if p < 30000:
+                    continue
+                if sk in ineligible_ps5:
+                    continue
+                _update_store_history_entry(by_store, sk, d, p, store_name=sname)
+                by_date.setdefault(d, []).append((sk, sname, p))
+        daily: list[dict[str, Any]] = []
+        for d in sorted(by_date.keys()):
+            items = by_date[d]
+            items.sort(key=lambda x: x[2])
+            prices = [x[2] for x in items]
+            daily.append({
+                "date": d,
+                "best_egp": items[0][2],
+                "store": items[0][1],
+                "median_egp": prices[len(prices) // 2],
+                "store_count": len(items),
+            })
+        m_map["ps5"] = _recompute_mission_history_stats({"daily": daily, "by_store": by_store})
+        save_price_history({"updated_at": utc_now_iso(), "missions": m_map}, path=path)
+
+    gta_state = _read_json_safe(GTA6_STATE_FILE)
+    if gta_state:
+        best_u = gta_state.get("best_ultimate_primary") if isinstance(gta_state.get("best_ultimate_primary"), dict) else None
+        sp: dict[str, tuple[str, float | int]] = {}
+        for item in gta_state.get("ultimate_primary_listings") or []:
+            if isinstance(item, dict) and item.get("store_key") and item.get("price_egp") is not None:
+                sp[str(item["store_key"])] = (str(item.get("store_name") or ""), item["price_egp"])
+        day_g = (str(gta_state.get("last_checked_utc") or "")[:10]) or _today_cairo_str()
+        if best_u and best_u.get("price_egp") is not None:
+            record_price_point("gta6", best_u["price_egp"], best_u.get("store_name", ""), date_str=day_g, store_prices=sp, path=path, push_remote=False)
+            m_map = load_price_history(path)["missions"]
+
+    ssd_state = _read_json_safe(SSD_STATE_FILE)
+    if ssd_state:
+        b1 = ssd_state.get("best_1tb") if isinstance(ssd_state.get("best_1tb"), dict) else None
+        sp_s: dict[str, tuple[str, float | int]] = {}
+        for item in ssd_state.get("all_verified_1tb") or []:
+            if isinstance(item, dict) and item.get("store_key") and item.get("price_egp") is not None:
+                sp_s[str(item["store_key"])] = (str(item.get("store_name") or ""), item["price_egp"])
+        day_s = (str(ssd_state.get("last_checked_utc") or "")[:10]) or _today_cairo_str()
+        if b1 and b1.get("price_egp") is not None:
+            record_price_point("ssd", b1["price_egp"], b1.get("store_name", ""), date_str=day_s, store_prices=sp_s, path=path, push_remote=False)
+            m_map = load_price_history(path)["missions"]
+
+    final_hist = save_price_history({"updated_at": utc_now_iso(), "missions": m_map}, path=path)
+    if push_remote:
+        tok = _read_env_value("CALL_TRIGGER_TOKEN")
+        if tok:
+            try:
+                r_post = requests.post(
+                    f"{WORKER_BASE_URL.rstrip('/')}/price-history",
+                    headers={**_worker_headers(), "Content-Type": "application/json"},
+                    json=final_hist,
+                    timeout=12,
+                )
+                print(f"Price history remote push status={r_post.status_code}")
+            except Exception as exc:
+                print(f"Price history remote push warning: {exc}")
+    return final_hist
+
+
+def summarize_price_trend(mission_id: str, history_dict: dict[str, Any] | None = None) -> dict[str, Any]:
+    hist = history_dict if history_dict is not None else load_price_history()
+    entry = (hist.get("missions") or {}).get(mission_id)
+    if not isinstance(entry, dict) or not entry.get("daily"):
+        return {"has_history": False, "mission_id": mission_id}
+    daily = entry["daily"]
+    first = daily[0]
+    latest = daily[-1]
+    delta = int(latest["best_egp"]) - int(first["best_egp"])
+    pct = round((delta / int(first["best_egp"])) * 100.0, 1) if int(first["best_egp"]) > 0 else 0.0
+
+    store_deltas: list[dict[str, Any]] = []
+    for sk, s in (entry.get("by_store") or {}).items():
+        if not isinstance(s, dict) or s.get("first_egp") is None or s.get("last_egp") is None:
+            continue
+        if s.get("first_date") == s.get("last_date"):
+            continue
+        diff = int(s["last_egp"]) - int(s["first_egp"])
+        store_deltas.append({
+            "store_key": sk,
+            "store_name": s.get("name") or store_display_name(sk),
+            "first_date": s.get("first_date", ""),
+            "first_egp": int(s["first_egp"]),
+            "last_date": s.get("last_date", ""),
+            "last_egp": int(s["last_egp"]),
+            "delta_egp": diff,
+        })
+    store_deltas.sort(key=lambda x: abs(x["delta_egp"]), reverse=True)
+    return {
+        "has_history": True,
+        "mission_id": mission_id,
+        "days_tracked": len(daily),
+        "started_date": first["date"],
+        "started_price_egp": int(first["best_egp"]),
+        "started_store": first.get("store", ""),
+        "latest_date": latest["date"],
+        "latest_price_egp": int(latest["best_egp"]),
+        "latest_store": latest.get("store", ""),
+        "delta_egp": delta,
+        "delta_pct": pct,
+        "lowest_ever_egp": entry.get("lowest_ever_egp"),
+        "lowest_ever_date": entry.get("lowest_ever_date"),
+        "lowest_ever_store": entry.get("lowest_ever_store"),
+        "highest_ever_egp": entry.get("highest_ever_egp"),
+        "highest_ever_date": entry.get("highest_ever_date"),
+        "highest_ever_store": entry.get("highest_ever_store"),
+        "store_deltas": store_deltas[:6],
+    }
 
 OUT_OF_STOCK_RE = re.compile(
     r"(?:out\s*of\s*stock|coming\s*soon|pre[\s-]*order|sold\s*out|unavailable|"
@@ -447,6 +922,8 @@ def add_mission(
     max_price_egp: float | None = None,
     min_drop_egp: float | None = None,
     mission_id: str | None = None,
+    category: str | None = None,
+    stores: list[str] | None = None,
     path: Path | None = None,
     sync_remote: bool = True,
 ) -> dict[str, Any]:
@@ -473,11 +950,18 @@ def add_mission(
     q_list = [q.strip() for q in (queries or [clean_name]) if q and q.strip()]
     mi_list = [w.strip().lower() for w in (must_include or []) if w and w.strip()]
     rw_list = [w.strip().lower() for w in (reject_words or ["used", "refurbished", "open box", "broken", "case", "cover"]) if w and w.strip()]
+    auto_cat_key, auto_cat_meta = classify_mission_category(clean_name, notes=notes, queries=q_list)
+    cat_key = category if (category and category in CATEGORY_META) else auto_cat_key
+    cat_meta = CATEGORY_META[cat_key]
+    resolved_stores = [s.strip() for s in (stores or cat_meta["stores"]) if s and s.strip()]
 
     mission = {
         "id": final_id,
         "name": clean_name,
         "engine": "generic",
+        "category": cat_key,
+        "category_label": cat_meta["label"],
+        "stores": resolved_stores,
         "enabled": True,
         "priority": prio,
         "target_price_egp": round(target),
@@ -545,6 +1029,21 @@ def set_mission_target(
         if sec <= 0:
             raise ValueError("Secondary target price must be greater than 0.")
         mission["secondary_target_egp"] = round(sec)
+    saved = save_shopping_list(cfg, path=path, updated_by="laptop")
+    if sync_remote:
+        push_shopping_list_to_worker(saved, force=True)
+    return mission
+
+
+def set_mission_stores(mission_id: str, stores: list[str], path: Path | None = None, sync_remote: bool = True) -> dict[str, Any]:
+    cfg = load_shopping_list(path)
+    mission = get_mission(mission_id, cfg)
+    if not mission:
+        raise ValueError(f"Mission not found: {mission_id}")
+    clean_stores = [str(s).strip() for s in stores if str(s).strip()]
+    if not clean_stores:
+        raise ValueError("Provide at least one store key.")
+    mission["stores"] = clean_stores
     saved = save_shopping_list(cfg, path=path, updated_by="laptop")
     if sync_remote:
         push_shopping_list_to_worker(saved, force=True)
@@ -690,16 +1189,45 @@ def record_ps5_state(state_dict: dict[str, Any] | None = None, source: str = "la
     if not data:
         return {}
     snap = build_ps5_snapshot_from_state(data, source=source)
+    sp = {str(x["store_key"]): (store_display_name(str(x["store_key"])), x["price_egp"]) for x in (snap.get("top_listings") or []) if x.get("store_key") and x.get("price_egp")}
+    for sk, entry in (data.get("seen_stock") or {}).items():
+        if sk != "el_hoda_tel" and isinstance(entry, dict) and entry.get("in_stock") and entry.get("price_egp") is not None:
+            try:
+                p_val = float(entry["price_egp"])
+                if p_val >= 30000:
+                    sp[sk] = (store_display_name(sk), p_val)
+            except Exception:
+                pass
+    try:
+        record_price_point("ps5", snap.get("best_price_egp"), snap.get("best_store") or "", store_prices=sp)
+    except Exception:
+        pass
     return push_mission_snapshot("ps5", snap)
 
 
 def record_gta6_state(gta_state: dict[str, Any], source: str = "laptop") -> dict[str, Any]:
     snap = build_gta6_snapshot_from_state(gta_state, source=source)
+    sp = {}
+    for item in gta_state.get("ultimate_primary_listings") or []:
+        if isinstance(item, dict) and item.get("store_key") and item.get("price_egp") is not None:
+            sp[str(item["store_key"])] = (str(item.get("store_name") or ""), item["price_egp"])
+    try:
+        record_price_point("gta6", snap.get("best_price_egp"), snap.get("best_store") or "", store_prices=sp)
+    except Exception:
+        pass
     return push_mission_snapshot("gta6", snap)
 
 
 def record_ssd_state(ssd_state: dict[str, Any], source: str = "laptop") -> dict[str, Any]:
     snap = build_ssd_snapshot_from_state(ssd_state, source=source)
+    sp = {}
+    for item in ssd_state.get("all_verified_1tb") or []:
+        if isinstance(item, dict) and item.get("store_key") and item.get("price_egp") is not None:
+            sp[str(item["store_key"])] = (str(item.get("store_name") or ""), item["price_egp"])
+    try:
+        record_price_point("ssd", snap.get("best_price_egp"), snap.get("best_store") or "", store_prices=sp)
+    except Exception:
+        pass
     return push_mission_snapshot("ssd", snap)
 
 
@@ -924,26 +1452,172 @@ def _send_notification(message_html: str) -> bool:
         return False
 
 
+def parse_magento_cards(html_text: str, store_key: str, store_name: str, base_url: str) -> list[dict[str, Any]]:
+    """Parse Magento search cards used by 2B Egypt and Raneen."""
+    soup = BeautifulSoup(html_text, "html.parser")
+    results: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for card in soup.select(".product-item-info, li.product-item"):
+        link_el = card.select_one("a.product-item-link, .product-item-name a")
+        if not link_el or not link_el.get("href"):
+            continue
+        href = urljoin(base_url, link_el["href"]).split("#")[0]
+        if href in seen:
+            continue
+        seen.add(href)
+        title = link_el.get_text(" ", strip=True)
+        card_text = card.get_text(" ", strip=True)
+        in_stock = not bool(OUT_OF_STOCK_RE.search(card_text))
+        price: float | None = None
+        dp = card.select_one("[data-price-amount]")
+        if dp and dp.get("data-price-amount"):
+            price = _parse_price_number(dp.get("data-price-amount"))
+        if price is None:
+            pr_el = card.select_one(".price-wrapper .price, .price")
+            price = _parse_price_number(pr_el.get_text(" ", strip=True) if pr_el else "")
+        if title and price is not None:
+            results.append({
+                "store_key": store_key,
+                "store_name": store_name,
+                "title": title,
+                "price_egp": price,
+                "in_stock": in_stock,
+                "url": href,
+            })
+    return results
+
+
+def _search_magento_store(store_key: str, store_name: str, base_url: str, query: str) -> list[dict[str, Any]]:
+    url = f"{base_url.rstrip('/')}/en/catalogsearch/result/?q={quote_plus(query)}"
+    try:
+        resp = requests.get(url, headers=HEADERS, timeout=15)
+        return parse_magento_cards(resp.text, store_key, store_name, base_url) if resp.ok else []
+    except Exception:
+        return []
+
+
+def parse_dubaiphone_cards(html_text: str, base_url: str = "https://www.dubaiphone.net") -> list[dict[str, Any]]:
+    """Parse Dubai Phone search result HTML cards."""
+    soup = BeautifulSoup(html_text, "html.parser")
+    results: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for card in soup.select(".product, .product-card, .product-item, .card, article"):
+        link_el = card.select_one("a[href*='/shop/'], a[href*='/product']")
+        if not link_el or not link_el.get("href"):
+            continue
+        href = urljoin(base_url, link_el["href"]).split("#")[0]
+        if href in seen:
+            continue
+        seen.add(href)
+        title_el = card.select_one("h2, h3, h4, .product-title, .title, .name")
+        title = (title_el.get_text(" ", strip=True) if title_el else link_el.get_text(" ", strip=True)).strip()
+        card_text = card.get_text(" ", strip=True)
+        in_stock = not bool(OUT_OF_STOCK_RE.search(card_text))
+        pr_el = card.select_one(".price, .amount, [class*='price']")
+        price = _parse_price_number(pr_el.get_text(" ", strip=True) if pr_el else card_text)
+        if title and price is not None:
+            results.append({
+                "store_key": "dubai_phone",
+                "store_name": "Dubai Phone",
+                "title": title,
+                "price_egp": price,
+                "in_stock": in_stock,
+                "url": href,
+            })
+    return results
+
+
+def _search_dubaiphone_store(query: str) -> list[dict[str, Any]]:
+    url = f"https://www.dubaiphone.net/en/search?q={quote_plus(query)}"
+    try:
+        resp = requests.get(url, headers=HEADERS, timeout=15)
+        return parse_dubaiphone_cards(resp.text) if resp.ok else []
+    except Exception:
+        return []
+
+
+def _search_amazon_eg(query: str) -> list[dict[str, Any]]:
+    url = f"https://www.amazon.eg/s?k={quote_plus(query)}&language=en"
+    results: list[dict[str, Any]] = []
+    try:
+        resp = requests.get(url, headers=HEADERS, timeout=15)
+        if not resp.ok:
+            return results
+        soup = BeautifulSoup(resp.text, "html.parser")
+        for card in soup.select(".s-result-item[data-asin]"):
+            asin = (card.get("data-asin") or "").strip()
+            if not asin:
+                continue
+            classes = card.get("class") or []
+            card_txt = card.get_text(" ", strip=True)
+            if "AdHolder" in classes or "Sponsored" in card_txt[:80]:
+                continue
+            title_el = card.select_one("h2 a span, h2 span")
+            link_el = card.select_one("h2 a[href], a.a-link-normal.s-no-outline[href]")
+            price_el = card.select_one(".a-price .a-offscreen")
+            if not title_el or not link_el or not price_el:
+                continue
+            href = urljoin("https://www.amazon.eg", link_el["href"].split("/ref=")[0]).split("#")[0]
+            price = _parse_price_number(price_el.get_text(" ", strip=True))
+            is_oos = bool(re.search(r"currently\s*unavailable|out\s*of\s*stock", card_txt, re.I))
+            if price is not None:
+                results.append({
+                    "store_key": "amazon_eg",
+                    "store_name": "Amazon Egypt",
+                    "title": title_el.get_text(" ", strip=True),
+                    "price_egp": price,
+                    "in_stock": not is_oos,
+                    "url": href,
+                })
+    except Exception:
+        pass
+    return results
+
+
+def _search_catalog_store(store_key: str, query: str) -> list[dict[str, Any]]:
+    spec = STORE_CATALOG.get(store_key)
+    if not spec:
+        return []
+    adapter = spec["adapter"]
+    name = spec["name"]
+    base = spec["base_url"]
+    if adapter == "shopify":
+        return _search_shopify_store(store_key, name, base, query)
+    if adapter == "wc":
+        return _search_wc_store(store_key, name, base, query)
+    if adapter == "opencart":
+        return _search_opencart_store(store_key, name, base, query)
+    if adapter == "magento":
+        return _search_magento_store(store_key, name, base, query)
+    if adapter == "dubaiphone":
+        return _search_dubaiphone_store(query)
+    if adapter == "amazon":
+        return _search_amazon_eg(query)
+    return []
+
+
 def run_generic_mission(
     mission: dict[str, Any],
     prev_snapshot: dict[str, Any] | None = None,
     notify: bool = False,
     source: str = "laptop",
 ) -> tuple[dict[str, Any], list[str]]:
-    """Scan reusable Egypt stores + custom URLs for any generic shopping mission."""
+    """Scan category-appropriate Egypt stores + custom URLs for any generic shopping mission."""
     queries = [str(q).strip() for q in (mission.get("queries") or [mission.get("name") or ""]) if str(q).strip()]
     custom_urls = [str(u).strip() for u in (mission.get("custom_urls") or []) if str(u).strip()]
+    cat_key = str(mission.get("category") or "")
+    if cat_key not in CATEGORY_META:
+        cat_key, _ = classify_mission_category(str(mission.get("name") or ""), str(mission.get("notes") or ""), queries)
+    target_stores = [s for s in (mission.get("stores") or CATEGORY_META[cat_key]["stores"]) if s in STORE_CATALOG]
+    if not target_stores:
+        target_stores = [s for s in CATEGORY_META["general"]["stores"] if s in STORE_CATALOG]
 
     candidates: list[dict[str, Any]] = []
     with ThreadPoolExecutor(max_workers=6) as pool:
         futs = []
         for q in queries[:3]:
-            for sk, sn, base in GENERIC_SHOPIFY_STORES:
-                futs.append(pool.submit(_search_shopify_store, sk, sn, base, q))
-            for sk, sn, base in GENERIC_WC_STORES:
-                futs.append(pool.submit(_search_wc_store, sk, sn, base, q))
-            for sk, sn, base in GENERIC_OPENCART_STORES:
-                futs.append(pool.submit(_search_opencart_store, sk, sn, base, q))
+            for sk in target_stores:
+                futs.append(pool.submit(_search_catalog_store, sk, q))
         for cu in custom_urls[:10]:
             futs.append(pool.submit(_fetch_custom_url, cu))
         for fut in as_completed(futs):
@@ -1081,6 +1755,11 @@ def run_due_missions(
         elif engine == "generic":
             prev_snap = (state.get("missions") or {}).get(mid)
             snap, reasons = run_generic_mission(m, prev_snapshot=prev_snap, notify=notify, source=source)
+            sp = {str(x["store_key"]): (str(x.get("store_name") or ""), x["price_egp"]) for x in (snap.get("top_listings") or []) if x.get("store_key") and x.get("price_egp")}
+            try:
+                record_price_point(mid, snap.get("best_price_egp"), snap.get("best_store") or "", store_prices=sp)
+            except Exception:
+                pass
             push_mission_snapshot(mid, snap)
             state.setdefault("missions", {})[mid] = snap
             ran.append(mid)
@@ -1096,6 +1775,8 @@ def main() -> int:
     parser.add_argument("--is-due", metavar="ID", help="Print DUE or SKIP for a mission id (after syncing).")
     parser.add_argument("--sync-ps5-state", action="store_true", help="Update ps5 mission snapshot from root state.json.")
     parser.add_argument("--seed-all-states", action="store_true", help="Seed ps5, gta6, and ssd snapshots from local state files.")
+    parser.add_argument("--seed-history", action="store_true", help="Backfill price_history.json from state.json, gta6_state.json, and ssd_state.json.")
+    parser.add_argument("--history", nargs="?", const="all", metavar="ID", help="Print price trend history for one item or all items.")
     parser.add_argument("--run-due", action="store_true", help="Run enabled and due missions in priority order.")
     parser.add_argument("--only", default="non-ps5", help="Filter for --run-due (all, non-ps5, gta6, ssd, generic, or id).")
     parser.add_argument("--source", default="laptop", choices=("laptop", "cloud"))
@@ -1131,7 +1812,37 @@ def main() -> int:
     if args.sync:
         cfg = sync_shopping_list()
         st = sync_missions_state()
-        print(f"Synced shopping_list ({len(cfg.get('missions') or [])} missions) and missions_state ({len(st.get('missions') or {})} snapshots).")
+        ph = sync_price_history()
+        print(f"Synced shopping_list ({len(cfg.get('missions') or [])} missions), missions_state ({len(st.get('missions') or {})} snapshots), price_history ({len(ph.get('missions') or {})} ledgers).")
+
+    if args.seed_history:
+        ph = seed_price_history_from_existing_states()
+        print(f"Seeded price_history for: {', '.join(sorted((ph.get('missions') or {}).keys()))}")
+
+    if args.history is not None:
+        ph = load_price_history()
+        cfg = load_shopping_list()
+        target_ids = (
+            [str(m["id"]) for m in sort_missions(cfg.get("missions") or [])]
+            if args.history == "all"
+            else [args.history]
+        )
+        for mid in target_ids:
+            t = summarize_price_trend(mid, ph)
+            if not t.get("has_history"):
+                print(f"[{mid}] No price history recorded yet.")
+                continue
+            sign = "+" if t["delta_egp"] > 0 else ""
+            print(
+                f"[{mid}] {t['started_date']} ({t['started_price_egp']:,} EGP) -> "
+                f"{t['latest_date']} ({t['latest_price_egp']:,} EGP) | "
+                f"Delta: {sign}{t['delta_egp']:,} EGP ({sign}{t['delta_pct']}%) | "
+                f"Low: {t['lowest_ever_egp']:,} ({t['lowest_ever_date']}, {t['lowest_ever_store']}) | "
+                f"High: {t['highest_ever_egp']:,} ({t['highest_ever_date']}, {t['highest_ever_store']})"
+            )
+            for sd in t.get("store_deltas") or []:
+                ds = "+" if sd["delta_egp"] > 0 else ""
+                print(f"   - {sd['store_name']}: {sd['first_egp']:,} -> {sd['last_egp']:,} EGP ({ds}{sd['delta_egp']:,})")
 
     if args.seed_all_states:
         seeded = []

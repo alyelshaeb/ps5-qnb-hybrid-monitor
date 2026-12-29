@@ -1221,7 +1221,309 @@ function buildWhatsAppAiContext(state, pwr, nowMs = Date.now()) {
 
 const WA_MISSIONS_KEY = "shopping_list:v1";
 const WA_MISSIONS_STATE_KEY = "missions_state:v1";
+const WA_HISTORY_LEDGER_KEY = "price_history:v1";
 const MAX_MISSIONS = 15;
+
+const STORE_LABELS_WA = {
+  compumarts: "CompuMarts Egypt",
+  xprs: "XPRS",
+  shamy_stores: "Shamy Stores",
+  kimo_store: "Kimo Store",
+  elbadr: "El Badr Group",
+  elnekhely: "El Nekhely Technology",
+  maximum: "Maximum Hardware",
+  ehab_center: "Ehab Center",
+  miami_center: "Miami Center",
+  taha_game_shop: "Taha Game Shop",
+  "2b_egypt": "2B Egypt",
+  raneen: "Raneen",
+  dubai_phone: "Dubai Phone",
+  amazon_eg: "Amazon Egypt",
+  btech: "B.TECH",
+  noon_eg: "Noon Egypt",
+  c4storeeg: "C4 Store",
+  breakers: "Breakers' Store",
+  shikogamestore: "Shiko Game Store",
+  playpack: "Play Pack Store",
+};
+
+const CATEGORY_META_WA = {
+  digital_games: {
+    label: "Digital Games",
+    stores: ["c4storeeg", "breakers", "shikogamestore", "playpack"],
+    keywords: [
+      "gta", "fc 26", "fc 27", "fifa", "primary account", "digital game", "psn",
+      "call of duty", "spider-man", "god of war", "elden ring", "red dead",
+      "جاتا", "برايمري",
+    ],
+  },
+  laptops_pc: {
+    label: "Laptops & PC",
+    stores: ["compumarts", "elbadr", "elnekhely", "maximum", "2b_egypt", "xprs", "amazon_eg"],
+    keywords: [
+      "laptop", "macbook", "notebook", "legion", "ideapad", "thinkpad", "victus",
+      "tuf", "rog", "pavilion", "zenbook", "vivobook", "inspiron", "xps", "latitude",
+      "acer", "msi", "gpu", "rtx", "rx ", "cpu", "ryzen", "intel", "monitor", "ssd",
+      "nvme", "ram", "motherboard", "pc", "لابتوب", "لاب توب", "كمبيوتر", "شاشة كمبيوتر",
+    ],
+  },
+  phones_tablets: {
+    label: "Phones & Tablets",
+    stores: ["dubai_phone", "xprs", "2b_egypt", "ehab_center", "raneen", "amazon_eg"],
+    keywords: [
+      "iphone", "samsung", "galaxy", "s24", "s25", "s26", "xiaomi", "redmi", "poco",
+      "oppo", "realme", "pixel", "ipad", "tablet", "apple watch", "smart watch",
+      "phone", "mobile", "موبايل", "تليفون", "ايفون", "تابلت",
+    ],
+  },
+  gaming_consoles: {
+    label: "Gaming & Consoles",
+    stores: ["xprs", "shamy_stores", "taha_game_shop", "kimo_store", "miami_center", "2b_egypt", "dubai_phone"],
+    keywords: [
+      "ps5", "ps4", "playstation", "xbox", "nintendo", "switch", "dualsense",
+      "controller", "steam deck", "rog ally", "psvr", "بلايستيشن", "دراع",
+    ],
+  },
+  tv_appliances: {
+    label: "TVs & Home Appliances",
+    stores: ["raneen", "ehab_center", "2b_egypt", "xprs", "miami_center", "amazon_eg"],
+    keywords: [
+      "tv", "oled", "qled", "smart tv", "fridge", "refrigerator", "freezer",
+      "washing machine", "washer", "dryer", "air conditioner", "ac ", "microwave",
+      "oven", "vacuum", "air fryer", "coffee", "espresso", "تلفزيون", "شاشة",
+      "ثلاجة", "غسالة", "تكييف", "مكنسة",
+    ],
+  },
+  audio_accessories: {
+    label: "Audio & Accessories",
+    stores: ["xprs", "dubai_phone", "2b_egypt", "compumarts", "elbadr", "ehab_center", "amazon_eg"],
+    keywords: [
+      "airpods", "headphones", "earbuds", "sony wh", "bose", "jbl", "speaker",
+      "soundbar", "powerbank", "charger", "router", "camera", "gopro",
+      "سماعة", "سماعات", "سبيكر",
+    ],
+  },
+  general: {
+    label: "General Electronics",
+    stores: ["xprs", "2b_egypt", "raneen", "ehab_center", "compumarts", "amazon_eg"],
+    keywords: [],
+  },
+};
+
+const CATEGORY_ORDER_WA = [
+  "digital_games",
+  "audio_accessories",
+  "laptops_pc",
+  "phones_tablets",
+  "gaming_consoles",
+  "tv_appliances",
+];
+
+function classifyCategoryWa(name, notes = "", queries = []) {
+  const qText = Array.isArray(queries) ? queries.join(" ") : String(queries || "");
+  const hay = ` ${name || ""} ${qText} ${notes || ""} `.toLowerCase();
+  for (const key of CATEGORY_ORDER_WA) {
+    const meta = CATEGORY_META_WA[key];
+    for (const kw of meta.keywords) {
+      const k = String(kw).toLowerCase();
+      if (k.length <= 3 && /^[a-z0-9 ]+$/.test(k)) {
+        const re = new RegExp(`(?<![a-z0-9])${k.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`);
+        if (re.test(hay)) return { key, ...meta };
+      } else if (hay.includes(k)) {
+        return { key, ...meta };
+      }
+    }
+  }
+  return { key: "general", ...CATEGORY_META_WA.general };
+}
+
+function storeNamesListWa(storeKeys) {
+  return (Array.isArray(storeKeys) ? storeKeys : []).map((k) => STORE_LABELS_WA[k] || k).join(", ");
+}
+
+function recomputeMissionHistoryWa(entry) {
+  const dailyRaw = Array.isArray(entry?.daily) ? entry.daily : [];
+  const byDate = {};
+  for (const row of dailyRaw) {
+    if (!row || !row.date || row.best_egp == null) continue;
+    const p = Math.round(Number(row.best_egp));
+    if (!Number.isFinite(p) || p <= 0) continue;
+    const d = String(row.date);
+    if (!byDate[d] || p < byDate[d].best_egp) {
+      byDate[d] = {
+        date: d,
+        best_egp: p,
+        store: String(row.store || byDate[d]?.store || ""),
+        median_egp: row.median_egp != null ? Math.round(Number(row.median_egp)) : p,
+        store_count: Number(row.store_count || 1),
+      };
+    }
+  }
+  const daily = Object.keys(byDate).sort().slice(-730).map((d) => byDate[d]);
+  const out = { daily, by_store: entry?.by_store && typeof entry.by_store === "object" ? entry.by_store : {} };
+  if (daily.length > 0) {
+    const first = daily[0];
+    let low = first;
+    let high = first;
+    for (const r of daily) {
+      if (r.best_egp < low.best_egp) low = r;
+      if (r.best_egp > high.best_egp) high = r;
+    }
+    out.started_date = first.date;
+    out.started_price_egp = first.best_egp;
+    out.started_store = first.store || "";
+    out.lowest_ever_egp = low.best_egp;
+    out.lowest_ever_date = low.date;
+    out.lowest_ever_store = low.store || "";
+    out.highest_ever_egp = high.best_egp;
+    out.highest_ever_date = high.date;
+    out.highest_ever_store = high.store || "";
+  }
+  return out;
+}
+
+async function getPriceHistory(env) {
+  try {
+    if (env.POWER_KV) {
+      const cached = await env.POWER_KV.get(WA_HISTORY_LEDGER_KEY, "json");
+      if (cached && typeof cached.missions === "object" && cached.missions !== null) {
+        return cached;
+      }
+    }
+  } catch {}
+  try {
+    const ghHist = await fetchGitHubJson(env, "price_history.json");
+    if (ghHist && typeof ghHist.missions === "object" && ghHist.missions !== null) {
+      if (env.POWER_KV) {
+        await env.POWER_KV.put(WA_HISTORY_LEDGER_KEY, JSON.stringify(ghHist));
+      }
+      return ghHist;
+    }
+  } catch {}
+  return { updated_at: new Date().toISOString(), missions: {} };
+}
+
+async function mergePriceHistory(env, incomingObj) {
+  const current = await getPriceHistory(env);
+  const curMap = current.missions || {};
+  const incMap = incomingObj && typeof incomingObj.missions === "object" ? incomingObj.missions : {};
+  const outMap = {};
+  const allKeys = new Set([...Object.keys(curMap), ...Object.keys(incMap)]);
+  for (const mid of allKeys) {
+    const le = curMap[mid] && typeof curMap[mid] === "object" ? curMap[mid] : {};
+    const re = incMap[mid] && typeof incMap[mid] === "object" ? incMap[mid] : {};
+    const daily = [...(Array.isArray(le.daily) ? le.daily : []), ...(Array.isArray(re.daily) ? re.daily : [])];
+    const byStore = {};
+    const lb = le.by_store && typeof le.by_store === "object" ? le.by_store : {};
+    const rb = re.by_store && typeof re.by_store === "object" ? re.by_store : {};
+    for (const sk of new Set([...Object.keys(lb), ...Object.keys(rb)])) {
+      const ls = lb[sk];
+      const rs = rb[sk];
+      if (ls && !rs) byStore[sk] = ls;
+      else if (rs && !ls) byStore[sk] = rs;
+      else if (ls && rs) {
+        const firstSrc = String(ls.first_date || "9999") <= String(rs.first_date || "9999") ? ls : rs;
+        const lastSrc = String(ls.last_date || "") >= String(rs.last_date || "") ? ls : rs;
+        const mins = [ls.min_egp, rs.min_egp].filter((x) => x != null).map(Number);
+        const maxs = [ls.max_egp, rs.max_egp].filter((x) => x != null).map(Number);
+        byStore[sk] = {
+          name: ls.name || rs.name || STORE_LABELS_WA[sk] || sk,
+          first_date: firstSrc.first_date || "",
+          first_egp: firstSrc.first_egp,
+          last_date: lastSrc.last_date || "",
+          last_egp: lastSrc.last_egp,
+          min_egp: mins.length ? Math.min(...mins) : null,
+          max_egp: maxs.length ? Math.max(...maxs) : null,
+        };
+      }
+    }
+    outMap[mid] = recomputeMissionHistoryWa({ daily, by_store: byStore });
+  }
+  const out = { updated_at: new Date().toISOString(), missions: outMap };
+  if (env.POWER_KV) {
+    await env.POWER_KV.put(WA_HISTORY_LEDGER_KEY, JSON.stringify(out));
+  }
+  return out;
+}
+
+function summarizeHistoryEntryWa(entry) {
+  const daily = Array.isArray(entry?.daily) ? entry.daily : [];
+  if (daily.length === 0) return null;
+  const first = daily[0];
+  const latest = daily[daily.length - 1];
+  const delta = Math.round(Number(latest.best_egp)) - Math.round(Number(first.best_egp));
+  const pct = Number(first.best_egp) > 0 ? ((delta / Number(first.best_egp)) * 100).toFixed(1) : "0.0";
+  const storeDeltas = [];
+  for (const [sk, s] of Object.entries(entry.by_store || {})) {
+    if (!s || s.first_egp == null || s.last_egp == null || s.first_date === s.last_date) continue;
+    storeDeltas.push({
+      name: s.name || STORE_LABELS_WA[sk] || sk,
+      first: Math.round(Number(s.first_egp)),
+      last: Math.round(Number(s.last_egp)),
+      diff: Math.round(Number(s.last_egp)) - Math.round(Number(s.first_egp)),
+    });
+  }
+  storeDeltas.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+  return {
+    days: daily.length,
+    startDate: first.date,
+    startPrice: Math.round(Number(first.best_egp)),
+    startStore: first.store || "",
+    latestDate: latest.date,
+    latestPrice: Math.round(Number(latest.best_egp)),
+    latestStore: latest.store || "",
+    delta,
+    pct,
+    lowPrice: entry.lowest_ever_egp,
+    lowDate: entry.lowest_ever_date,
+    lowStore: entry.lowest_ever_store,
+    highPrice: entry.highest_ever_egp,
+    highDate: entry.highest_ever_date,
+    highStore: entry.highest_ever_store,
+    storeDeltas: storeDeltas.slice(0, 5),
+  };
+}
+
+function formatPriceHistoryWhatsApp(listObj, historyObj, targetNeedle = null) {
+  const missions = sortMissionsWa(listObj?.missions || []);
+  const targets = targetNeedle
+    ? [findMissionWa(missions, targetNeedle)].filter(Boolean)
+    : missions;
+  if (targets.length === 0) {
+    return "I couldn't find that item on your shopping list — send *list* to check the names.";
+  }
+  const lines = ["*Price History & Trends*", ""];
+  for (const m of targets) {
+    const sum = summarizeHistoryEntryWa((historyObj?.missions || {})[m.id]);
+    if (!sum) {
+      lines.push(`*${m.name}*: Tracking just started — no older prices saved yet.`);
+      lines.push("");
+      continue;
+    }
+    const sign = sum.delta > 0 ? "+" : "";
+    const arrow = sum.delta > 0 ? "📈" : sum.delta < 0 ? "📉" : "➡️";
+    lines.push(`*${m.name}* (${sum.days} day${sum.days === 1 ? "" : "s"} tracked)`);
+    lines.push(`• Started (${sum.startDate}): ${sum.startPrice.toLocaleString("en-US")} EGP${sum.startStore ? ` (${sum.startStore})` : ""}`);
+    lines.push(`• Latest (${sum.latestDate}): ${sum.latestPrice.toLocaleString("en-US")} EGP${sum.latestStore ? ` (${sum.latestStore})` : ""}`);
+    lines.push(`• Change: ${arrow} *${sign}${sum.delta.toLocaleString("en-US")} EGP (${sign}${sum.pct}%)*`);
+    if (sum.lowPrice != null) {
+      lines.push(`• Lowest ever: ${Number(sum.lowPrice).toLocaleString("en-US")} EGP (${sum.lowDate}${sum.lowStore ? `, ${sum.lowStore}` : ""})`);
+    }
+    if (sum.highPrice != null && sum.highPrice !== sum.lowPrice) {
+      lines.push(`• Highest ever: ${Number(sum.highPrice).toLocaleString("en-US")} EGP (${sum.highDate}${sum.highStore ? `, ${sum.highStore}` : ""})`);
+    }
+    if (sum.storeDeltas.length > 0) {
+      lines.push("• Biggest store moves:");
+      for (const sd of sum.storeDeltas) {
+        const ds = sd.diff > 0 ? "+" : "";
+        lines.push(`  - ${sd.name}: ${sd.first.toLocaleString("en-US")} → ${sd.last.toLocaleString("en-US")} EGP (${ds}${sd.diff.toLocaleString("en-US")})`);
+      }
+    }
+    lines.push("");
+  }
+  lines.push("You can also ask me naturally like: *How much did the PS5 go up since we started?*");
+  return lines.join("\n").trim();
+}
 
 const PRIORITY_META_WA = {
   high: { label: "High", emoji: "🔴", interval_minutes: 60, short: "1h", allow_voice_call: true, rank: 1 },
@@ -1525,11 +1827,19 @@ async function applyMissionAction(env, action, ctx = null) {
     const rejectWords = Array.isArray(action.reject_words) && action.reject_words.length > 0
       ? action.reject_words.map((w) => String(w || "").trim().toLowerCase()).filter(Boolean)
       : ["used", "refurbished", "open box", "broken", "case", "cover"];
+    const cat = classifyCategoryWa(cleanName, action.notes || "", queries);
+    const stores = Array.isArray(action.stores) && action.stores.length > 0
+      ? action.stores.map((s) => String(s || "").trim()).filter((s) => STORE_LABELS_WA[s])
+      : cat.stores;
+    const finalStores = stores.length > 0 ? stores : cat.stores;
 
     const newMission = {
       id: finalId,
       name: cleanName,
       engine: "generic",
+      category: cat.key,
+      category_label: cat.label,
+      stores: finalStores,
       enabled: true,
       priority: prio,
       target_price_egp: target,
@@ -1552,7 +1862,23 @@ async function applyMissionAction(env, action, ctx = null) {
     return {
       ok: true,
       mission: newMission,
-      message: `Added *${cleanName}* (${pi.emoji} ${pi.label}, target *${target.toLocaleString("en-US")} EGP*). Synced everywhere!`,
+      message: `Added *${cleanName}* (${pi.emoji} ${pi.label}, target *${target.toLocaleString("en-US")} EGP*).\nCategory: *${cat.label}*\nStores I'll check: ${storeNamesListWa(finalStores)}. Synced everywhere!`,
+    };
+  }
+
+  if (type === "set_stores") {
+    const mission = findMissionWa(missions, action.id || action.item || action.name);
+    if (!mission) return { ok: false, message: "I couldn't find that item on your shopping list." };
+    const cleanStores = Array.isArray(action.stores)
+      ? action.stores.map((s) => String(s || "").trim()).filter((s) => STORE_LABELS_WA[s])
+      : [];
+    if (cleanStores.length === 0) return { ok: false, message: "I didn't recognize any valid store names." };
+    mission.stores = cleanStores;
+    await saveShoppingList(env, listObj, "whatsapp", ctx, true);
+    return {
+      ok: true,
+      mission,
+      message: `Updated *${mission.name}* stores to: ${storeNamesListWa(cleanStores)}. Synced everywhere!`,
     };
   }
 
@@ -1635,10 +1961,11 @@ async function handleWhatsAppAiChat(env, userText, ctx = null) {
   } catch (err) {
     console.log(JSON.stringify({ event: "wa_ai_state_error", error: String(err) }));
   }
-  const [pwr, listObj, mState] = await Promise.all([
+  const [pwr, listObj, mState, priceHist] = await Promise.all([
     getSystemPowerState(env),
     getShoppingList(env),
     getMissionsState(env),
+    getPriceHistory(env),
   ]);
 
   let history = [];
@@ -1659,8 +1986,21 @@ async function handleWhatsAppAiChat(env, userText, ctx = null) {
     const snap = (mState?.missions || {})[m.id] || {};
     const status = m.enabled !== false ? "ON" : "PAUSED";
     const notePart = m.notes ? ` | Notes: ${m.notes}` : "";
-    return `- id="${m.id}" | ${m.name} | ${status} | ${pi.emoji} ${pi.label} (${pi.short}) | Target: ${m.target_price_egp} EGP | Live: ${snap.summary || "not checked yet"}${notePart}`;
+    const catPart = m.category_label ? ` | Category: ${m.category_label}` : "";
+    const storesPart = Array.isArray(m.stores) && m.stores.length > 0 ? ` | Stores: ${storeNamesListWa(m.stores)}` : "";
+    return `- id="${m.id}" | ${m.name} | ${status} | ${pi.emoji} ${pi.label} (${pi.short}) | Target: ${m.target_price_egp} EGP | Live: ${snap.summary || "not checked yet"}${catPart}${storesPart}${notePart}`;
   });
+
+  const histLines = [];
+  for (const m of sortedMissions) {
+    const hs = summarizeHistoryEntryWa((priceHist?.missions || {})[m.id]);
+    if (!hs) continue;
+    const sign = hs.delta > 0 ? "+" : "";
+    const sMoves = hs.storeDeltas.slice(0, 4).map((sd) => `${sd.name} ${sd.first}->${sd.last} (${sd.diff > 0 ? "+" : ""}${sd.diff})`).join("; ");
+    histLines.push(
+      `- ${m.name}: started ${hs.startDate} at ${hs.startPrice} EGP (${hs.startStore}), latest ${hs.latestDate} at ${hs.latestPrice} EGP (${hs.latestStore}), change ${sign}${hs.delta} EGP (${sign}${hs.pct}%), lowest ever ${hs.lowPrice} (${hs.lowDate}, ${hs.lowStore}), highest ever ${hs.highPrice} (${hs.highDate}, ${hs.highStore})${sMoves ? ` | Store moves: ${sMoves}` : ""}`
+    );
+  }
 
   const liveContext = buildWhatsAppAiContext(state, pwr, Date.now());
   const systemPrompt = [
@@ -1689,10 +2029,13 @@ async function handleWhatsAppAiChat(env, userText, ctx = null) {
     "Do NOT output [[ACTION:...]] when Aly is just asking a question or chatting.",
     "",
     "QUICK SHORTCUTS ALY CAN USE:",
-    "menu, list, priority, status, full, check, power, power on, power off, talk, testcall, reset.",
+    "menu, list, history, priority, status, full, check, power, power on, power off, talk, testcall, reset.",
+    "",
+    "PRICE HISTORY & TRENDS (EXACT SAVED DATA):",
+    histLines.length > 0 ? histLines.join("\n") : "- No older price history yet.",
     "",
     "GROUNDING RULE:",
-    "- Never invent or guess store prices or stock. Use only the Shopping List above and Live Snapshot below.",
+    "- Never invent or guess store prices or stock. Use only the Shopping List, Price History, and Live Snapshot above.",
     "",
     "LIVE PS5 SNAPSHOT:",
     liveContext,
@@ -1745,6 +2088,7 @@ async function handleWhatsAppAiChat(env, userText, ctx = null) {
 
 const WA_INTERACTIVE_MAP = {
   cmd_list: "list",
+  cmd_history: "history",
   cmd_priority: "priority",
   cmd_status: "status",
   cmd_full: "full",
@@ -1827,14 +2171,15 @@ async function sendWhatsAppCommandMenu(env) {
             rows: [
               { id: "cmd_list", title: "Shopping List", description: "Manage items, targets & pause/resume" },
               { id: "cmd_status", title: "Quick Status", description: "Live summary across all active items" },
+              { id: "cmd_history", title: "Price History", description: "See price rises, drops & all-time lows" },
               { id: "cmd_full", title: "Full Report", description: "All 26 stores + GTA 6 + SSD" },
               { id: "cmd_check", title: "Check Now", description: "Run a fresh live check (2-4 min)" },
-              { id: "cmd_priority", title: "Change Priority", description: "Set High (1h), Med (4h) or Low (12h)" },
             ],
           },
           {
             title: "Controls & Calls",
             rows: [
+              { id: "cmd_priority", title: "Change Priority", description: "Set High (1h), Med (4h) or Low (12h)" },
               { id: "cmd_power", title: "Power Switch", description: "Turn all watchers ON or OFF" },
               { id: "cmd_talk", title: "Call Jarvis", description: "Start a live voice call on your phone" },
               { id: "cmd_testcall", title: "Test Alarm Call", description: "Ring your phone to test alerts" },
@@ -1932,6 +2277,12 @@ async function sendWhatsAppMissionCard(env, mission, mState) {
     `Target: *${Math.round(Number(mission.target_price_egp || 0)).toLocaleString("en-US")} EGP*`,
     `Latest: ${snap.summary || "Not checked yet"}`,
   ];
+  if (mission.category_label) {
+    lines.push(`Category: ${mission.category_label}`);
+  }
+  if (Array.isArray(mission.stores) && mission.stores.length > 0) {
+    lines.push(`Stores: ${storeNamesListWa(mission.stores)}`);
+  }
   if (mission.notes) {
     lines.push("", `_${String(mission.notes).slice(0, 320)}_`);
   }
@@ -2031,6 +2382,19 @@ async function handleWhatsAppMessage(env, rawText, ctx = null) {
 
   if (cmd === "priority" || cmd === "/priority" || cmd === "priorities") {
     await sendWhatsAppPriorityList(env);
+    return;
+  }
+
+  if (cmd === "history" || cmd === "/history" || cmd === "trends" || cmd === "price history") {
+    const [listObj, histObj] = await Promise.all([getShoppingList(env), getPriceHistory(env)]);
+    await sendWhatsAppText(env, formatPriceHistoryWhatsApp(listObj, histObj, null));
+    return;
+  }
+
+  const histItemMatch = text.match(/^\/?(?:history|trends?)\s+(.+)$/i);
+  if (histItemMatch) {
+    const [listObj, histObj] = await Promise.all([getShoppingList(env), getPriceHistory(env)]);
+    await sendWhatsAppText(env, formatPriceHistoryWhatsApp(listObj, histObj, histItemMatch[1].trim()));
     return;
   }
 
@@ -2294,9 +2658,36 @@ export default {
       return Response.json({
         ok: true,
         service: "ps5-qnb-monitor-worker",
-        version: "v3.0",
+        version: "v3.1",
         focus: "unified-shopping-missions",
       });
+    }
+
+    if (url.pathname === "/price-history") {
+      const providedToken = url.searchParams.get("token") || request.headers.get("X-Jarvis-Token") || "";
+      const validH = await timingSafeSecretMatch(providedToken, env.CALL_TRIGGER_TOKEN || "");
+      if (!validH) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      if (request.method === "GET") {
+        const histObj = await getPriceHistory(env);
+        return Response.json(histObj, { status: 200, headers: { "Cache-Control": "no-store" } });
+      }
+      if (request.method === "POST") {
+        let incoming;
+        try {
+          incoming = await request.json();
+        } catch {
+          return Response.json({ ok: false, error: "Invalid JSON" }, { status: 400 });
+        }
+        const merged = await mergePriceHistory(env, incoming);
+        return Response.json({
+          ok: true,
+          updated_at: merged.updated_at,
+          count: Object.keys(merged.missions || {}).length,
+        });
+      }
+      return new Response("Method Not Allowed", { status: 405 });
     }
 
     if (url.pathname === "/missions") {

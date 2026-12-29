@@ -260,22 +260,24 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet state.json shopping_list.json missions_state.json; then
+          if ! git diff --quiet state.json shopping_list.json missions_state.json price_history.json; then
             if ! git diff --quiet state.json; then
               cp state.json /tmp/state.json.new
               git checkout -- state.json
             fi
             [ -f shopping_list.json ] && cp shopping_list.json /tmp/shopping_list.json.new || true
             [ -f missions_state.json ] && cp missions_state.json /tmp/missions_state.json.new || true
-            git checkout -- shopping_list.json missions_state.json 2>/dev/null || true
+            [ -f price_history.json ] && cp price_history.json /tmp/price_history.json.new || true
+            git checkout -- shopping_list.json missions_state.json price_history.json 2>/dev/null || true
             git pull --rebase origin main
             if [ -f /tmp/state.json.new ]; then
               python -c "import json; latest=json.load(open('state.json', encoding='utf-8-sig')); ours=json.load(open('/tmp/state.json.new', encoding='utf-8-sig')); lhb=latest.get('last_laptop_heartbeat') or ''; ohb=ours.get('last_laptop_heartbeat') or ''; (print('Laptop pushed a newer verified check while cloud run was executing; keeping laptop state.json.') if lhb > ohb else (ours.__setitem__('last_laptop_heartbeat', max(lhb, ohb) or None), json.dump(ours, open('state.json', 'w', encoding='utf-8'), indent=2, ensure_ascii=False), open('state.json', 'a', encoding='utf-8').write('\n')))"
             fi
             [ -f /tmp/shopping_list.json.new ] && cp /tmp/shopping_list.json.new shopping_list.json || true
             [ -f /tmp/missions_state.json.new ] && cp /tmp/missions_state.json.new missions_state.json || true
-            if ! git diff --quiet state.json shopping_list.json missions_state.json; then
-              git add state.json shopping_list.json missions_state.json
+            [ -f /tmp/price_history.json.new ] && cp /tmp/price_history.json.new price_history.json || true
+            if ! git diff --quiet state.json shopping_list.json missions_state.json price_history.json; then
+              git add state.json shopping_list.json missions_state.json price_history.json
               git commit -m "chore: cloud fallback unified state update"
               git push origin main
             fi

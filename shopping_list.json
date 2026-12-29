@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-29T20:15:00Z",
+  "updated_at": "2026-12-29T20:26:00Z",
   "updated_by": "init",
   "priority_rules": {
     "high": {
@@ -30,6 +30,9 @@
       "id": "ps5",
       "name": "PS5 Slim Digital 825GB",
       "engine": "ps5",
+      "category": "gaming_consoles",
+      "category_label": "Gaming & Consoles",
+      "stores": ["xprs", "shamy_stores", "taha_game_shop", "kimo_store", "miami_center", "2b_egypt", "dubai_phone"],
       "enabled": true,
       "priority": "high",
       "target_price_egp": 50000,
@@ -64,6 +67,9 @@
       "id": "gta6",
       "name": "GTA 6 Ultimate Primary (PS5)",
       "engine": "gta6",
+      "category": "digital_games",
+      "category_label": "Digital Games",
+      "stores": ["c4storeeg", "breakers", "shikogamestore", "playpack"],
       "enabled": true,
       "priority": "medium",
       "target_price_egp": 2499,
@@ -99,6 +105,9 @@
       "id": "ssd",
       "name": "PS5 1TB/2TB Gen4 NVMe SSD (Heatsink)",
       "engine": "ssd",
+      "category": "laptops_pc",
+      "category_label": "Laptops & PC",
+      "stores": ["compumarts", "elbadr", "elnekhely", "maximum", "2b_egypt", "xprs", "amazon_eg"],
       "enabled": true,
       "priority": "low",
       "target_price_egp": 8500,
