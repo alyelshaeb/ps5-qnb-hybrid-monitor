@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T23:27:56Z",
+  "updated_at": "2026-12-29T23:58:36Z",
   "missions": {
     "gta6": {
       "last_checked_utc": "2026-12-29T21:40:45Z",
@@ -42,30 +42,13 @@
         }
       ]
     },
-    "ssd": {
-      "last_checked_utc": "2026-12-29T20:00:24Z",
-      "source": "laptop",
-      "best_price_egp": 9500,
-      "best_store": "Maximum Hardware",
-      "best_url": "https://maximumhardware.store/lexar-nm790-gen-4-0-nvme-1tb-with-heatsink-r-7400-w-6500?search=NM790",
-      "in_stock_count": 1,
-      "summary": "1TB: Maximum Hardware 9,500 EGP",
-      "top_listings": [
-        {
-          "store_name": "Maximum Hardware",
-          "title": "Lexar NM790 GEN 4.0 NVMe 1TB - WITH HEATSINK (R 7400 / W 6500)",
-          "price_egp": 9500,
-          "url": "https://maximumhardware.store/lexar-nm790-gen-4-0-nvme-1tb-with-heatsink-r-7400-w-6500?search=NM790"
-        }
-      ]
-    },
     "ps5": {
-      "last_checked_utc": "2026-12-29T23:21:16Z",
+      "last_checked_utc": "2026-12-29T23:51:31Z",
       "source": "cloud",
       "best_price_egp": 49000,
       "best_store": "Al Sheikh Stores",
       "best_url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
-      "in_stock_count": 8,
+      "in_stock_count": 9,
       "active_nbe_offers": 0,
       "summary": "Best in stock: Al Sheikh Stores — 49,000 EGP",
       "top_listings": [
@@ -103,6 +86,23 @@
           "title": "slim_digital_825gb",
           "price_egp": 54899,
           "url": "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty"
+        }
+      ]
+    },
+    "ssd": {
+      "last_checked_utc": "2026-12-29T20:00:24Z",
+      "source": "laptop",
+      "best_price_egp": 9500,
+      "best_store": "Maximum Hardware",
+      "best_url": "https://maximumhardware.store/lexar-nm790-gen-4-0-nvme-1tb-with-heatsink-r-7400-w-6500?search=NM790",
+      "in_stock_count": 1,
+      "summary": "1TB: Maximum Hardware 9,500 EGP",
+      "top_listings": [
+        {
+          "store_name": "Maximum Hardware",
+          "title": "Lexar NM790 GEN 4.0 NVMe 1TB - WITH HEATSINK (R 7400 / W 6500)",
+          "price_egp": 9500,
+          "url": "https://maximumhardware.store/lexar-nm790-gen-4-0-nvme-1tb-with-heatsink-r-7400-w-6500?search=NM790"
         }
       ]
     }
