@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T20:29:58Z",
+  "updated_at": "2026-12-29T20:34:18Z",
   "missions": {
     "gta6": {
       "daily": [
@@ -278,7 +278,7 @@
           "first_date": "2026-12-02",
           "first_egp": 48500,
           "last_date": "2026-12-29",
-          "last_egp": 55555,
+          "last_egp": 59999,
           "min_egp": 48500,
           "max_egp": 59999
         },
@@ -359,7 +359,7 @@
           "first_date": "2026-12-24",
           "first_egp": 50555,
           "last_date": "2026-12-29",
-          "last_egp": 50555,
+          "last_egp": 58999,
           "min_egp": 50555,
           "max_egp": 58999
         },
