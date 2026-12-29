@@ -815,12 +815,33 @@ def send_update_notification(message_html: str) -> bool:
     return send_telegram_html(message_html)
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Standalone GTA 6 PS5 trusted-store watcher (Primary < 2,000 EGP).")
-    parser.add_argument("--notify", action="store_true", help="Alert WhatsApp (Telegram fallback) on <2K Primary or >=150 EGP drop.")
-    parser.add_argument("--send-report", action="store_true", help="Send full verified GTA 6 report.")
-    parser.add_argument("--report", action="store_true", help="Print verified report JSON to stdout.")
-    args = parser.parse_args()
+def _load_mission_overrides() -> dict[str, Any]:
+    """Read optional runtime calibration for GTA 6 from root shopping_list.json."""
+    cfg_path = ROOT_DIR / "shopping_list.json"
+    if not cfg_path.exists():
+        return {}
+    try:
+        data = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
+        for m in data.get("missions") or []:
+            if isinstance(m, dict) and str(m.get("id") or "").lower() == "gta6":
+                return {
+                    "enabled": bool(m.get("enabled", True)),
+                    "ultimate_target": float(m.get("target_price_egp", ULTIMATE_PRIMARY_TARGET_EGP)),
+                    "std_target": float(m.get("secondary_target_egp", PRIMARY_TARGET_EGP)),
+                    "min_drop": float(m.get("min_drop_egp", MIN_PRIMARY_DROP_EGP)),
+                    "blocked_domains": tuple(str(d).lower().strip() for d in (m.get("blocked_domains") or ()) if str(d).strip()),
+                }
+    except Exception:
+        pass
+    return {}
+
+
+def run_once(notify: bool = False, source: str = "laptop", send_report: bool = False) -> dict[str, Any]:
+    """Run one GTA 6 scan using mission overrides and sync snapshot into missions_hub."""
+    overrides = _load_mission_overrides()
+    ult_target = float(overrides.get("ultimate_target", ULTIMATE_PRIMARY_TARGET_EGP))
+    std_target = float(overrides.get("std_target", PRIMARY_TARGET_EGP))
+    min_drop = float(overrides.get("min_drop", MIN_PRIMARY_DROP_EGP))
 
     prev_state: dict[str, Any] = {}
     if STATE_FILE.exists():
@@ -830,12 +851,22 @@ def main() -> int:
             prev_state = {}
 
     scan = scan_all_stores()
-    alert_reasons, meta = evaluate_alerts(scan, prev_state)
+    # Apply dynamic overrides cleanly without mutating module constants
+    orig_ult, orig_std, orig_drop = globals()["ULTIMATE_PRIMARY_TARGET_EGP"], globals()["PRIMARY_TARGET_EGP"], globals()["MIN_PRIMARY_DROP_EGP"]
+    try:
+        globals()["ULTIMATE_PRIMARY_TARGET_EGP"] = ult_target
+        globals()["PRIMARY_TARGET_EGP"] = std_target
+        globals()["MIN_PRIMARY_DROP_EGP"] = min_drop
+        alert_reasons, meta = evaluate_alerts(scan, prev_state)
+    finally:
+        globals()["ULTIMATE_PRIMARY_TARGET_EGP"] = orig_ult
+        globals()["PRIMARY_TARGET_EGP"] = orig_std
+        globals()["MIN_PRIMARY_DROP_EGP"] = orig_drop
 
     new_state = {
         "last_checked_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "target_ultimate_primary_max_egp": int(ULTIMATE_PRIMARY_TARGET_EGP),
-        "target_primary_max_egp": int(PRIMARY_TARGET_EGP),
+        "target_ultimate_primary_max_egp": int(ult_target),
+        "target_primary_max_egp": int(std_target),
         "best_ultimate_primary": (scan["ultimate_primary"][0] if scan["ultimate_primary"] else None),
         "best_primary": (scan["primary"][0] if scan["primary"] else None),
         "best_alex_primary": (scan["alex_primary"][0] if scan.get("alex_primary") else None),
@@ -850,18 +881,18 @@ def main() -> int:
     }
     save_state(new_state)
 
-    if args.report:
-        print(json.dumps({
-            "best_ultimate_primary": new_state["best_ultimate_primary"],
-            "best_primary": new_state["best_primary"],
-            "best_alex_primary": new_state["best_alex_primary"],
-            "ultimate_primary_listings": scan["ultimate_primary"],
-            "primary_listings": scan["primary"],
-            "full_listings": scan["full"],
-        }, indent=2, ensure_ascii=False))
+    try:
+        import sys as _sys
+        searcher_dir = str(BASE_DIR.parent)
+        if searcher_dir not in _sys.path:
+            _sys.path.insert(0, searcher_dir)
+        import missions_hub  # type: ignore
+        missions_hub.record_gta6_state(new_state, source=source)
+    except Exception:
+        pass
 
-    if args.send_report or (args.notify and alert_reasons):
-        msg_html = format_gta6_message(scan, alert_reasons=alert_reasons if args.notify else None)
+    if send_report or (notify and alert_reasons):
+        msg_html = format_gta6_message(scan, alert_reasons=alert_reasons if notify else None)
         delivered = send_update_notification(msg_html)
         print(f"GTA 6 notification sent={delivered} reasons={alert_reasons}")
     else:
@@ -869,6 +900,28 @@ def main() -> int:
             f"GTA 6 check finished cleanly: stores={scan['stores_checked']} "
             f"ultimate_primary={len(scan['ultimate_primary'])} standard_primary={len(scan['primary'])} alerts={len(alert_reasons)}"
         )
+    return new_state
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Standalone GTA 6 PS5 trusted-store watcher (Primary < 2,000 EGP).")
+    parser.add_argument("--notify", action="store_true", help="Alert WhatsApp (Telegram fallback) on <2K Primary or >=150 EGP drop.")
+    parser.add_argument("--send-report", action="store_true", help="Send full verified GTA 6 report.")
+    parser.add_argument("--report", action="store_true", help="Print verified report JSON to stdout.")
+    parser.add_argument("--source", default="laptop", choices=("laptop", "cloud"))
+    args = parser.parse_args()
+
+    new_state = run_once(notify=args.notify, source=args.source, send_report=args.send_report)
+
+    if args.report:
+        print(json.dumps({
+            "best_ultimate_primary": new_state["best_ultimate_primary"],
+            "best_primary": new_state["best_primary"],
+            "best_alex_primary": new_state["best_alex_primary"],
+            "ultimate_primary_listings": new_state["ultimate_primary_listings"],
+            "primary_listings": new_state["primary_listings"],
+            "full_listings": new_state["full_listings"],
+        }, indent=2, ensure_ascii=False))
     return 0
 
 

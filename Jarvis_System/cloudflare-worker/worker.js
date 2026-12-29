@@ -1219,14 +1219,427 @@ function buildWhatsAppAiContext(state, pwr, nowMs = Date.now()) {
   return lines.join("\n");
 }
 
-async function handleWhatsAppAiChat(env, userText) {
+const WA_MISSIONS_KEY = "shopping_list:v1";
+const WA_MISSIONS_STATE_KEY = "missions_state:v1";
+const MAX_MISSIONS = 15;
+
+const PRIORITY_META_WA = {
+  high: { label: "High", emoji: "🔴", interval_minutes: 60, short: "1h", allow_voice_call: true, rank: 1 },
+  medium: { label: "Medium", emoji: "🟡", interval_minutes: 240, short: "4h", allow_voice_call: false, rank: 2 },
+  low: { label: "Low", emoji: "🟢", interval_minutes: 720, short: "12h", allow_voice_call: false, rank: 3 },
+};
+
+function normalizePriorityWa(raw) {
+  const s = String(raw || "").trim().toLowerCase();
+  if (["high", "h", "urgent", "top", "1", "عالي", "عالية"].includes(s)) return "high";
+  if (["low", "l", "calm", "quiet", "3", "منخفض", "منخفضة", "قليل"].includes(s)) return "low";
+  if (["medium", "med", "m", "normal", "2", "متوسط", "متوسطة"].includes(s)) return "medium";
+  return null;
+}
+
+function getPriorityInfoWa(priority) {
+  const key = String(priority || "medium").trim().toLowerCase();
+  return PRIORITY_META_WA[key] || PRIORITY_META_WA.medium;
+}
+
+function sortMissionsWa(missions) {
+  return [...(Array.isArray(missions) ? missions : [])].sort((a, b) => {
+    const enA = a?.enabled !== false ? 0 : 1;
+    const enB = b?.enabled !== false ? 0 : 1;
+    if (enA !== enB) return enA - enB;
+    const rA = getPriorityInfoWa(a?.priority).rank;
+    const rB = getPriorityInfoWa(b?.priority).rank;
+    if (rA !== rB) return rA - rB;
+    return String(a?.name || a?.id || "").localeCompare(String(b?.name || b?.id || ""));
+  });
+}
+
+function slugifyMissionIdWa(name) {
+  return String(name || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 32) || "item";
+}
+
+function findMissionWa(missions, needleRaw) {
+  const needle = String(needleRaw || "").trim().toLowerCase();
+  if (!needle || !Array.isArray(missions)) return null;
+  for (const m of missions) {
+    if (String(m?.id || "").trim().toLowerCase() === needle) return m;
+  }
+  for (const m of missions) {
+    const id = String(m?.id || "").trim().toLowerCase();
+    const name = String(m?.name || "").trim().toLowerCase();
+    if (id.includes(needle) || name.includes(needle)) return m;
+  }
+  if (needle.includes("playstation") || needle === "ps") {
+    return missions.find((m) => String(m?.id || "").toLowerCase() === "ps5") || null;
+  }
+  if (needle.includes("gta") || needle.includes("grand theft")) {
+    return missions.find((m) => String(m?.id || "").toLowerCase() === "gta6") || null;
+  }
+  if (needle.includes("storage") || needle.includes("nvme") || needle.includes("hard")) {
+    return missions.find((m) => String(m?.id || "").toLowerCase() === "ssd") || null;
+  }
+  return null;
+}
+
+function utf8ToBase64(text) {
+  const bytes = new TextEncoder().encode(String(text || ""));
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin);
+}
+
+async function fetchGitHubJson(env, repoPath) {
+  const resp = await fetch(
+    `https://api.github.com/repos/alyelshaeb/ps5-qnb-hybrid-monitor/contents/${repoPath}?ref=main`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+        Accept: "application/vnd.github.raw+json",
+        "User-Agent": "ps5-qnb-monitor-worker",
+        "Cache-Control": "no-cache",
+      },
+    }
+  );
+  if (!resp.ok) {
+    throw new Error(`GitHub fetch ${repoPath} failed: ${resp.status}`);
+  }
+  const raw = (await resp.text()).replace(/^\uFEFF/, "");
+  return JSON.parse(raw);
+}
+
+async function syncShoppingListToGitHub(env, listObj) {
+  if (!env.GITHUB_TOKEN) return false;
+  const endpoint = "https://api.github.com/repos/alyelshaeb/ps5-qnb-hybrid-monitor/contents/shopping_list.json";
+  const headers = {
+    Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+    Accept: "application/vnd.github+json",
+    "User-Agent": "ps5-qnb-monitor-worker",
+    "X-GitHub-Api-Version": "2022-11-28",
+    "Content-Type": "application/json",
+  };
+  const contentB64 = utf8ToBase64(JSON.stringify(listObj, null, 2) + "\n");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let sha = undefined;
+    try {
+      const getResp = await fetch(`${endpoint}?ref=main`, { method: "GET", headers });
+      if (getResp.ok) {
+        const meta = await getResp.json();
+        sha = meta?.sha;
+      }
+    } catch {}
+    const body = {
+      message: `chore: sync shopping_list.json (${listObj.updated_by || "whatsapp"})`,
+      content: contentB64,
+      branch: "main",
+    };
+    if (sha) body.sha = sha;
+    try {
+      const putResp = await fetch(endpoint, { method: "PUT", headers, body: JSON.stringify(body) });
+      if (putResp.ok) return true;
+      if (putResp.status !== 409) {
+        console.log(JSON.stringify({ event: "gh_shopping_sync_failed", status: putResp.status }));
+        return false;
+      }
+    } catch (err) {
+      console.log(JSON.stringify({ event: "gh_shopping_sync_error", error: String(err) }));
+      return false;
+    }
+  }
+  return false;
+}
+
+async function getShoppingList(env) {
+  try {
+    if (env.POWER_KV) {
+      const cached = await env.POWER_KV.get(WA_MISSIONS_KEY, "json");
+      if (cached && Array.isArray(cached.missions)) {
+        return cached;
+      }
+    }
+  } catch {}
+  try {
+    const ghList = await fetchGitHubJson(env, "shopping_list.json");
+    if (ghList && Array.isArray(ghList.missions)) {
+      if (env.POWER_KV) {
+        await env.POWER_KV.put(WA_MISSIONS_KEY, JSON.stringify(ghList));
+      }
+      return ghList;
+    }
+  } catch {}
+  return {
+    version: 1,
+    updated_at: new Date().toISOString(),
+    updated_by: "default",
+    priority_rules: PRIORITY_META_WA,
+    missions: [],
+  };
+}
+
+async function saveShoppingList(env, listObj, updatedBy = "whatsapp", ctx = null, mirrorGitHub = true) {
+  const out = {
+    version: listObj?.version || 1,
+    updated_at: new Date().toISOString(),
+    updated_by: updatedBy,
+    priority_rules: PRIORITY_META_WA,
+    missions: Array.isArray(listObj?.missions) ? listObj.missions : [],
+  };
+  if (env.POWER_KV) {
+    await env.POWER_KV.put(WA_MISSIONS_KEY, JSON.stringify(out));
+  }
+  if (mirrorGitHub) {
+    const p = syncShoppingListToGitHub(env, out);
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(p);
+    } else {
+      await p;
+    }
+  }
+  return out;
+}
+
+async function getMissionsState(env) {
+  try {
+    if (env.POWER_KV) {
+      const cached = await env.POWER_KV.get(WA_MISSIONS_STATE_KEY, "json");
+      if (cached && typeof cached.missions === "object" && cached.missions !== null) {
+        return cached;
+      }
+    }
+  } catch {}
+  try {
+    const ghState = await fetchGitHubJson(env, "missions_state.json");
+    if (ghState && typeof ghState.missions === "object" && ghState.missions !== null) {
+      if (env.POWER_KV) {
+        await env.POWER_KV.put(WA_MISSIONS_STATE_KEY, JSON.stringify(ghState));
+      }
+      return ghState;
+    }
+  } catch {}
+  return { updated_at: new Date().toISOString(), missions: {} };
+}
+
+async function mergeMissionsState(env, incomingObj) {
+  const current = await getMissionsState(env);
+  const merged = { ...(current.missions || {}) };
+  const incMap = incomingObj && typeof incomingObj.missions === "object" ? incomingObj.missions : {};
+  for (const [mid, snap] of Object.entries(incMap)) {
+    if (!snap || typeof snap !== "object") continue;
+    const prev = merged[mid];
+    const prevMs = prev?.last_checked_utc ? Date.parse(prev.last_checked_utc) : NaN;
+    const incMs = snap?.last_checked_utc ? Date.parse(snap.last_checked_utc) : NaN;
+    if (!prev || Number.isNaN(prevMs) || (!Number.isNaN(incMs) && incMs >= prevMs)) {
+      merged[mid] = snap;
+    }
+  }
+  const out = { updated_at: new Date().toISOString(), missions: merged };
+  if (env.POWER_KV) {
+    await env.POWER_KV.put(WA_MISSIONS_STATE_KEY, JSON.stringify(out));
+  }
+  return out;
+}
+
+async function applyMissionAction(env, action, ctx = null) {
+  if (!action || typeof action !== "object") {
+    return { ok: false, message: "Invalid action." };
+  }
+  const type = String(action.type || "").trim();
+  const listObj = await getShoppingList(env);
+  const missions = Array.isArray(listObj.missions) ? listObj.missions : [];
+
+  if (type === "set_priority") {
+    const mission = findMissionWa(missions, action.id || action.item || action.name);
+    const prio = normalizePriorityWa(action.priority);
+    if (!mission) return { ok: false, message: "I couldn't find that item on your shopping list." };
+    if (!prio) return { ok: false, message: "Choose *high*, *medium*, or *low* priority." };
+    mission.priority = prio;
+    await saveShoppingList(env, listObj, "whatsapp", ctx, true);
+    const pi = getPriorityInfoWa(prio);
+    return {
+      ok: true,
+      mission,
+      message: `${pi.emoji} *${mission.name}* is now *${pi.label} priority* (checks every ${pi.short}). Synced everywhere!`,
+    };
+  }
+
+  if (type === "toggle_mission") {
+    const mission = findMissionWa(missions, action.id || action.item || action.name);
+    if (!mission) return { ok: false, message: "I couldn't find that item on your shopping list." };
+    const nextEnabled =
+      typeof action.enabled === "boolean" ? action.enabled : !(mission.enabled !== false);
+    mission.enabled = nextEnabled;
+    await saveShoppingList(env, listObj, "whatsapp", ctx, true);
+    return {
+      ok: true,
+      mission,
+      message: nextEnabled
+        ? `▶️ *${mission.name}* is now *ON* again. Synced everywhere!`
+        : `⏸ *${mission.name}* is now *PAUSED*. Synced everywhere!`,
+    };
+  }
+
+  if (type === "set_target") {
+    const mission = findMissionWa(missions, action.id || action.item || action.name);
+    const target = Math.round(Number(action.target_price_egp));
+    if (!mission) return { ok: false, message: "I couldn't find that item on your shopping list." };
+    if (!Number.isFinite(target) || target <= 0) {
+      return { ok: false, message: "Please give a valid price in EGP." };
+    }
+    mission.target_price_egp = target;
+    await saveShoppingList(env, listObj, "whatsapp", ctx, true);
+    return {
+      ok: true,
+      mission,
+      message: `🎯 *${mission.name}* target updated to *${target.toLocaleString("en-US")} EGP*. Synced everywhere!`,
+    };
+  }
+
+  if (type === "add_mission") {
+    if (missions.length >= MAX_MISSIONS) {
+      return { ok: false, message: `Your shopping list is full (${MAX_MISSIONS} items max). Remove one first!` };
+    }
+    const cleanName = String(action.name || "").trim();
+    const target = Math.round(Number(action.target_price_egp));
+    if (!cleanName || !Number.isFinite(target) || target <= 0) {
+      return { ok: false, message: "Please tell me the item name and target price in EGP." };
+    }
+    const prio = normalizePriorityWa(action.priority) || "medium";
+    const baseSlug = slugifyMissionIdWa(cleanName);
+    const usedIds = new Set(missions.map((m) => String(m?.id || "").toLowerCase()));
+    let finalId = baseSlug;
+    let idx = 2;
+    while (usedIds.has(finalId)) {
+      finalId = `${baseSlug}_${idx}`;
+      idx += 1;
+    }
+    const queries = Array.isArray(action.queries) && action.queries.length > 0
+      ? action.queries.map((q) => String(q || "").trim()).filter(Boolean)
+      : [cleanName];
+    const rejectWords = Array.isArray(action.reject_words) && action.reject_words.length > 0
+      ? action.reject_words.map((w) => String(w || "").trim().toLowerCase()).filter(Boolean)
+      : ["used", "refurbished", "open box", "broken", "case", "cover"];
+
+    const newMission = {
+      id: finalId,
+      name: cleanName,
+      engine: "generic",
+      enabled: true,
+      priority: prio,
+      target_price_egp: target,
+      min_price_egp: Math.max(50, Math.round(target * 0.25)),
+      max_price_egp: Math.round(target * 2.2),
+      min_drop_egp: Math.max(100, Math.round(target * 0.05)),
+      payment_mode: "cash",
+      city: "Alexandria",
+      must_include: [],
+      reject_words: rejectWords,
+      queries,
+      custom_urls: [],
+      blocked_domains: [],
+      notes: String(action.notes || "").trim(),
+    };
+    missions.push(newMission);
+    listObj.missions = missions;
+    await saveShoppingList(env, listObj, "whatsapp", ctx, true);
+    const pi = getPriorityInfoWa(prio);
+    return {
+      ok: true,
+      mission: newMission,
+      message: `Added *${cleanName}* (${pi.emoji} ${pi.label}, target *${target.toLocaleString("en-US")} EGP*). Synced everywhere!`,
+    };
+  }
+
+  if (type === "remove_mission") {
+    const mission = findMissionWa(missions, action.id || action.item || action.name);
+    if (!mission) return { ok: false, message: "I couldn't find that item on your shopping list." };
+    listObj.missions = missions.filter((m) => m.id !== mission.id);
+    await saveShoppingList(env, listObj, "whatsapp", ctx, true);
+    return {
+      ok: true,
+      mission,
+      message: `Removed *${mission.name}* from your shopping list. Synced everywhere!`,
+    };
+  }
+
+  if (type === "run_check") {
+    const res = await dispatchGitHubWorkflow(env, { force: true, notifyStatus: true });
+    return {
+      ok: res.ok,
+      message: res.ok
+        ? "Started a fresh check of all active items — updates arrive in 2–4 minutes!"
+        : "Couldn't start the fresh check right now. Please try again in a minute.",
+    };
+  }
+
+  return { ok: false, message: "Unsupported action." };
+}
+
+function formatUnifiedStatusWhatsApp(listObj, mState, pwr, ps5State = null) {
+  const sorted = sortMissionsWa(listObj?.missions || []);
+  const stateMap = mState?.missions || {};
+  const lines = [];
+  if (pwr && pwr.ok && !pwr.isOn) {
+    lines.push("_System is currently PAUSED (OFF). Tap *Power Switch* or text *power on* to resume._", "");
+  }
+  lines.push("*Unified Shopping List Status*");
+  if (ps5State?.last_run_timestamp) {
+    const src = ps5State.last_run_source === "laptop" ? "Laptop" : "Online Backup";
+    lines.push(`Last full check: ${formatCairoTimestamp(ps5State.last_run_timestamp, false)} (${src})`);
+  }
+  lines.push("");
+  if (sorted.length === 0) {
+    lines.push("Your shopping list is empty. Text *add <item> under <price>* anytime!");
+    return lines.join("\n");
+  }
+  for (const m of sorted) {
+    const pi = getPriorityInfoWa(m.priority);
+    const onTag = m.enabled !== false ? "ON" : "PAUSED";
+    const targetStr = Number.isFinite(Number(m.target_price_egp))
+      ? `${Math.round(Number(m.target_price_egp)).toLocaleString("en-US")} EGP`
+      : "—";
+    const snap = stateMap[m.id];
+    const summary = snap?.summary || "Waiting for first check";
+    lines.push(`${pi.emoji} *${m.name}* (${onTag} • ${pi.label} ${pi.short})`);
+    lines.push(`   Target: ${targetStr} | ${summary}`);
+  }
+  lines.push("", "Text *list* to manage items, *priority* to change speed, or *check* to scan now.");
+  return lines.join("\n");
+}
+
+function extractHiddenAction(replyRaw) {
+  const raw = String(replyRaw || "").trim();
+  const match = raw.match(/\[\[ACTION:(\{[\s\S]*?\})\]\]\s*$/);
+  if (!match) {
+    return { cleanText: raw, action: null };
+  }
+  const cleanText = raw.slice(0, match.index).trim();
+  try {
+    const parsed = JSON.parse(match[1]);
+    return { cleanText, action: parsed && typeof parsed === "object" ? parsed : null };
+  } catch {
+    return { cleanText, action: null };
+  }
+}
+
+async function handleWhatsAppAiChat(env, userText, ctx = null) {
   let state = null;
   try {
     state = await fetchLiveState(env);
   } catch (err) {
     console.log(JSON.stringify({ event: "wa_ai_state_error", error: String(err) }));
   }
-  const pwr = await getSystemPowerState(env);
+  const [pwr, listObj, mState] = await Promise.all([
+    getSystemPowerState(env),
+    getShoppingList(env),
+    getMissionsState(env),
+  ]);
 
   let history = [];
   try {
@@ -1240,30 +1653,52 @@ async function handleWhatsAppAiChat(env, userText) {
     }
   } catch {}
 
+  const sortedMissions = sortMissionsWa(listObj?.missions || []);
+  const missionLines = sortedMissions.map((m) => {
+    const pi = getPriorityInfoWa(m.priority);
+    const snap = (mState?.missions || {})[m.id] || {};
+    const status = m.enabled !== false ? "ON" : "PAUSED";
+    const notePart = m.notes ? ` | Notes: ${m.notes}` : "";
+    return `- id="${m.id}" | ${m.name} | ${status} | ${pi.emoji} ${pi.label} (${pi.short}) | Target: ${m.target_price_egp} EGP | Live: ${snap.summary || "not checked yet"}${notePart}`;
+  });
+
   const liveContext = buildWhatsAppAiContext(state, pwr, Date.now());
   const systemPrompt = [
-    "You are Antigravity, Aly's personal assistant replying directly on WhatsApp.",
+    "You are Antigravity, Aly's personal shopping and watcher assistant replying directly on WhatsApp.",
     "STRICT STYLE RULES:",
     "- Always speak in simple, warm, everyday English — OR natural Egyptian Arabic if Aly writes to you in Arabic.",
     "- Assume Aly is not a developer or coder. Never use technical jargon, acronyms, or programming words.",
     "- Keep replies concise, clear, and easy to read on a phone screen. Use WhatsApp *bold* lightly when helpful. Never output HTML tags.",
     "",
-    "PERSONAL FACTS ALY HAS SHARED (always let the Live Snapshot below override store prices/stock):",
-    "- Confirmed PS5 order: XPRS Order #30280 for 50,675 EGP (PS5 Slim Digital 825GB, 1-year warranty, National Bank of Egypt 12-month zero-interest offer). Sales rep on WhatsApp is Mahmoud Taher (XPRS Team). Waiting on XPRS and the bank to finish their talks before Alexandria door delivery.",
-    "- Planned door payment split: 50,000 EGP on his National Bank of Egypt card (12 months, zero interest, zero fees) plus 675 EGP cash from outside Thndr.",
-    "- Savings plan: Thndr Instant Cloud balance is 25,635 EGP (17.95% yearly return), covering PS5 monthly top-ups and 8 monthly bills of 839 EGP (Feb–Sep 2027). His brother's half owed back to Aly is 9,737.50 EGP.",
-    "- GTA 6 plan: Chosen store is GameHost (2,700 EGP Ultimate Edition Primary account with 2-year warranty, plus 470 EGP for home download — never buy secondary accounts). Stay away from bad or scam stores: S7S Store, PiGamer, Roar Store, Console Gaming Store, Legend Store, CRAB STORE, and Game Station.",
-    "- Quick WhatsApp shortcuts Aly can text anytime: status, full, check, power, power on, power off, talk, testcall, reset, help.",
+    "CURRENT SHOPPING LIST (LIVE — ALWAYS USE THIS AS SOURCE OF TRUTH):",
+    missionLines.length > 0 ? missionLines.join("\n") : "- Empty shopping list right now.",
+    "",
+    "PRIORITY LEVELS:",
+    "- high (🔴 checks every 1 hour + voice call alarms allowed)",
+    "- medium (🟡 checks every 4 hours + WhatsApp alerts)",
+    "- low (🟢 checks every 12 hours + quiet WhatsApp alerts)",
+    "",
+    "ACTION CONTROL (ONLY when Aly clearly asks you to change the list or start a scan):",
+    "Append ONE marker on the very last line of your reply (hidden from Aly):",
+    '- Change priority: [[ACTION:{"type":"set_priority","id":"<id>","priority":"high|medium|low"}]]',
+    '- Pause/resume item: [[ACTION:{"type":"toggle_mission","id":"<id>","enabled":false|true}]]',
+    '- Change target price: [[ACTION:{"type":"set_target","id":"<id>","target_price_egp":<number>}]]',
+    '- Add new item: [[ACTION:{"type":"add_mission","name":"<Item Name>","target_price_egp":<number>,"priority":"high|medium|low","notes":"<optional>"}]]',
+    '- Remove item: [[ACTION:{"type":"remove_mission","id":"<id>"}]]',
+    '- Start fresh check now: [[ACTION:{"type":"run_check"}]]',
+    "Do NOT output [[ACTION:...]] when Aly is just asking a question or chatting.",
+    "",
+    "QUICK SHORTCUTS ALY CAN USE:",
+    "menu, list, priority, status, full, check, power, power on, power off, talk, testcall, reset.",
     "",
     "GROUNDING RULE:",
-    "- Never invent or guess live store prices or stock. Use only the Live Snapshot below.",
-    "- If Aly asks for a brand-new check right now, tell him to text check.",
+    "- Never invent or guess store prices or stock. Use only the Shopping List above and Live Snapshot below.",
     "",
-    "LIVE SNAPSHOT:",
+    "LIVE PS5 SNAPSHOT:",
     liveContext,
   ].join("\n");
 
-  let reply = "";
+  let rawReply = "";
   try {
     if (!env.AI) {
       throw new Error("AI binding missing");
@@ -1274,12 +1709,20 @@ async function handleWhatsAppAiChat(env, userText) {
         ...history,
         { role: "user", content: userText },
       ],
-      max_tokens: 550,
-      temperature: 0.45,
+      max_tokens: 600,
+      temperature: 0.4,
     });
-    reply = String(aiRes?.response || aiRes?.choices?.[0]?.message?.content || "").trim();
+    rawReply = String(aiRes?.response || aiRes?.choices?.[0]?.message?.content || "").trim();
   } catch (err) {
     console.log(JSON.stringify({ event: "wa_ai_error", error: String(err) }));
+  }
+
+  const { cleanText, action } = extractHiddenAction(rawReply);
+  let reply = cleanText;
+  if (action) {
+    const actRes = await applyMissionAction(env, action, ctx);
+    const badge = actRes.ok ? `✅ ${actRes.message}` : `⚠️ ${actRes.message}`;
+    reply = reply ? `${reply}\n\n${badge}` : badge;
   }
 
   if (!reply) {
@@ -1301,6 +1744,8 @@ async function handleWhatsAppAiChat(env, userText) {
 }
 
 const WA_INTERACTIVE_MAP = {
+  cmd_list: "list",
+  cmd_priority: "priority",
   cmd_status: "status",
   cmd_full: "full",
   cmd_check: "check",
@@ -1352,15 +1797,17 @@ async function sendWhatsAppInteractive(env, interactiveObj, fallbackText = "") {
 async function sendWhatsAppCommandMenu(env) {
   const fallbackText = [
     "*Antigravity Menu*",
-    "- *status* — Quick latest update",
-    "- *full* — Full store-by-store list",
-    "- *check* — Start a fresh live check of all 26 stores",
+    "- *list* — View & manage your shopping list",
+    "- *priority* — Change any item's check speed",
+    "- *status* — Quick status across all items",
+    "- *full* — Full store-by-store report",
+    "- *check* — Start a fresh live check of all items",
     "- *power* — Turn all watchers ON or OFF",
     "- *talk* — Have Jarvis call your phone",
     "- *testcall* — Test the phone alarm",
     "- *reset* — Start a fresh chat memory",
     "",
-    "Type */* in the chat box anytime, or just text me normally!",
+    "Type */* anytime, or just ask in plain English or Arabic!",
   ].join("\n");
 
   return sendWhatsAppInteractive(
@@ -1369,18 +1816,20 @@ async function sendWhatsAppCommandMenu(env) {
       type: "list",
       header: { type: "text", text: "Antigravity Menu" },
       body: {
-        text: "Tap *Open Menu* below to pick any shortcut, type */* in the chat box anytime, or just text me normally!",
+        text: "Tap *Open Menu* below to manage your shopping list, change priorities, check live deals — or just text me normally!",
       },
-      footer: { text: "Works in English or Arabic" },
+      footer: { text: "Synced 24/7 with laptop & cloud" },
       action: {
         button: "Open Menu",
         sections: [
           {
-            title: "PS5 & Bank Updates",
+            title: "Shopping Missions",
             rows: [
-              { id: "cmd_status", title: "Quick Status", description: "Latest PS5 and bank offer update" },
-              { id: "cmd_full", title: "Full Report", description: "All 26 stores with current prices" },
+              { id: "cmd_list", title: "Shopping List", description: "Manage items, targets & pause/resume" },
+              { id: "cmd_status", title: "Quick Status", description: "Live summary across all active items" },
+              { id: "cmd_full", title: "Full Report", description: "All 26 stores + GTA 6 + SSD" },
               { id: "cmd_check", title: "Check Now", description: "Run a fresh live check (2-4 min)" },
+              { id: "cmd_priority", title: "Change Priority", description: "Set High (1h), Med (4h) or Low (12h)" },
             ],
           },
           {
@@ -1396,6 +1845,131 @@ async function sendWhatsAppCommandMenu(env) {
       },
     },
     fallbackText
+  );
+}
+
+async function sendWhatsAppShoppingList(env) {
+  const [listObj, mState] = await Promise.all([getShoppingList(env), getMissionsState(env)]);
+  const sorted = sortMissionsWa(listObj?.missions || []);
+  const stateMap = mState?.missions || {};
+  if (sorted.length === 0) {
+    return sendWhatsAppText(
+      env,
+      "Your shopping list is empty right now. Text something like *add iPhone 17 Pro under 55000 high* to start watching!"
+    );
+  }
+  const bodyLines = sorted.map((m) => {
+    const pi = getPriorityInfoWa(m.priority);
+    const onTag = m.enabled !== false ? "ON" : "PAUSED";
+    const tStr = Number(m.target_price_egp || 0).toLocaleString("en-US");
+    const snap = stateMap[m.id];
+    const bestPart = snap?.best_price_egp != null ? `Best ${Number(snap.best_price_egp).toLocaleString("en-US")}` : "No price yet";
+    return `${pi.emoji} *${m.name}* (${onTag})\n   ${pi.label} ${pi.short} • Target ${tStr} • ${bestPart}`;
+  });
+  const bodyText = bodyLines.join("\n").slice(0, 950);
+  const rows = sorted.slice(0, 10).map((m) => {
+    const pi = getPriorityInfoWa(m.priority);
+    const onTag = m.enabled !== false ? "ON" : "PAUSED";
+    return {
+      id: `m_open:${m.id}`,
+      title: String(m.name || m.id).slice(0, 24),
+      description: `${pi.emoji} ${pi.label} (${pi.short}) • ${onTag} • Target ${Math.round(Number(m.target_price_egp || 0)).toLocaleString("en-US")} EGP`.slice(0, 72),
+    };
+  });
+  return sendWhatsAppInteractive(
+    env,
+    {
+      type: "list",
+      header: { type: "text", text: "Your Shopping List" },
+      body: { text: bodyText },
+      footer: { text: "Tap Manage Item to pause or reprioritize" },
+      action: {
+        button: "Manage Item",
+        sections: [{ title: "Active & Paused Items", rows }],
+      },
+    },
+    `*Your Shopping List*\n${bodyLines.join("\n")}`
+  );
+}
+
+async function sendWhatsAppPriorityList(env) {
+  const listObj = await getShoppingList(env);
+  const sorted = sortMissionsWa(listObj?.missions || []);
+  if (sorted.length === 0) {
+    return sendWhatsAppText(env, "Your shopping list is empty right now.");
+  }
+  const rows = sorted.slice(0, 10).map((m) => {
+    const pi = getPriorityInfoWa(m.priority);
+    return {
+      id: `m_prio_pick:${m.id}`,
+      title: String(m.name || m.id).slice(0, 24),
+      description: `Now: ${pi.emoji} ${pi.label} (checks every ${pi.short})`.slice(0, 72),
+    };
+  });
+  return sendWhatsAppInteractive(
+    env,
+    {
+      type: "list",
+      header: { type: "text", text: "Change Priority" },
+      body: { text: "Pick an item to change how often I check it:\n🔴 High = every 1h + call alarms\n🟡 Medium = every 4h\n🟢 Low = every 12h" },
+      action: {
+        button: "Pick Item",
+        sections: [{ title: "Shopping List", rows }],
+      },
+    },
+    "Text *priority <item> <high|medium|low>* to update any item's check speed."
+  );
+}
+
+async function sendWhatsAppMissionCard(env, mission, mState) {
+  const pi = getPriorityInfoWa(mission.priority);
+  const isOn = mission.enabled !== false;
+  const snap = (mState?.missions || {})[mission.id] || {};
+  const lines = [
+    `*${mission.name}*`,
+    `Status: ${isOn ? "🟢 *ON*" : "⏸ *PAUSED*"}`,
+    `Priority: ${pi.emoji} *${pi.label}* (checks every ${pi.short})`,
+    `Target: *${Math.round(Number(mission.target_price_egp || 0)).toLocaleString("en-US")} EGP*`,
+    `Latest: ${snap.summary || "Not checked yet"}`,
+  ];
+  if (mission.notes) {
+    lines.push("", `_${String(mission.notes).slice(0, 320)}_`);
+  }
+  const bodyText = lines.join("\n").slice(0, 950);
+  return sendWhatsAppInteractive(
+    env,
+    {
+      type: "button",
+      body: { text: bodyText },
+      action: {
+        buttons: [
+          { type: "reply", reply: { id: `m_toggle:${mission.id}`, title: isOn ? "⏸ Pause Item" : "▶️ Resume Item" } },
+          { type: "reply", reply: { id: `m_prio_pick:${mission.id}`, title: "⚡ Set Priority" } },
+          { type: "reply", reply: { id: "cmd_list", title: "📋 Back to List" } },
+        ],
+      },
+    },
+    bodyText
+  );
+}
+
+async function sendWhatsAppPriorityPicker(env, mission) {
+  const pi = getPriorityInfoWa(mission.priority);
+  const bodyText = `*Set Priority: ${mission.name}*\nCurrently: ${pi.emoji} *${pi.label}* (every ${pi.short})\n\nChoose a new check speed:`;
+  return sendWhatsAppInteractive(
+    env,
+    {
+      type: "button",
+      body: { text: bodyText },
+      action: {
+        buttons: [
+          { type: "reply", reply: { id: `m_prio:${mission.id}:high`, title: "🔴 High (1h)" } },
+          { type: "reply", reply: { id: `m_prio:${mission.id}:medium`, title: "🟡 Medium (4h)" } },
+          { type: "reply", reply: { id: `m_prio:${mission.id}:low`, title: "🟢 Low (12h)" } },
+        ],
+      },
+    },
+    bodyText
   );
 }
 
@@ -1426,7 +2000,7 @@ async function sendWhatsAppPowerButtons(env, isOn, note = "") {
   );
 }
 
-async function handleWhatsAppMessage(env, rawText) {
+async function handleWhatsAppMessage(env, rawText, ctx = null) {
   const text = String(rawText || "").trim();
   if (!text) return;
   const cmd = text.toLowerCase();
@@ -1440,6 +2014,87 @@ async function handleWhatsAppMessage(env, rawText) {
     cmd === "show me the command menu"
   ) {
     await sendWhatsAppCommandMenu(env);
+    return;
+  }
+
+  if (
+    cmd === "list" ||
+    cmd === "/list" ||
+    cmd === "missions" ||
+    cmd === "/missions" ||
+    cmd === "shopping list" ||
+    cmd === "show my shopping list"
+  ) {
+    await sendWhatsAppShoppingList(env);
+    return;
+  }
+
+  if (cmd === "priority" || cmd === "/priority" || cmd === "priorities") {
+    await sendWhatsAppPriorityList(env);
+    return;
+  }
+
+  const prioMatch = text.match(/^\/?priority\s+(.+?)\s+(high|medium|med|low|urgent|normal|quiet)\s*$/i);
+  if (prioMatch) {
+    const res = await applyMissionAction(
+      env,
+      { type: "set_priority", item: prioMatch[1].trim(), priority: prioMatch[2].trim() },
+      ctx
+    );
+    await sendWhatsAppText(env, res.ok ? `✅ ${res.message}` : `⚠️ ${res.message}`);
+    return;
+  }
+
+  const itemToggleMatch = text.match(/^\/?(pause|disable|resume|enable)\s+(.+)$/i);
+  if (itemToggleMatch) {
+    const verb = itemToggleMatch[1].toLowerCase();
+    const targetName = itemToggleMatch[2].trim();
+    const enableFlag = verb === "resume" || verb === "enable";
+    const res = await applyMissionAction(
+      env,
+      { type: "toggle_mission", item: targetName, enabled: enableFlag },
+      ctx
+    );
+    await sendWhatsAppText(env, res.ok ? `✅ ${res.message}` : `⚠️ ${res.message}`);
+    return;
+  }
+
+  const targetMatch = text.match(/^\/?target\s+(.+?)\s+([0-9][0-9,\.]*)\s*(?:egp|le)?\s*$/i);
+  if (targetMatch) {
+    const num = Number(targetMatch[2].replace(/,/g, ""));
+    const res = await applyMissionAction(
+      env,
+      { type: "set_target", item: targetMatch[1].trim(), target_price_egp: num },
+      ctx
+    );
+    await sendWhatsAppText(env, res.ok ? `✅ ${res.message}` : `⚠️ ${res.message}`);
+    return;
+  }
+
+  const removeMatch = text.match(/^\/?(remove|delete)\s+(.+)$/i);
+  if (removeMatch) {
+    const res = await applyMissionAction(
+      env,
+      { type: "remove_mission", item: removeMatch[2].trim() },
+      ctx
+    );
+    await sendWhatsAppText(env, res.ok ? `✅ ${res.message}` : `⚠️ ${res.message}`);
+    return;
+  }
+
+  const quickAddMatch = text.match(/^\/?add\s+(.+?)\s+(?:under|target|below|max)\s+([0-9][0-9,\.]*)(?:\s+(high|medium|med|low))?\s*$/i);
+  if (quickAddMatch) {
+    const res = await applyMissionAction(
+      env,
+      {
+        type: "add_mission",
+        name: quickAddMatch[1].trim(),
+        target_price_egp: Number(quickAddMatch[2].replace(/,/g, "")),
+        priority: quickAddMatch[3] || "medium",
+      },
+      ctx
+    );
+    await sendWhatsAppText(env, res.ok ? `✅ ${res.message}` : `⚠️ ${res.message}`);
     return;
   }
 
@@ -1503,15 +2158,15 @@ async function handleWhatsAppMessage(env, rawText) {
     return;
   }
 
-  if (cmd === "status" || cmd === "/status") {
+  if (cmd === "status" || cmd === "/status" || cmd === "what is the best deal right now?") {
     try {
-      const [state, pwr] = await Promise.all([fetchLiveState(env), getSystemPowerState(env)]);
-      const statusText = htmlToWhatsAppText(formatStatusV2Auto(state, Date.now()));
-      const prefix =
-        pwr.ok && !pwr.isOn
-          ? "_System is currently PAUSED (OFF). Text *power on* anytime to resume._\n\n"
-          : "";
-      await sendWhatsAppText(env, prefix + statusText);
+      const [listObj, mState, pwr, ps5State] = await Promise.all([
+        getShoppingList(env),
+        getMissionsState(env),
+        getSystemPowerState(env),
+        fetchLiveState(env).catch(() => null),
+      ]);
+      await sendWhatsAppText(env, formatUnifiedStatusWhatsApp(listObj, mState, pwr, ps5State));
     } catch (err) {
       console.log(JSON.stringify({ event: "wa_status_fetch_error", error: String(err) }));
       await sendWhatsAppText(
@@ -1524,8 +2179,15 @@ async function handleWhatsAppMessage(env, rawText) {
 
   if (cmd === "full" || cmd === "/full" || cmd === "report" || cmd === "full report") {
     try {
-      const state = await fetchLiveState(env);
-      await sendWhatsAppText(env, htmlToWhatsAppText(formatFullStatusV2Html(state, Date.now())));
+      const [ps5State, listObj, mState, pwr] = await Promise.all([
+        fetchLiveState(env),
+        getShoppingList(env),
+        getMissionsState(env),
+        getSystemPowerState(env),
+      ]);
+      const unified = formatUnifiedStatusWhatsApp(listObj, mState, pwr, ps5State);
+      const ps5Full = htmlToWhatsAppText(formatFullStatusV2Html(ps5State, Date.now()));
+      await sendWhatsAppText(env, `${unified}\n\n${ps5Full}`);
     } catch (err) {
       console.log(JSON.stringify({ event: "wa_full_fetch_error", error: String(err) }));
       await sendWhatsAppText(
@@ -1541,11 +2203,12 @@ async function handleWhatsAppMessage(env, rawText) {
     cmd === "/check" ||
     cmd === "scan" ||
     cmd === "check now" ||
-    cmd === "check all 26 stores now"
+    cmd === "check all 26 stores now" ||
+    cmd === "check all active items now"
   ) {
     await sendWhatsAppText(
       env,
-      "Got it! Starting a fresh check of all 26 stores and bank offers right now — I'll send you the update here in about 2–4 minutes."
+      "Got it! Starting a fresh check of all active items on your shopping list right now — I'll send you updates here in about 2–4 minutes."
     );
     const res = await dispatchGitHubWorkflow(env, { force: true, notifyStatus: true });
     if (!res.ok) {
@@ -1590,7 +2253,7 @@ async function handleWhatsAppMessage(env, rawText) {
     return;
   }
 
-  await handleWhatsAppAiChat(env, text);
+  await handleWhatsAppAiChat(env, text, ctx);
 }
 
 function evaluateStaleWatchdog(state, nowMs = Date.now()) {
@@ -1631,9 +2294,83 @@ export default {
       return Response.json({
         ok: true,
         service: "ps5-qnb-monitor-worker",
-        version: "v2.16",
-        focus: "nbe-alexandria-50k",
+        version: "v3.0",
+        focus: "unified-shopping-missions",
       });
+    }
+
+    if (url.pathname === "/missions") {
+      const providedToken = url.searchParams.get("token") || request.headers.get("X-Jarvis-Token") || "";
+      const validM = await timingSafeSecretMatch(providedToken, env.CALL_TRIGGER_TOKEN || "");
+      if (!validM) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      if (request.method === "GET") {
+        const listObj = await getShoppingList(env);
+        return Response.json(listObj, { status: 200, headers: { "Cache-Control": "no-store" } });
+      }
+      if (request.method === "POST") {
+        let incoming;
+        try {
+          incoming = await request.json();
+        } catch {
+          return Response.json({ ok: false, error: "Invalid JSON" }, { status: 400 });
+        }
+        if (!incoming || !Array.isArray(incoming.missions) || incoming.missions.length > MAX_MISSIONS) {
+          return Response.json({ ok: false, error: "Invalid missions list" }, { status: 400 });
+        }
+        const forceOverwrite = url.searchParams.get("force") === "1";
+        const current = await getShoppingList(env);
+        const curMs = current?.updated_at ? Date.parse(current.updated_at) : NaN;
+        const incMs = incoming?.updated_at ? Date.parse(incoming.updated_at) : NaN;
+        if (!forceOverwrite && current.missions.length > 0 && !Number.isNaN(curMs) && !Number.isNaN(incMs) && incMs < curMs) {
+          return Response.json({
+            ok: true,
+            kept_remote: true,
+            updated_at: current.updated_at,
+            count: current.missions.length,
+          });
+        }
+        const saved = {
+          version: incoming.version || 1,
+          updated_at: incoming.updated_at || new Date().toISOString(),
+          updated_by: incoming.updated_by || "sync",
+          priority_rules: PRIORITY_META_WA,
+          missions: incoming.missions,
+        };
+        if (env.POWER_KV) {
+          await env.POWER_KV.put(WA_MISSIONS_KEY, JSON.stringify(saved));
+        }
+        return Response.json({ ok: true, updated_at: saved.updated_at, count: saved.missions.length });
+      }
+      return new Response("Method Not Allowed", { status: 405 });
+    }
+
+    if (url.pathname === "/missions-state") {
+      const providedToken = url.searchParams.get("token") || request.headers.get("X-Jarvis-Token") || "";
+      const validMS = await timingSafeSecretMatch(providedToken, env.CALL_TRIGGER_TOKEN || "");
+      if (!validMS) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      if (request.method === "GET") {
+        const mState = await getMissionsState(env);
+        return Response.json(mState, { status: 200, headers: { "Cache-Control": "no-store" } });
+      }
+      if (request.method === "POST") {
+        let incoming;
+        try {
+          incoming = await request.json();
+        } catch {
+          return Response.json({ ok: false, error: "Invalid JSON" }, { status: 400 });
+        }
+        const merged = await mergeMissionsState(env, incoming);
+        return Response.json({
+          ok: true,
+          updated_at: merged.updated_at,
+          count: Object.keys(merged.missions || {}).length,
+        });
+      }
+      return new Response("Method Not Allowed", { status: 405 });
     }
 
     if (request.method === "GET" && url.pathname === "/power-status") {
@@ -1798,9 +2535,54 @@ export default {
                     const interactiveTitle = String(
                       msg?.interactive?.list_reply?.title || msg?.interactive?.button_reply?.title || ""
                     ).trim();
+                    if (interactiveId.startsWith("m_open:")) {
+                      const mid = interactiveId.slice("m_open:".length);
+                      const [listObj, mState] = await Promise.all([getShoppingList(env), getMissionsState(env)]);
+                      const mission = findMissionWa(listObj?.missions, mid);
+                      if (mission) {
+                        await sendWhatsAppMissionCard(env, mission, mState);
+                      } else {
+                        await sendWhatsAppText(env, "I couldn't find that item — send *list* to refresh.");
+                      }
+                      continue;
+                    }
+                    if (interactiveId.startsWith("m_toggle:")) {
+                      const mid = interactiveId.slice("m_toggle:".length);
+                      const res = await applyMissionAction(env, { type: "toggle_mission", id: mid }, ctx);
+                      if (res.ok && res.mission) {
+                        const mState = await getMissionsState(env);
+                        await sendWhatsAppMissionCard(env, res.mission, mState);
+                      } else {
+                        await sendWhatsAppText(env, `⚠️ ${res.message}`);
+                      }
+                      continue;
+                    }
+                    if (interactiveId.startsWith("m_prio_pick:")) {
+                      const mid = interactiveId.slice("m_prio_pick:".length);
+                      const listObj = await getShoppingList(env);
+                      const mission = findMissionWa(listObj?.missions, mid);
+                      if (mission) {
+                        await sendWhatsAppPriorityPicker(env, mission);
+                      } else {
+                        await sendWhatsAppText(env, "I couldn't find that item — send *list* to refresh.");
+                      }
+                      continue;
+                    }
+                    if (interactiveId.startsWith("m_prio:")) {
+                      const parts = interactiveId.split(":");
+                      const mid = parts[1] || "";
+                      const lvl = parts[2] || "";
+                      const res = await applyMissionAction(
+                        env,
+                        { type: "set_priority", id: mid, priority: lvl },
+                        ctx
+                      );
+                      await sendWhatsAppText(env, res.ok ? `✅ ${res.message}` : `⚠️ ${res.message}`);
+                      continue;
+                    }
                     const mapped = WA_INTERACTIVE_MAP[interactiveId] || interactiveTitle;
                     if (mapped) {
-                      await handleWhatsAppMessage(env, mapped);
+                      await handleWhatsAppMessage(env, mapped, ctx);
                     }
                     continue;
                   }
@@ -1811,7 +2593,7 @@ export default {
                     );
                     continue;
                   }
-                  await handleWhatsAppMessage(env, String(msg?.text?.body || "").trim());
+                  await handleWhatsAppMessage(env, String(msg?.text?.body || "").trim(), ctx);
                 }
               }
             }

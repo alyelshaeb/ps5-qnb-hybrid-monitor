@@ -4,6 +4,11 @@ $RepoRoot = Split-Path -Parent (Split-Path -Parent $GtaDir)
 $powerCheckScript = Join-Path $RepoRoot "Jarvis_System\check_power_state.ps1"
 if ((Test-Path $powerCheckScript) -and ((& $powerCheckScript | Select-Object -Last 1) -eq "OFF")) { exit 0 }
 $PythonExe = Join-Path $RepoRoot ".venv\Scripts\python.exe"
+$HubScript = Join-Path $RepoRoot "PS5_Searcher\missions_hub.py"
+if ((Test-Path $HubScript) -and (Test-Path $PythonExe)) {
+    $gtaEnabled = (& $PythonExe $HubScript --is-enabled gta6 2>$null | Select-Object -Last 1)
+    if ($gtaEnabled -eq "OFF") { exit 0 }
+}
 $MonitorScript = Join-Path $GtaDir "gta6_monitor.py"
 $LogFile = Join-Path $GtaDir "gta6_watcher.log"
 

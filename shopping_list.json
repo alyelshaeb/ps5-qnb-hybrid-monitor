@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-29T20:15:00Z",
+  "updated_by": "init",
+  "priority_rules": {
+    "high": {
+      "label": "High",
+      "emoji": "🔴",
+      "interval_minutes": 60,
+      "allow_voice_call": true,
+      "rank": 1
+    },
+    "medium": {
+      "label": "Medium",
+      "emoji": "🟡",
+      "interval_minutes": 240,
+      "allow_voice_call": false,
+      "rank": 2
+    },
+    "low": {
+      "label": "Low",
+      "emoji": "🟢",
+      "interval_minutes": 720,
+      "allow_voice_call": false,
+      "rank": 3
+    }
+  },
+  "missions": [
+    {
+      "id": "ps5",
+      "name": "PS5 Slim Digital 825GB",
+      "engine": "ps5",
+      "enabled": true,
+      "priority": "high",
+      "target_price_egp": 50000,
+      "min_price_egp": 30000,
+      "max_price_egp": 70000,
+      "min_drop_egp": 500,
+      "payment_mode": "nbe_installments",
+      "bank": "NBE",
+      "card_limit_egp": 50000,
+      "monthly_budget_egp": 3000,
+      "city": "Alexandria",
+      "must_include": [
+        "playstation 5",
+        "ps5",
+        "slim"
+      ],
+      "reject_words": [
+        "used",
+        "open box",
+        "demo",
+        "controller only",
+        "cover"
+      ],
+      "queries": [
+        "playstation 5 slim digital"
+      ],
+      "custom_urls": [],
+      "blocked_domains": [],
+      "notes": "Confirmed XPRS Order #30280 at 50,675 EGP (1-yr warranty, NBE 12M 0%-0%-0%, rep Mahmoud Taher). Planned door split: 50,000 EGP NBE card + 675 EGP cash outside Thndr. Thndr Instant Cloud balance: 25,635 EGP (17.95% yearly return, covers PS5 top-ups + 8x 839 EGP bills); brother half owed: 9,737.50 EGP."
+    },
+    {
+      "id": "gta6",
+      "name": "GTA 6 Ultimate Primary (PS5)",
+      "engine": "gta6",
+      "enabled": true,
+      "priority": "medium",
+      "target_price_egp": 2499,
+      "secondary_target_egp": 1999,
+      "min_price_egp": 500,
+      "max_price_egp": 5500,
+      "min_drop_egp": 150,
+      "payment_mode": "cash",
+      "city": "Alexandria",
+      "must_include": [
+        "gta 6",
+        "ps5",
+        "primary"
+      ],
+      "reject_words": [
+        "secondary",
+        "ps4 only",
+        "xbox",
+        "pc",
+        "gta 5"
+      ],
+      "queries": [
+        "gta 6 ps5 primary"
+      ],
+      "custom_urls": [],
+      "blocked_domains": [
+        "pigamer.com",
+        "s7sstore.com"
+      ],
+      "notes": "Chosen store: GameHost (2,700 EGP Ultimate Primary + 2-yr warranty; +470 EGP home download). Never buy secondary accounts. Blacklist: S7S Store, PiGamer, Roar Store, Console Gaming Store, Legend Store, CRAB STORE, Game Station."
+    },
+    {
+      "id": "ssd",
+      "name": "PS5 1TB/2TB Gen4 NVMe SSD (Heatsink)",
+      "engine": "ssd",
+      "enabled": true,
+      "priority": "low",
+      "target_price_egp": 8500,
+      "secondary_target_egp": 9999,
+      "min_price_egp": 3500,
+      "max_price_egp": 9999,
+      "min_drop_egp": 300,
+      "payment_mode": "cash",
+      "city": "Alexandria",
+      "must_include": [
+        "nvme",
+        "gen4",
+        "heatsink"
+      ],
+      "reject_words": [
+        "external",
+        "usb",
+        "sata",
+        "gen3",
+        "used",
+        "enclosure"
+      ],
+      "queries": [
+        "NM790",
+        "SN850X",
+        "SN850P",
+        "990 PRO",
+        "KC3000",
+        "Fury Renegade",
+        "T500"
+      ],
+      "custom_urls": [],
+      "blocked_domains": [],
+      "notes": "Cash budget strictly under 10,000 EGP with built-in heatsink; steal alert at 8,500 EGP or below for 1TB."
+    }
+  ]
+}

@@ -215,6 +215,7 @@ jobs:
       - name: Run cloud fallback monitor
         if: steps.gate.outputs.run_live == 'true'
         env:
+          CALL_TRIGGER_TOKEN: ${{ secrets.CALL_TRIGGER_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -236,31 +237,50 @@ jobs:
           SIP_TARGET_USER: ${{ secrets.SIP_TARGET_USER }}
         run: |
           args=()
+          force_flag=""
           if [ "${{ github.event.inputs.force }}" = "true" ]; then
             args+=("--force")
+            force_flag="--force"
           fi
           if [ "${{ github.event.inputs.notify_status }}" = "true" ]; then
             args+=("--notify-status")
           fi
-          python PS5_Searcher/monitor.py "${args[@]}"
+          python PS5_Searcher/missions_hub.py --sync || true
+          ps5_on=$(python PS5_Searcher/missions_hub.py --is-enabled ps5 | tail -n 1 || echo "ON")
+          if [ "$ps5_on" = "ON" ]; then
+            python PS5_Searcher/monitor.py "${args[@]}"
+            python PS5_Searcher/missions_hub.py --sync-ps5-state --source cloud || true
+          else
+            echo "PS5 mission is paused in shopping_list.json; skipping PS5 cloud scrape."
+          fi
+          python PS5_Searcher/missions_hub.py --run-due --only non-ps5 --source cloud --notify ${force_flag} || true
 
       - name: Commit and push updated state.json
         if: steps.gate.outputs.run_live == 'true' || github.event.inputs.morning_briefing == 'true' || github.event.inputs.talk_call == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet state.json; then
-            cp state.json /tmp/state.json.new
-            git checkout -- state.json
-            git pull --rebase origin main
-            python -c "import json; latest=json.load(open('state.json', encoding='utf-8-sig')); ours=json.load(open('/tmp/state.json.new', encoding='utf-8-sig')); lhb=latest.get('last_laptop_heartbeat') or ''; ohb=ours.get('last_laptop_heartbeat') or ''; (print('Laptop pushed a newer verified check while cloud run was executing; keeping laptop state.json.') if lhb > ohb else (ours.__setitem__('last_laptop_heartbeat', max(lhb, ohb) or None), json.dump(ours, open('state.json', 'w', encoding='utf-8'), indent=2, ensure_ascii=False), open('state.json', 'a', encoding='utf-8').write('\n')))"
+          if ! git diff --quiet state.json shopping_list.json missions_state.json; then
             if ! git diff --quiet state.json; then
-              git add state.json
-              git commit -m "chore: cloud fallback state update"
+              cp state.json /tmp/state.json.new
+              git checkout -- state.json
+            fi
+            [ -f shopping_list.json ] && cp shopping_list.json /tmp/shopping_list.json.new || true
+            [ -f missions_state.json ] && cp missions_state.json /tmp/missions_state.json.new || true
+            git checkout -- shopping_list.json missions_state.json 2>/dev/null || true
+            git pull --rebase origin main
+            if [ -f /tmp/state.json.new ]; then
+              python -c "import json; latest=json.load(open('state.json', encoding='utf-8-sig')); ours=json.load(open('/tmp/state.json.new', encoding='utf-8-sig')); lhb=latest.get('last_laptop_heartbeat') or ''; ohb=ours.get('last_laptop_heartbeat') or ''; (print('Laptop pushed a newer verified check while cloud run was executing; keeping laptop state.json.') if lhb > ohb else (ours.__setitem__('last_laptop_heartbeat', max(lhb, ohb) or None), json.dump(ours, open('state.json', 'w', encoding='utf-8'), indent=2, ensure_ascii=False), open('state.json', 'a', encoding='utf-8').write('\n')))"
+            fi
+            [ -f /tmp/shopping_list.json.new ] && cp /tmp/shopping_list.json.new shopping_list.json || true
+            [ -f /tmp/missions_state.json.new ] && cp /tmp/missions_state.json.new missions_state.json || true
+            if ! git diff --quiet state.json shopping_list.json missions_state.json; then
+              git add state.json shopping_list.json missions_state.json
+              git commit -m "chore: cloud fallback unified state update"
               git push origin main
             fi
           else
-            echo "No changes to state.json"
+            echo "No changes to unified state files"
           fi
 
       - name: Notify Telegram on workflow failure

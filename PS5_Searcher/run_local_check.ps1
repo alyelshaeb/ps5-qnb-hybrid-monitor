@@ -1141,8 +1141,23 @@ try {
     }
 
     $VenvPython = Join-Path $RepoRoot ".venv\Scripts\python.exe"
+    $MissionsHub = Join-Path $SearcherDir "missions_hub.py"
+    $Ps5MissionEnabled = $true
+    if ((Test-Path $VenvPython) -and (Test-Path $MissionsHub)) {
+        try {
+            $null = Invoke-Native -FilePath $VenvPython -Arguments @($MissionsHub, "--sync") -LogPrefix "missions-sync"
+            $ps5Flag = (& $VenvPython $MissionsHub --is-enabled ps5 2>$null | Select-Object -Last 1)
+            if ($ps5Flag -eq "OFF") {
+                $Ps5MissionEnabled = $false
+                Write-Log "PS5 mission is paused in shopping_list.json; skipping PS5 scrape and running other due missions."
+            }
+        } catch {}
+    }
+
     $UsedUnifiedPython = $false
-    if (Test-Path $VenvPython) {
+    if (-not $Ps5MissionEnabled) {
+        $UsedUnifiedPython = $true
+    } elseif (Test-Path $VenvPython) {
         $UsedUnifiedPython = $true
         Update-RunMarkerStep "Step 2: monitor.py --local"
         Write-Log "Step 2 (Unified V3.0 Engine): Running fast local monitor.py --local..."
@@ -1296,7 +1311,18 @@ try {
 
     [System.IO.File]::WriteAllText($LaptopStateBackupFile, (Get-Content -Path $StateFile -Raw -Encoding UTF8), (New-Object System.Text.UTF8Encoding($false)))
 
-    $null = Invoke-Native -FilePath $GitExe -Arguments @("add", "state.json") -LogPrefix "git add"
+    if ((Test-Path $VenvPython) -and (Test-Path $MissionsHub)) {
+        try {
+            if ($Ps5MissionEnabled) {
+                $null = Invoke-Native -FilePath $VenvPython -Arguments @($MissionsHub, "--sync-ps5-state", "--source", "laptop") -LogPrefix "missions-ps5"
+            }
+            $null = Invoke-Native -FilePath $VenvPython -Arguments @($MissionsHub, "--run-due", "--only", "non-ps5", "--source", "laptop", "--notify") -LogPrefix "missions-run" -Stream
+        } catch {
+            Write-Log "WARNING: Unified missions step encountered an issue: $_"
+        }
+    }
+
+    $null = Invoke-Native -FilePath $GitExe -Arguments @("add", "state.json", "shopping_list.json", "missions_state.json") -LogPrefix "git add"
     $diffExit = Invoke-Native -FilePath $GitExe -Arguments @("diff", "--cached", "--quiet") -LogPrefix "git diff"
     if ($diffExit -ne 0) {
         $null = Invoke-Native -FilePath $GitExe -Arguments @("commit", "-m", $CommitMsg) -LogPrefix "git commit"
@@ -1347,7 +1373,7 @@ try {
                 [System.IO.File]::WriteAllText($StateFile, $mergedJson, (New-Object System.Text.UTF8Encoding($false)))
             }
 
-            $null = Invoke-Native -FilePath $GitExe -Arguments @("add", "state.json") -LogPrefix "git add retry"
+            $null = Invoke-Native -FilePath $GitExe -Arguments @("add", "state.json", "shopping_list.json", "missions_state.json") -LogPrefix "git add retry"
             $diffRetry = Invoke-Native -FilePath $GitExe -Arguments @("diff", "--cached", "--quiet") -LogPrefix "git diff retry"
             if ($diffRetry -ne 0) {
                 $null = Invoke-Native -FilePath $GitExe -Arguments @("commit", "-m", $CommitMsg) -LogPrefix "git commit retry"

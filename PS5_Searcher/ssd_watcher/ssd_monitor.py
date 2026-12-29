@@ -780,12 +780,31 @@ def send_telegram_html(message_html: str) -> bool:
         return False
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Standalone PS5 internal SSD cash watcher.")
-    parser.add_argument("--notify", action="store_true", help="Alert Telegram only on price drop or steal.")
-    parser.add_argument("--send-report", action="store_true", help="Send full verified report to Telegram.")
-    parser.add_argument("--report", action="store_true", help="Print verified report to stdout.")
-    args = parser.parse_args()
+def _load_mission_overrides() -> dict[str, Any]:
+    """Read optional runtime calibration for SSD watcher from root shopping_list.json."""
+    cfg_path = ROOT_DIR / "shopping_list.json"
+    if not cfg_path.exists():
+        return {}
+    try:
+        data = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
+        for m in data.get("missions") or []:
+            if isinstance(m, dict) and str(m.get("id") or "").lower() == "ssd":
+                return {
+                    "enabled": bool(m.get("enabled", True)),
+                    "steal_1tb": float(m.get("target_price_egp", STEAL_THRESHOLDS_EGP["1TB"])),
+                    "max_budget": float(m.get("max_price_egp", MAX_SSD_BUDGET_EGP)),
+                    "min_drop": float(m.get("min_drop_egp", MIN_PRICE_DROP_ALERT_EGP)),
+                }
+    except Exception:
+        pass
+    return {}
+
+
+def run_once(notify: bool = False, source: str = "laptop", send_report: bool = False) -> dict[str, Any]:
+    """Run one SSD scan using mission overrides and sync snapshot into missions_hub."""
+    overrides = _load_mission_overrides()
+    steal_1tb = float(overrides.get("steal_1tb", STEAL_THRESHOLDS_EGP["1TB"]))
+    min_drop = float(overrides.get("min_drop", MIN_PRICE_DROP_ALERT_EGP))
 
     prev_state: dict[str, Any] = {}
     if STATE_FILE.exists():
@@ -795,7 +814,15 @@ def main() -> int:
             prev_state = {}
 
     verified = scan_all_stores()
-    alert_reasons, meta = evaluate_alerts(verified, prev_state)
+    orig_steal = STEAL_THRESHOLDS_EGP["1TB"]
+    orig_drop = globals()["MIN_PRICE_DROP_ALERT_EGP"]
+    try:
+        STEAL_THRESHOLDS_EGP["1TB"] = steal_1tb
+        globals()["MIN_PRICE_DROP_ALERT_EGP"] = min_drop
+        alert_reasons, meta = evaluate_alerts(verified, prev_state)
+    finally:
+        STEAL_THRESHOLDS_EGP["1TB"] = orig_steal
+        globals()["MIN_PRICE_DROP_ALERT_EGP"] = orig_drop
 
     new_state = {
         "last_checked_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -808,15 +835,37 @@ def main() -> int:
     }
     save_state(new_state)
 
-    if args.report:
-        print(json.dumps({"best_1tb": new_state["best_1tb"], "best_2tb": new_state["best_2tb"], "all_1tb": new_state["all_verified_1tb"], "all_2tb": new_state["all_verified_2tb"]}, indent=2, ensure_ascii=False))
+    try:
+        import sys as _sys
+        searcher_dir = str(BASE_DIR.parent)
+        if searcher_dir not in _sys.path:
+            _sys.path.insert(0, searcher_dir)
+        import missions_hub  # type: ignore
+        missions_hub.record_ssd_state(new_state, source=source)
+    except Exception:
+        pass
 
-    if args.send_report or (args.notify and alert_reasons):
-        msg_html = format_ssd_telegram_message(verified, alert_reasons=alert_reasons if args.notify else None)
+    if send_report or (notify and alert_reasons):
+        msg_html = format_ssd_telegram_message(verified, alert_reasons=alert_reasons if notify else None)
         delivered = send_update_notification(msg_html)
         print(f"Update notification sent={delivered} reasons={alert_reasons}")
     else:
         print(f"SSD check finished cleanly: 1TB={len(verified['1TB'])} verified, 2TB={len(verified['2TB'])} verified, alerts={len(alert_reasons)}")
+    return new_state
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Standalone PS5 internal SSD cash watcher.")
+    parser.add_argument("--notify", action="store_true", help="Alert Telegram only on price drop or steal.")
+    parser.add_argument("--send-report", action="store_true", help="Send full verified report to Telegram.")
+    parser.add_argument("--report", action="store_true", help="Print verified report to stdout.")
+    parser.add_argument("--source", default="laptop", choices=("laptop", "cloud"))
+    args = parser.parse_args()
+
+    new_state = run_once(notify=args.notify, source=args.source, send_report=args.send_report)
+
+    if args.report:
+        print(json.dumps({"best_1tb": new_state["best_1tb"], "best_2tb": new_state["best_2tb"], "all_1tb": new_state["all_verified_1tb"], "all_2tb": new_state["all_verified_2tb"]}, indent=2, ensure_ascii=False))
     return 0
 
 

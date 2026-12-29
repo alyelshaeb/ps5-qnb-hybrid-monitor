@@ -1,0 +1,110 @@
+{
+  "updated_at": "2026-12-29T20:17:53Z",
+  "missions": {
+    "gta6": {
+      "last_checked_utc": "2026-12-29T18:47:40Z",
+      "source": "laptop",
+      "best_price_egp": 3100,
+      "best_store": "C4 Store",
+      "best_url": "https://c4storeeg.com/product/playstation/playstation-games/grand-theft-auto-vi-gta-6-ps/",
+      "in_stock_count": 6,
+      "summary": "Ultimate: C4 Store 3,100 EGP | Standard: C4 Store 2,400 EGP",
+      "top_listings": [
+        {
+          "store_name": "C4 Store",
+          "title": "Ultimate / Primary 5",
+          "price_egp": 3100,
+          "url": "https://c4storeeg.com/product/playstation/playstation-games/grand-theft-auto-vi-gta-6-ps/"
+        },
+        {
+          "store_name": "Breakers' Store",
+          "title": "Primary - Ultimate",
+          "price_egp": 3920,
+          "url": "https://breakers-store.site/games/grand-theft-auto-vi"
+        },
+        {
+          "store_name": "Shiko Game Store",
+          "title": "primary-ps5",
+          "price_egp": 5000,
+          "url": "https://shikogamestore.com/grand-theft-auto-vi-ultimate-edition/"
+        },
+        {
+          "store_name": "C4 Store",
+          "title": "Standard / Primary 5",
+          "price_egp": 2400,
+          "url": "https://c4storeeg.com/product/playstation/playstation-games/grand-theft-auto-vi-gta-6-ps/"
+        },
+        {
+          "store_name": "Shiko Game Store",
+          "title": "primary-ps5",
+          "price_egp": 2500,
+          "url": "https://shikogamestore.com/grand-theft-auto-vi-gta-6/"
+        }
+      ]
+    },
+    "ps5": {
+      "last_checked_utc": "2026-12-29T19:48:23Z",
+      "source": "laptop",
+      "best_price_egp": 49000,
+      "best_store": "Al Sheikh",
+      "best_url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
+      "in_stock_count": 10,
+      "active_nbe_offers": 0,
+      "summary": "Best in stock: Al Sheikh — 49,000 EGP",
+      "top_listings": [
+        {
+          "store_key": "al_sheikh",
+          "store_name": "Al Sheikh",
+          "title": "slim_digital_825gb",
+          "price_egp": 49000,
+          "url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition"
+        },
+        {
+          "store_key": "taha_game_shop",
+          "store_name": "Taha Game Shop",
+          "title": "slim_digital_825gb",
+          "price_egp": 51500,
+          "url": "https://tahagame.com/product/playstation-5-slim-console-digital-edition-825gb-3-months-warranty/"
+        },
+        {
+          "store_key": "shamy_stores",
+          "store_name": "Shamy Stores",
+          "title": "slim_digital_825gb",
+          "price_egp": 52990,
+          "url": "https://shamystores.com/products/ps5-slim-digital-825gb"
+        },
+        {
+          "store_key": "raneen",
+          "store_name": "Raneen",
+          "title": "slim_disc_1tb",
+          "price_egp": 54014,
+          "url": "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white"
+        },
+        {
+          "store_key": "games2egypt",
+          "store_name": "Games2Egypt",
+          "title": "slim_digital_825gb",
+          "price_egp": 54899,
+          "url": "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty"
+        }
+      ]
+    },
+    "ssd": {
+      "last_checked_utc": "2026-12-29T20:00:24Z",
+      "source": "laptop",
+      "best_price_egp": 9500,
+      "best_store": "Maximum Hardware",
+      "best_url": "https://maximumhardware.store/lexar-nm790-gen-4-0-nvme-1tb-with-heatsink-r-7400-w-6500?search=NM790",
+      "in_stock_count": 1,
+      "summary": "1TB: Maximum Hardware 9,500 EGP",
+      "top_listings": [
+        {
+          "store_name": "Maximum Hardware",
+          "title": "Lexar NM790 GEN 4.0 NVMe 1TB - WITH HEATSINK (R 7400 / W 6500)",
+          "price_egp": 9500,
+          "url": "https://maximumhardware.store/lexar-nm790-gen-4-0-nvme-1tb-with-heatsink-r-7400-w-6500?search=NM790"
+        }
+      ]
+    }
+  }
+}

@@ -868,7 +868,7 @@ def main() -> None:
     assert "--morning-briefing" in py_src and "check_store_live" in py_src and "mute_alerts_today" in py_src
     assert "check_store_live" in cs_src and "mute_alerts_today" in cs_src
     assert "morning_briefing" in wf_src and "--morning-briefing" in wf_src
-    assert '"/morning-briefing"' in wk_src and ('"v2.15"' in wk_src or '"v2.16"' in wk_src)
+    assert '"/morning-briefing"' in wk_src and ('"v2.15"' in wk_src or '"v2.16"' in wk_src or '"v3.0"' in wk_src)
     print("[PASS] Case 26: Wake-up morning briefing workflow, live store/mute tools & Worker route")
 
     # 27. V2.16 Anti-Interrupt VAD, Follow-Up Memory, Live Bank Check & Sports+Web Topic Dossier
@@ -1950,10 +1950,15 @@ def main() -> None:
     wr_47 = (JARVIS_DIR / "cloudflare-worker" / "wrangler.jsonc").read_text(encoding="utf-8")
     for token in (
         "/whatsapp/",
+        "/missions",
+        "/missions-state",
         "handleWhatsAppMessage",
         "handleWhatsAppAiChat",
         "sendWhatsAppCommandMenu",
         "sendWhatsAppPowerButtons",
+        "sendWhatsAppShoppingList",
+        "sendWhatsAppPriorityPicker",
+        "applyMissionAction",
         "list_reply",
         "button_reply",
         "META_WA_WEBHOOK_SECRET",
