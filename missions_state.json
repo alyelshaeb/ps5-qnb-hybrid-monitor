@@ -1,53 +1,6 @@
 {
-  "updated_at": "2026-12-30T04:28:13Z",
+  "updated_at": "2026-12-30T04:59:41Z",
   "missions": {
-    "ps5": {
-      "last_checked_utc": "2026-12-30T04:21:22Z",
-      "source": "cloud",
-      "best_price_egp": 49000,
-      "best_store": "Al Sheikh Stores",
-      "best_url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
-      "in_stock_count": 9,
-      "active_nbe_offers": 0,
-      "summary": "Best in stock: Al Sheikh Stores — 49,000 EGP",
-      "top_listings": [
-        {
-          "store_key": "al_sheikh",
-          "store_name": "Al Sheikh Stores",
-          "title": "slim_digital_825gb",
-          "price_egp": 49000,
-          "url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition"
-        },
-        {
-          "store_key": "taha_game_shop",
-          "store_name": "Taha Game Shop",
-          "title": "slim_digital_825gb",
-          "price_egp": 51500,
-          "url": "https://tahagame.com/product/playstation-5-slim-console-digital-edition-825gb-3-months-warranty/"
-        },
-        {
-          "store_key": "shamy_stores",
-          "store_name": "Shamy Stores",
-          "title": "slim_digital_825gb",
-          "price_egp": 52990,
-          "url": "https://shamystores.com/products/ps5-slim-digital-825gb"
-        },
-        {
-          "store_key": "raneen",
-          "store_name": "Raneen",
-          "title": "slim_disc_1tb",
-          "price_egp": 54014,
-          "url": "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white"
-        },
-        {
-          "store_key": "games2egypt",
-          "store_name": "Games2Egypt",
-          "title": "slim_digital_825gb",
-          "price_egp": 54899,
-          "url": "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty"
-        }
-      ]
-    },
     "ssd": {
       "last_checked_utc": "2026-12-29T20:00:24Z",
       "source": "laptop",
@@ -103,6 +56,53 @@
           "title": "primary-ps5",
           "price_egp": 2500,
           "url": "https://shikogamestore.com/grand-theft-auto-vi-gta-6/"
+        }
+      ]
+    },
+    "ps5": {
+      "last_checked_utc": "2026-12-30T04:51:53Z",
+      "source": "cloud",
+      "best_price_egp": 49000,
+      "best_store": "Al Sheikh Stores",
+      "best_url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
+      "in_stock_count": 9,
+      "active_nbe_offers": 0,
+      "summary": "Best in stock: Al Sheikh Stores — 49,000 EGP",
+      "top_listings": [
+        {
+          "store_key": "al_sheikh",
+          "store_name": "Al Sheikh Stores",
+          "title": "slim_digital_825gb",
+          "price_egp": 49000,
+          "url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition"
+        },
+        {
+          "store_key": "taha_game_shop",
+          "store_name": "Taha Game Shop",
+          "title": "slim_digital_825gb",
+          "price_egp": 51500,
+          "url": "https://tahagame.com/product/playstation-5-slim-console-digital-edition-825gb-3-months-warranty/"
+        },
+        {
+          "store_key": "shamy_stores",
+          "store_name": "Shamy Stores",
+          "title": "slim_digital_825gb",
+          "price_egp": 52990,
+          "url": "https://shamystores.com/products/ps5-slim-digital-825gb"
+        },
+        {
+          "store_key": "raneen",
+          "store_name": "Raneen",
+          "title": "slim_disc_1tb",
+          "price_egp": 54014,
+          "url": "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white"
+        },
+        {
+          "store_key": "games2egypt",
+          "store_name": "Games2Egypt",
+          "title": "slim_digital_825gb",
+          "price_egp": 54899,
+          "url": "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty"
         }
       ]
     }
