@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30T03:58:23Z",
+  "updated_at": "2026-12-30T04:28:12Z",
   "missions": {
     "ps5": {
       "daily": [
@@ -173,23 +173,23 @@
         }
       ],
       "by_store": {
-        "btech": {
-          "name": "B.TECH",
+        "dubai_phone": {
+          "name": "Dubai Phone",
           "first_date": "2026-12-02",
-          "first_egp": 49510,
-          "last_date": "2026-12-30",
-          "last_egp": 57499,
-          "min_egp": 43775,
-          "max_egp": 61999
+          "first_egp": 51999,
+          "last_date": "2026-12-02",
+          "last_egp": 51999,
+          "min_egp": 51999,
+          "max_egp": 51999
         },
-        "miami_center": {
-          "name": "Miami Center",
-          "first_date": "2026-12-28",
-          "first_egp": 68250,
-          "last_date": "2026-12-29",
-          "last_egp": 68250,
-          "min_egp": 68250,
-          "max_egp": 68250
+        "games2egypt": {
+          "name": "Games2Egypt",
+          "first_date": "2026-12-02",
+          "first_egp": 48999,
+          "last_date": "2026-12-30",
+          "last_egp": 54899,
+          "min_egp": 47899,
+          "max_egp": 54899
         },
         "games_world_eg": {
           "name": "Games World Egypt",
@@ -199,15 +199,6 @@
           "last_egp": 52499,
           "min_egp": 52499,
           "max_egp": 52499
-        },
-        "dubai_phone": {
-          "name": "Dubai Phone",
-          "first_date": "2026-12-02",
-          "first_egp": 51999,
-          "last_date": "2026-12-02",
-          "last_egp": 51999,
-          "min_egp": 51999,
-          "max_egp": 51999
         },
         "vodafone_egypt": {
           "name": "Vodafone Egypt",
@@ -236,14 +227,41 @@
           "min_egp": 54014,
           "max_egp": 55014
         },
-        "games2egypt": {
-          "name": "Games2Egypt",
-          "first_date": "2026-12-02",
-          "first_egp": 48999,
+        "2b_egypt": {
+          "name": "2B Egypt",
+          "first_date": "2026-12-11",
+          "first_egp": 59999,
           "last_date": "2026-12-30",
-          "last_egp": 54899,
-          "min_egp": 47899,
-          "max_egp": 54899
+          "last_egp": 56999,
+          "min_egp": 56999,
+          "max_egp": 59999
+        },
+        "miami_center": {
+          "name": "Miami Center",
+          "first_date": "2026-12-28",
+          "first_egp": 68250,
+          "last_date": "2026-12-29",
+          "last_egp": 68250,
+          "min_egp": 68250,
+          "max_egp": 68250
+        },
+        "noon_eg": {
+          "name": "Noon Egypt",
+          "first_date": "2026-12-02",
+          "first_egp": 48500,
+          "last_date": "2026-12-30",
+          "last_egp": 59999,
+          "min_egp": 48500,
+          "max_egp": 59999
+        },
+        "btech": {
+          "name": "B.TECH",
+          "first_date": "2026-12-02",
+          "first_egp": 49510,
+          "last_date": "2026-12-30",
+          "last_egp": 57499,
+          "min_egp": 43775,
+          "max_egp": 61999
         },
         "taha_game_shop": {
           "name": "Taha Game Shop",
@@ -263,23 +281,14 @@
           "min_egp": 50555,
           "max_egp": 58999
         },
-        "2b_egypt": {
-          "name": "2B Egypt",
-          "first_date": "2026-12-11",
-          "first_egp": 59999,
+        "al_sheikh": {
+          "name": "Al Sheikh Stores",
+          "first_date": "2026-12-10",
+          "first_egp": 46000,
           "last_date": "2026-12-30",
-          "last_egp": 56999,
-          "min_egp": 56999,
-          "max_egp": 59999
-        },
-        "noon_eg": {
-          "name": "Noon Egypt",
-          "first_date": "2026-12-02",
-          "first_egp": 48500,
-          "last_date": "2026-12-30",
-          "last_egp": 59999,
-          "min_egp": 48500,
-          "max_egp": 59999
+          "last_egp": 49000,
+          "min_egp": 46000,
+          "max_egp": 51000
         },
         "shamy_stores": {
           "name": "Shamy Stores",
@@ -289,15 +298,6 @@
           "last_egp": 52990,
           "min_egp": 50990,
           "max_egp": 52990
-        },
-        "al_sheikh": {
-          "name": "Al Sheikh Stores",
-          "first_date": "2026-12-10",
-          "first_egp": 46000,
-          "last_date": "2026-12-30",
-          "last_egp": 49000,
-          "min_egp": 46000,
-          "max_egp": 51000
         }
       },
       "started_date": "2026-12-02",
@@ -328,15 +328,6 @@
         }
       ],
       "by_store": {
-        "breakers": {
-          "name": "Breakers' Store",
-          "first_date": "2026-12-29",
-          "first_egp": 3920,
-          "last_date": "2026-12-30",
-          "last_egp": 3920,
-          "min_egp": 3920,
-          "max_egp": 3920
-        },
         "shikogamestore": {
           "name": "Shiko Game Store",
           "first_date": "2026-12-29",
@@ -345,6 +336,15 @@
           "last_egp": 5000,
           "min_egp": 5000,
           "max_egp": 5000
+        },
+        "breakers": {
+          "name": "Breakers' Store",
+          "first_date": "2026-12-29",
+          "first_egp": 3920,
+          "last_date": "2026-12-30",
+          "last_egp": 3920,
+          "min_egp": 3920,
+          "max_egp": 3920
         },
         "c4storeeg": {
           "name": "C4 Store",

@@ -1,49 +1,8 @@
 {
-  "updated_at": "2026-12-30T03:58:24Z",
+  "updated_at": "2026-12-30T04:28:13Z",
   "missions": {
-    "gta6": {
-      "last_checked_utc": "2026-12-30T01:58:28Z",
-      "source": "cloud",
-      "best_price_egp": 3100,
-      "best_store": "C4 Store",
-      "best_url": "https://c4storeeg.com/product/playstation/playstation-games/grand-theft-auto-vi-gta-6-ps/",
-      "in_stock_count": 6,
-      "summary": "Ultimate: C4 Store 3,100 EGP | Standard: C4 Store 2,400 EGP",
-      "top_listings": [
-        {
-          "store_name": "C4 Store",
-          "title": "Ultimate / Primary 5",
-          "price_egp": 3100,
-          "url": "https://c4storeeg.com/product/playstation/playstation-games/grand-theft-auto-vi-gta-6-ps/"
-        },
-        {
-          "store_name": "Breakers' Store",
-          "title": "Primary - Ultimate",
-          "price_egp": 3920,
-          "url": "https://breakers-store.site/games/grand-theft-auto-vi"
-        },
-        {
-          "store_name": "Shiko Game Store",
-          "title": "primary-ps5",
-          "price_egp": 5000,
-          "url": "https://shikogamestore.com/grand-theft-auto-vi-ultimate-edition/"
-        },
-        {
-          "store_name": "C4 Store",
-          "title": "Standard / Primary 5",
-          "price_egp": 2400,
-          "url": "https://c4storeeg.com/product/playstation/playstation-games/grand-theft-auto-vi-gta-6-ps/"
-        },
-        {
-          "store_name": "Shiko Game Store",
-          "title": "primary-ps5",
-          "price_egp": 2500,
-          "url": "https://shikogamestore.com/grand-theft-auto-vi-gta-6/"
-        }
-      ]
-    },
     "ps5": {
-      "last_checked_utc": "2026-12-30T03:51:31Z",
+      "last_checked_utc": "2026-12-30T04:21:22Z",
       "source": "cloud",
       "best_price_egp": 49000,
       "best_store": "Al Sheikh Stores",
@@ -103,6 +62,47 @@
           "title": "Lexar NM790 GEN 4.0 NVMe 1TB - WITH HEATSINK (R 7400 / W 6500)",
           "price_egp": 9500,
           "url": "https://maximumhardware.store/lexar-nm790-gen-4-0-nvme-1tb-with-heatsink-r-7400-w-6500?search=NM790"
+        }
+      ]
+    },
+    "gta6": {
+      "last_checked_utc": "2026-12-30T01:58:28Z",
+      "source": "cloud",
+      "best_price_egp": 3100,
+      "best_store": "C4 Store",
+      "best_url": "https://c4storeeg.com/product/playstation/playstation-games/grand-theft-auto-vi-gta-6-ps/",
+      "in_stock_count": 6,
+      "summary": "Ultimate: C4 Store 3,100 EGP | Standard: C4 Store 2,400 EGP",
+      "top_listings": [
+        {
+          "store_name": "C4 Store",
+          "title": "Ultimate / Primary 5",
+          "price_egp": 3100,
+          "url": "https://c4storeeg.com/product/playstation/playstation-games/grand-theft-auto-vi-gta-6-ps/"
+        },
+        {
+          "store_name": "Breakers' Store",
+          "title": "Primary - Ultimate",
+          "price_egp": 3920,
+          "url": "https://breakers-store.site/games/grand-theft-auto-vi"
+        },
+        {
+          "store_name": "Shiko Game Store",
+          "title": "primary-ps5",
+          "price_egp": 5000,
+          "url": "https://shikogamestore.com/grand-theft-auto-vi-ultimate-edition/"
+        },
+        {
+          "store_name": "C4 Store",
+          "title": "Standard / Primary 5",
+          "price_egp": 2400,
+          "url": "https://c4storeeg.com/product/playstation/playstation-games/grand-theft-auto-vi-gta-6-ps/"
+        },
+        {
+          "store_name": "Shiko Game Store",
+          "title": "primary-ps5",
+          "price_egp": 2500,
+          "url": "https://shikogamestore.com/grand-theft-auto-vi-gta-6/"
         }
       ]
     }
