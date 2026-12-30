@@ -1,4 +1,5 @@
 {
   "enable_nbe_monitoring": true,
-  "enable_qnb_monitoring": false
+  "enable_qnb_monitoring": false,
+  "digital_only_focus": true
 }

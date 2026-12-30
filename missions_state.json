@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30T09:53:56Z",
+  "updated_at": "2026-12-30T09:56:41Z",
   "missions": {
     "ps5": {
       "last_checked_utc": "2026-12-30T09:47:55Z",
@@ -7,9 +7,9 @@
       "best_price_egp": 49000,
       "best_store": "Al Sheikh Stores",
       "best_url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
-      "in_stock_count": 10,
+      "in_stock_count": 6,
       "active_nbe_offers": 1,
-      "summary": "Best in stock: Al Sheikh Stores — 49,000 EGP (1 NBE offer(s) active)",
+      "summary": "Best Digital 825GB in stock: Al Sheikh Stores — 49,000 EGP (1 NBE offer(s) active)",
       "top_listings": [
         {
           "store_key": "al_sheikh",
@@ -33,18 +33,18 @@
           "url": "https://shamystores.com/products/ps5-slim-digital-825gb"
         },
         {
-          "store_key": "raneen",
-          "store_name": "Raneen",
-          "title": "slim_disc_1tb",
-          "price_egp": 54014,
-          "url": "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white"
-        },
-        {
           "store_key": "games2egypt",
           "store_name": "Games2Egypt",
           "title": "slim_digital_825gb",
           "price_egp": 54899,
           "url": "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty"
+        },
+        {
+          "store_key": "2b_egypt",
+          "store_name": "2B Egypt",
+          "title": "slim_digital_825gb",
+          "price_egp": 56999,
+          "url": "https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html"
         }
       ]
     },

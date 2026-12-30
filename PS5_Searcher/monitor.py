@@ -77,6 +77,18 @@ def is_qnb_enabled() -> bool:
         return True
 
 
+def is_digital_only_focus() -> bool:
+    """Return True when monitor_config.json enables digital_only_focus (newer PS5 Slim Digital 825GB only)."""
+    if not CONFIG_FILE.exists():
+        return False
+    try:
+        with CONFIG_FILE.open("r", encoding="utf-8-sig") as fh:
+            cfg = json.load(fh)
+        return bool(cfg.get("digital_only_focus")) if isinstance(cfg, dict) else False
+    except Exception:
+        return False
+
+
 HEARTBEAT_MAX_AGE = timedelta(minutes=70)
 HEALTH_GAP_MAX = timedelta(hours=2)
 MAX_MONTHLY_EGP = 3000.0
@@ -216,6 +228,7 @@ TARGET_STORES = {
         "direct_url": "https://www.dubaiphone.net/en/shop/sony-playstation-5-slim-standard-edition-1tb-with-wireless-controller-(ibs)",
         "search_url": "https://www.dubaiphone.net/en/shop?search=playstation+5",
         "search_urls": [
+            "https://www.dubaiphone.net/en/shop?search=playstation+5+slim+digital",
             "https://www.dubaiphone.net/en/shop?search=playstation+5",
             "https://www.dubaiphone.net/en/shop?search=ps5",
         ],
@@ -233,8 +246,10 @@ TARGET_STORES = {
     "2b_egypt": {
         "name": "2B Egypt",
         "direct_url": "https://2b.com.eg/en/sony-playstation-5-standard-slim.html",
+        "direct_digital_url": "https://2b.com.eg/en/sony-playstation-5-slim-digital-edition-825gb-1-year-warranty.html",
         "search_url": "https://2b.com.eg/en/catalogsearch/result/?q=playstation+5+slim",
         "search_urls": [
+            "https://2b.com.eg/en/catalogsearch/result/?q=playstation+5+slim+digital",
             "https://2b.com.eg/en/gaming/playstation.html",
             "https://2b.com.eg/en/catalogsearch/result/?q=playstation+5+slim",
         ],
@@ -245,6 +260,7 @@ TARGET_STORES = {
         "direct_url": "https://dream2000.com/en/products/sony-playstation-5-slim-edition-console-1tb-hard-disk-cd-version",
         "search_url": "https://dream2000.com/en/search?q=playstation+5",
         "search_urls": [
+            "https://dream2000.com/en/search?q=playstation+5+slim+digital",
             "https://dream2000.com/en/collections/playstation-5",
             "https://dream2000.com/en/search?q=playstation+5",
         ],
@@ -266,6 +282,7 @@ TARGET_STORES = {
         "direct_url": None,
         "search_url": "https://www.rayashop.com/en/game-consoles",
         "search_urls": [
+            "https://www.rayashop.com/en/catalogsearch/result/?q=playstation+5+slim+digital",
             "https://www.rayashop.com/en/game-consoles",
         ],
         "slow_site": False,
@@ -325,6 +342,7 @@ TARGET_STORES = {
         "direct_url": "https://elghazawy.com/en/product/38074270287171/Sony+Playstation+5+PS5+Slim+%2C+1TB+SSD+Storage+%2C+4K+120Hz+TVs+%2C+8K+TVs+%2C+%28+International+Warranty%29+%2C+White+%2C+CFI-2000+A01",
         "search_url": "https://elghazawy.com/en/search?keyword=PlayStation+5+Slim",
         "search_urls": [
+            "https://elghazawy.com/en/search?keyword=PlayStation+5+Slim+Digital",
             "https://elghazawy.com/en/sub-category/playstation",
             "https://elghazawy.com/en/search?keyword=PlayStation+5+Slim",
         ],
@@ -335,6 +353,7 @@ TARGET_STORES = {
         "direct_url": "https://www.raneen.com/en/sony-playstation-5-slim-disc-edition-console-with-controller-1tb-ssd-uae-version-cfi-2000-white",
         "search_url": "https://www.raneen.com/en/catalogsearch/result/?q=playstation+5+slim",
         "search_urls": [
+            "https://www.raneen.com/en/catalogsearch/result/?q=playstation+5+slim+digital",
             "https://www.raneen.com/en/catalogsearch/result/?q=playstation+5+slim",
         ],
         "slow_site": False,
@@ -344,6 +363,7 @@ TARGET_STORES = {
         "direct_url": None,
         "search_url": "https://miamicenters.com/product-category/gameconsoles/playstation/",
         "search_urls": [
+            "https://miamicenters.com/?s=playstation+5+digital&post_type=product",
             "https://miamicenters.com/product-category/gameconsoles/playstation/",
             "https://miamicenters.com/?s=playstation+5&post_type=product",
         ],
@@ -354,6 +374,7 @@ TARGET_STORES = {
         "direct_url": None,
         "search_url": "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim",
         "search_urls": [
+            "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim%20digital",
             "https://www.carrefouregypt.com/mafegy/en/v4/search?keyword=playstation%205%20slim",
         ],
         "slow_site": False,
@@ -382,6 +403,7 @@ TARGET_STORES = {
         "direct_url": "https://egypt.sharafdg.com/product/sony-playstation-5-slim-console-blu-ray-edition-1tp-white/",
         "search_url": "https://egypt.sharafdg.com/?q=playstation%205&post_type=product",
         "search_urls": [
+            "https://egypt.sharafdg.com/?q=playstation%205%20digital&post_type=product",
             "https://egypt.sharafdg.com/?q=playstation%205&post_type=product",
         ],
         "slow_site": False,
@@ -392,6 +414,7 @@ TARGET_STORES = {
         "direct_digital_url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
         "search_url": "https://alsheikhstores.com/search?q=playstation+5",
         "search_urls": [
+            "https://alsheikhstores.com/search?q=playstation+5+digital",
             "https://alsheikhstores.com/search?q=playstation+5",
         ],
         "slow_site": False,
@@ -410,6 +433,7 @@ TARGET_STORES = {
         "direct_url": None,
         "search_url": "https://cairocart.com/en/catalogsearch/result/?q=playstation+5",
         "search_urls": [
+            "https://cairocart.com/en/catalogsearch/result/?q=playstation+5+digital",
             "https://cairocart.com/en/catalogsearch/result/?q=playstation+5",
         ],
         "slow_site": False,
@@ -419,6 +443,7 @@ TARGET_STORES = {
         "direct_url": "https://ehabcenter.com/ar/product/%D8%B3%D9%88%D9%86%D9%8A-%D8%A8%D9%84%D8%A7%D9%8A%D8%B3%D8%AA%D9%8A%D8%B4%D9%86-5-%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-%D8%B3%D9%84%D9%8A%D9%85-%D9%85%D8%B9-%D8%B6%D9%85%D8%A7%D9%86-12-%D8%B4%D9%87%D8%B1-i/",
         "search_url": "https://ehabcenter.com/?s=playstation+5&post_type=product",
         "search_urls": [
+            "https://ehabcenter.com/?s=playstation+5+digital&post_type=product",
             "https://ehabcenter.com/?s=playstation+5&post_type=product",
         ],
         "slow_site": False,
@@ -427,9 +452,9 @@ TARGET_STORES = {
         "name": "Shamy Stores",
         "direct_url": "https://shamystores.com/products/ps5-slim-disc-matte-1y-warranty",
         "direct_digital_url": "https://shamystores.com/products/ps5-slim-digital-825gb",
-        "search_url": "https://shamystores.com/search/suggest.json?q=playstation+5+slim&resources[type]=product&resources[limit]=10",
+        "search_url": "https://shamystores.com/search/suggest.json?q=playstation+5&resources[type]=product&resources[limit]=10",
         "search_urls": [
-            "https://shamystores.com/search/suggest.json?q=playstation+5+slim&resources[type]=product&resources[limit]=10",
+            "https://shamystores.com/search/suggest.json?q=playstation+5&resources[type]=product&resources[limit]=10",
         ],
         "shopify_suggest_only": True,
         "slow_site": False,
@@ -449,9 +474,9 @@ TARGET_STORES = {
         "name": "XPRS",
         "direct_url": "https://myxprs.com/products/sony-ps5-slim-standard-edition-1-year-warranty",
         "direct_digital_url": "https://myxprs.com/products/sony-playstation-5-slim-digital-edition-1year-warranty",
-        "search_url": "https://myxprs.com/search/suggest.json?q=ps5+slim&resources[type]=product&resources[limit]=10",
+        "search_url": "https://myxprs.com/search/suggest.json?q=playstation+5&resources[type]=product&resources[limit]=10",
         "search_urls": [
-            "https://myxprs.com/search/suggest.json?q=ps5+slim&resources[type]=product&resources[limit]=10",
+            "https://myxprs.com/search/suggest.json?q=playstation+5&resources[type]=product&resources[limit]=10",
         ],
         "shopify_suggest_only": True,
         "slow_site": False,
@@ -459,10 +484,10 @@ TARGET_STORES = {
     "kimo_store": {
         "name": "Kimo Store",
         "direct_url": "https://kimostore.net/products/sony-playstation-5-console-cfi-2116-slim-edition-1tb-ssd-6-months",
-        "direct_digital_url": "https://kimostore.net/products/sony-playstation-5-console-cfi-2116-slim-edition-1tb-ssd-6-months",
-        "search_url": "https://kimostore.net/search/suggest.json?q=ps5+slim&resources[type]=product&resources[limit]=10",
+        "direct_digital_url": None,
+        "search_url": "https://kimostore.net/search/suggest.json?q=playstation+5&resources[type]=product&resources[limit]=10",
         "search_urls": [
-            "https://kimostore.net/search/suggest.json?q=ps5+slim&resources[type]=product&resources[limit]=10",
+            "https://kimostore.net/search/suggest.json?q=playstation+5&resources[type]=product&resources[limit]=10",
         ],
         "shopify_suggest_only": True,
         "slow_site": False,
@@ -915,6 +940,10 @@ STORE_NBE_OFFER_PAGES = {
         "name": "Dream 2000",
         "url": "https://dream2000.com/en/pages/new-installment-design",
     },
+    "xprs": {
+        "name": "XPRS",
+        "url": "https://myxprs.com/",
+    },
 }
 
 NBE_MERCHANT_NAMES = dict(QNB_DISPLAY_ORDER)
@@ -1233,6 +1262,7 @@ def load_state() -> dict[str, Any]:
                 "nbe_dec_2026_non_qualifying": [],
                 "nbe_news_alerts": [],
                 "nbe_page_hashes": {},
+                "nbe_offer_daily_pings": {},
                 "extra_egypt_promos": [],
             },
             "seen_stock": {},
@@ -1264,6 +1294,7 @@ def load_state() -> dict[str, Any]:
     data["seen_offers"].setdefault("nbe_dec_2026_non_qualifying", [])
     data["seen_offers"].setdefault("nbe_news_alerts", [])
     data["seen_offers"].setdefault("nbe_page_hashes", {})
+    data["seen_offers"].setdefault("nbe_offer_daily_pings", {})
     data["seen_offers"].setdefault("extra_egypt_promos", [])
     data.setdefault("seen_stock", {})
     return data
@@ -5347,8 +5378,12 @@ def resolve_nbe_merchant_key(raw_name: str) -> str | None:
         return "cairo_cart"
     if "ehab center" in norm and "ehab group" not in norm:
         return "ehab_center"
-    if re.search(r"\bxprs\b", norm) or "myxprs" in norm:
+    if re.search(r"\bxprs\b", norm) or "myxprs" in norm or "tradeline" in norm:
         return "xprs"
+    if "shamy" in norm:
+        return "shamy_stores"
+    if "taha" in norm:
+        return "taha_game_shop"
     if "kimo store" in norm or "kimostore" in norm:
         return "kimo_store"
     return None
@@ -5699,6 +5734,48 @@ def check_store_nbe_pages(
 _EMPTY_SHA256 = "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
 
 
+OOS_NBE_OFFER_MAX_PER_DAY = 3
+OOS_NBE_OFFER_MIN_GAP_HOURS = 5.0
+
+
+def should_send_oos_nbe_offer_alert(
+    seen_offers: dict[str, Any],
+    offer_key: str,
+    now_utc: datetime,
+    today_cairo: str,
+    max_per_day: int = OOS_NBE_OFFER_MAX_PER_DAY,
+    min_gap_hours: float = OOS_NBE_OFFER_MIN_GAP_HOURS,
+) -> tuple[bool, int]:
+    """Allow at most max_per_day reminders (spaced >= min_gap_hours apart) for an active NBE offer with no stock."""
+    pings_raw = seen_offers.get("nbe_offer_daily_pings")
+    pings: dict[str, dict[str, Any]] = {}
+    if isinstance(pings_raw, dict):
+        for k, v in pings_raw.items():
+            if isinstance(v, dict) and v.get("date") == today_cairo:
+                pings[str(k)] = {"date": today_cairo, "count": int(v.get("count") or 0), "last_ts": str(v.get("last_ts") or "")}
+    seen_offers["nbe_offer_daily_pings"] = pings
+
+    rec = pings.get(offer_key)
+    cur_count = int(rec["count"]) if rec else 0
+    if cur_count >= max_per_day:
+        return False, cur_count
+    if rec and rec.get("last_ts"):
+        try:
+            last_dt = datetime.fromisoformat(rec["last_ts"].replace("Z", "+00:00"))
+            if last_dt.tzinfo is None:
+                last_dt = last_dt.replace(tzinfo=timezone.utc)
+            now_cmp = now_utc if now_utc.tzinfo is not None else now_utc.replace(tzinfo=timezone.utc)
+            elapsed_hours = (now_cmp.astimezone(timezone.utc) - last_dt.astimezone(timezone.utc)).total_seconds() / 3600.0
+            if elapsed_hours < min_gap_hours:
+                return False, cur_count
+        except Exception:
+            pass
+    new_count = cur_count + 1
+    now_iso = (now_utc if now_utc.tzinfo is not None else now_utc.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    pings[offer_key] = {"date": today_cairo, "count": new_count, "last_ts": now_iso}
+    return True, new_count
+
+
 def detect_nbe_page_changes(
     prev_seen_offers: dict[str, Any],
     curr_page_hashes: dict[str, str],
@@ -5883,6 +5960,7 @@ def is_valid_ps5_slim_disc_1tb(
         "refurbished",
         "pre-owned",
         "used",
+        "outlet",
         "open box",
         "open sealed",
         "open-sealed",
@@ -5989,6 +6067,7 @@ def is_valid_ps5_slim_digital_825gb(
         "refurbished",
         "pre-owned",
         "used",
+        "outlet",
         "open box",
         "open sealed",
         "open-sealed",
@@ -6031,6 +6110,8 @@ def is_valid_ps5_slim_digital_825gb(
         or ("ps4" in lower and not has_ps5)
     )
     if is_verified_direct:
+        return has_ps5 and has_slim and has_digital and not has_rejected
+    if store_key and store_key in TARGET_STORES:
         return has_ps5 and has_slim and has_digital and not has_rejected
     return has_ps5 and has_slim and has_digital and has_825gb and not has_rejected
 
@@ -6596,6 +6677,7 @@ def _score_search_candidate(combined_text: str, url: str) -> tuple[bool, int]:
         "refurbished",
         "pre-owned",
         "used",
+        "outlet",
         "open box",
         "open sealed",
         "open-sealed",
@@ -8325,13 +8407,14 @@ def main() -> int:
         prev_nbe_nq = set(
             prune_expired_offer_strings(state["seen_offers"].get("nbe_dec_2026_non_qualifying"), today_cairo)
         )
-        if nbe_data.get("nbe_fetched_any") or store_nbe.get("nbe_fetched_any"):
+        if nbe_data.get("nbe_fetched_any") and bool(nbe_data.get("page_hashes")):
             kept_nbe_dec: set[str] = set()
             kept_nbe_nq: set[str] = set()
         else:
             kept_nbe_dec = set(prev_nbe_dec)
             kept_nbe_nq = set(prev_nbe_nq)
 
+        digital_only_focus = is_digital_only_focus()
         for offer in nbe_data["qualifying"]:
             exp = offer["expiry"]
             tens = [t for t in offer["tenures"] if t in (12, 18, 24)]
@@ -8340,22 +8423,45 @@ def main() -> int:
             offer_key = f"{offer['merchant_key']}:{exp}:{','.join(map(str, tens))}"
             kept_nbe_dec.add(offer_key)
             nbe_active_by_store[offer["merchant_key"]] = offer
-            if offer_key not in prev_nbe_dec:
-                tenures_str = "/".join(f"{t}M" for t in tens)
-                alerts_to_send.append(
-                    "\n".join(
-                        [
-                            "<b>NEW NBE DEC 2026 TRIPLE ZERO OFFER</b>",
-                            f"<b>Store:</b> {html.escape(offer['merchant_name'])}",
-                            f"<b>Tenure:</b> {tenures_str} (0% Interest, 0% Admin Fee, 0% Down)",
-                            f"<b>Expiry:</b> {exp}",
-                            f"<b>Activation:</b> {html.escape(offer['activation'])}",
-                            f"<b>Offer URL:</b> {offer['url']}",
-                        ]
+            store_obj = stores.get(offer["merchant_key"]) or {}
+            store_has_target_stock = bool(
+                store_obj.get("valid_model")
+                and store_obj.get("in_stock")
+                and (
+                    not digital_only_focus
+                    or is_digital_edition(store_obj.get("edition"))
+                    or any(
+                        isinstance((store_obj.get("models") or {}).get(dk), dict)
+                        and (store_obj.get("models") or {}).get(dk, {}).get("in_stock")
+                        for dk in ("slim_digital_825gb", "slim_digital_825gb_2c")
                     )
                 )
-                alert_summaries.append(f"New Dec 2026 NBE offer at {offer['merchant_name']} ({tenures_str})")
-                real_deal_alerted = True
+            )
+            if not store_has_target_stock:
+                allow_ping, ping_num = should_send_oos_nbe_offer_alert(
+                    state["seen_offers"], offer_key, now, today_cairo
+                )
+                if allow_ping:
+                    tenures_str = "/".join(f"{t}M" for t in tens)
+                    note_line = (
+                        f"(Update {ping_num}/{OOS_NBE_OFFER_MAX_PER_DAY} today — no target stock right now; I'll alert & ring you immediately when stock appears.)"
+                    )
+                    alerts_to_send.append(
+                        "\n".join(
+                            [
+                                "<b>NBE TRIPLE ZERO OFFER UPDATE</b>",
+                                f"<b>Store:</b> {html.escape(offer['merchant_name'])}",
+                                f"<b>Tenure:</b> {tenures_str} (0% Interest, 0% Admin Fee, 0% Down)",
+                                f"<b>Expiry:</b> {exp}",
+                                f"<b>Activation:</b> {html.escape(offer['activation'])}",
+                                f"<b>Offer URL:</b> {offer['url']}",
+                                f"<i>{html.escape(note_line)}</i>",
+                            ]
+                        )
+                    )
+                    alert_summaries.append(
+                        f"NBE offer at {offer['merchant_name']} ({tenures_str}, no stock yet — update {ping_num}/{OOS_NBE_OFFER_MAX_PER_DAY})"
+                    )
 
         for offer in nbe_data["non_qualifying"]:
             if offer["merchant_key"] in nbe_active_by_store:
@@ -8408,6 +8514,7 @@ def main() -> int:
                 fee_offers_by_store.setdefault(q_nq_o["merchant_key"], []).append({**q_nq_o, "bank": "QNB"})
     seen_fee_alert_keys = set(state["seen_offers"].get("fee_offer_alerted_keys") or [])
     best_digital_price = get_best_eligible_digital_price(stores) if (nbe_enabled and not qnb_enabled) else None
+    digital_only_focus = is_digital_only_focus()
 
     for store_key, st in stores.items():
         prev_entry = state["seen_stock"].get(store_key, {})
@@ -8418,49 +8525,75 @@ def main() -> int:
         last_drop_alerted = prev_entry.get("last_price_drop_alerted_egp")
         channel = st.get("stock_channel") or "Online / Alexandria Delivery"
 
+        st_alert = st
+        skip_non_digital_alerts = False
+        if digital_only_focus and st.get("valid_model") and not is_digital_edition(st.get("edition")):
+            models_map = st.get("models") if isinstance(st.get("models"), dict) else {}
+            dig_match = None
+            for dk in ("slim_digital_825gb", "slim_digital_825gb_2c"):
+                cand = models_map.get(dk)
+                if isinstance(cand, dict) and cand.get("in_stock") and cand.get("price_egp") is not None:
+                    dig_match = (dk, cand)
+                    break
+            if dig_match is not None:
+                dk, cand = dig_match
+                st_alert = {
+                    **st,
+                    "edition": dk,
+                    "model": cand.get("model") or st.get("model"),
+                    "price_egp": cand.get("price_egp"),
+                    "url": cand.get("url") or st.get("url"),
+                    "stock_channel": cand.get("stock_channel") or channel,
+                }
+                channel = st_alert["stock_channel"]
+            else:
+                skip_non_digital_alerts = True
+
         nbe_offer = nbe_active_by_store.get(store_key) if nbe_enabled else None
         nbe_qualifying = None
         if (
             nbe_enabled
-            and st["valid_model"]
-            and st["in_stock"]
+            and not skip_non_digital_alerts
+            and st_alert["valid_model"]
+            and st_alert["in_stock"]
             and nbe_offer
-            and is_nbe_split_eligible_store(store_key, st["price_egp"])
+            and is_nbe_split_eligible_store(store_key, st_alert["price_egp"])
             and is_offer_accessible_in_alexandria(store_key, str(nbe_offer.get("channel") or ""))
         ):
-            nbe_qualifying = choose_nbe_split_tenure(st["price_egp"], nbe_offer["tenures"])
+            nbe_qualifying = choose_nbe_split_tenure(st_alert["price_egp"], nbe_offer["tenures"])
 
         offer = active_by_store.get(store_key)
         qualifying = None
         if (
-            st["valid_model"]
-            and st["in_stock"]
+            not skip_non_digital_alerts
+            and st_alert["valid_model"]
+            and st_alert["in_stock"]
             and offer
             and is_offer_accessible_in_alexandria(store_key, str(offer.get("channel") or ""))
         ):
-            qualifying = choose_qualifying_tenure(st["price_egp"], offer["tenures"])
+            qualifying = choose_qualifying_tenure(st_alert["price_egp"], offer["tenures"])
 
         if nbe_qualifying is not None:
             nbe_tenure, nbe_monthly, nbe_cash_down = nbe_qualifying
-            nbe_financed = min(round(st["price_egp"]), int(NBE_CREDIT_LIMIT_EGP))
-            ed_key_cur = st.get("edition") or ""
-            ed_label = EDITION_LABELS.get(ed_key_cur, "Slim Disc 1TB")
+            nbe_financed = min(round(st_alert["price_egp"]), int(NBE_CREDIT_LIMIT_EGP))
+            ed_key_cur = st_alert.get("edition") or ""
+            ed_label = EDITION_LABELS.get(ed_key_cur, "Slim Digital 825GB")
             ed_upper = ed_label.upper()
             disc_tag_line = []
             if ed_key_cur == "slim_digital_825gb_2c":
-                if is_bundle_steal(st.get("price_egp"), best_digital_price, is_disc=False):
+                if is_bundle_steal(st_alert.get("price_egp"), best_digital_price, is_disc=False):
                     disc_tag_line = ["<b>Focus Note:</b> 🔥 2-CONTROLLER STEAL (great value for 2 players!)"]
             elif ed_key_cur == "slim_disc_1tb":
-                if is_disc_steal(st.get("price_egp"), best_digital_price):
+                if is_disc_steal(st_alert.get("price_egp"), best_digital_price):
                     disc_tag_line = ["<b>Focus Note:</b> 🔥 DISC STEAL (within 2,000 EGP of Digital price!)"]
                 else:
                     disc_tag_line = ["<b>Focus Note:</b> Secondary Disc option (Digital 825GB is primary focus)"]
             elif ed_key_cur == "slim_disc_1tb_2c":
-                if is_bundle_steal(st.get("price_egp"), best_digital_price, is_disc=True):
+                if is_bundle_steal(st_alert.get("price_egp"), best_digital_price, is_disc=True):
                     disc_tag_line = ["<b>Focus Note:</b> 🔥 DISC + 2-CONTROLLER STEAL!"]
                 else:
                     disc_tag_line = ["<b>Focus Note:</b> Secondary Disc + 2 Controllers option"]
-            nbe_alert_key = f"nbe:{store_key}:{int(st['price_egp'])}:{nbe_tenure}"
+            nbe_alert_key = f"nbe:{store_key}:{int(st_alert['price_egp'])}:{nbe_tenure}"
             if nbe_alert_key != nbe_last_alerted_key:
                 nbe_last_alerted_key = nbe_alert_key
                 nbe_chan = str(nbe_offer.get("channel") or "")
@@ -8478,16 +8611,16 @@ def main() -> int:
                     [
                         f"<b>PS5 {html.escape(ed_upper)} IN STOCK + NBE TRIPLE ZERO</b>",
                         *disc_tag_line,
-                        f"<b>Store:</b> {html.escape(st['store_name'])}",
+                        f"<b>Store:</b> {html.escape(st_alert['store_name'])}",
                         f"<b>Availability:</b> {html.escape(channel)}",
-                        f"<b>Model:</b> {html.escape(st['model'])}",
-                        f"<b>Total Price:</b> {st['price_egp']:,.0f} EGP",
+                        f"<b>Model:</b> {html.escape(st_alert['model'])}",
+                        f"<b>Total Price:</b> {st_alert['price_egp']:,.0f} EGP",
                         f"<b>Cash Down Payment (In-Store):</b> {nbe_cash_down:,} EGP",
                         f"<b>On NBE Card:</b> {nbe_financed:,} EGP (fits {int(NBE_CREDIT_LIMIT_EGP):,} EGP limit, 0 upfront fee)",
                         f"<b>NBE Tenure:</b> {nbe_tenure} months (0% Interest, 0% Admin Fee)",
                         f"<b>Monthly Payment:</b> {round(nbe_monthly):,} EGP/month total (~{round(round(nbe_monthly) / 2.0):,} EGP each)",
                         f"<b>Offer Expiry:</b> {nbe_offer['expiry']} ({html.escape(nbe_offer['activation'])})",
-                        f"<b>Product URL:</b> {st['url']}",
+                        f"<b>Product URL:</b> {st_alert['url']}",
                         f"<b>NBE Offer URL:</b> {nbe_offer['url']}",
                         "",
                         "<b>Quick Buy Checklist:</b>",
@@ -8500,21 +8633,21 @@ def main() -> int:
                 photo_alerts_to_send.append(
                     {
                         "store_key": store_key,
-                        "store_name": st["store_name"],
-                        "url": st.get("url") or "",
+                        "store_name": st_alert["store_name"],
+                        "url": st_alert.get("url") or "",
                         "caption": nbe_caption,
                     }
                 )
                 alert_summaries.append(
-                    f"{st['store_name']} (NBE Option 1) in stock: {nbe_cash_down:,} cash + {nbe_monthly:,.0f}/mo x {nbe_tenure}M"
+                    f"{st_alert['store_name']} (NBE Option 1) in stock: {nbe_cash_down:,} cash + {nbe_monthly:,.0f}/mo x {nbe_tenure}M"
                 )
                 perfect_deal_call_items.append(
-                    f"{st['store_name']} at {int(st['price_egp'])} pounds, {nbe_cash_down} cash down, NBE {nbe_tenure} months zero fees, {round(nbe_monthly)} pounds per month"
+                    f"{st_alert['store_name']} at {int(st_alert['price_egp'])} pounds, {nbe_cash_down} cash down, NBE {nbe_tenure} months zero fees, {round(nbe_monthly)} pounds per month"
                 )
                 if not perfect_deal_call_store:
-                    perfect_deal_call_store = st["store_name"]
+                    perfect_deal_call_store = st_alert["store_name"]
                 if not perfect_deal_caller_id:
-                    perfect_deal_caller_id = format_sip_deal_caller_id(st["store_name"], st["price_egp"], "NBE", nbe_tenure)
+                    perfect_deal_caller_id = format_sip_deal_caller_id(st_alert["store_name"], st_alert["price_egp"], "NBE", nbe_tenure)
                 real_deal_alerted = True
 
         if qualifying is not None and qnb_enabled:
@@ -8634,35 +8767,41 @@ def main() -> int:
         if (
             qualifying is None
             and nbe_qualifying is None
-            and st["valid_model"]
-            and st["in_stock"]
-            and st["price_egp"] is not None
-            and st["price_egp"] < EARLY_STOCK_MAX_EGP
+            and not skip_non_digital_alerts
+            and st_alert["valid_model"]
+            and st_alert["in_stock"]
+            and st_alert["price_egp"] is not None
+            and st_alert["price_egp"] < EARLY_STOCK_MAX_EGP
             and is_offer_accessible_in_alexandria(store_key, "online")
             and (
                 not (nbe_enabled and not qnb_enabled)
                 or (
                     is_nbe_partner_store(store_key)
-                    and classify_nbe_buy_direction(store_key, st["price_egp"]) is not None
+                    and classify_nbe_buy_direction(store_key, st_alert["price_egp"]) is not None
                     and (
-                        is_digital_edition(st.get("edition"))
-                        or (st.get("edition") == "slim_disc_1tb" and is_disc_steal(st.get("price_egp"), best_digital_price))
-                        or (st.get("edition") == "slim_disc_1tb_2c" and is_bundle_steal(st.get("price_egp"), best_digital_price, is_disc=True))
+                        is_digital_edition(st_alert.get("edition"))
+                        or (
+                            not digital_only_focus
+                            and (
+                                (st_alert.get("edition") == "slim_disc_1tb" and is_disc_steal(st_alert.get("price_egp"), best_digital_price))
+                                or (st_alert.get("edition") == "slim_disc_1tb_2c" and is_bundle_steal(st_alert.get("price_egp"), best_digital_price, is_disc=True))
+                            )
+                        )
                     )
                 )
             )
         ):
-            early_key = f"{store_key}:{int(st['price_egp'])}"
+            early_key = f"{store_key}:{int(st_alert['price_egp'])}"
             if early_key != early_alerted_key:
                 early_alerted_key = early_key
-                est_18 = st["price_egp"] / 18.0
-                est_24 = st["price_egp"] / 24.0
+                est_18 = st_alert["price_egp"] / 18.0
+                est_24 = st_alert["price_egp"] / 24.0
                 bank_tag = (
                     "NBE"
                     if (nbe_enabled and not qnb_enabled)
                     else ("QNB/NBE" if nbe_enabled else "QNB")
                 )
-                early_ed = st.get("edition") or ""
+                early_ed = st_alert.get("edition") or ""
                 early_hdr = (
                     f"<b>EARLY DISC STEAL HEADS-UP (Pending {bank_tag} 18/24M Offer)</b>"
                     if (nbe_enabled and not qnb_enabled and early_ed in ("slim_disc_1tb", "slim_disc_1tb_2c"))
@@ -8676,23 +8815,24 @@ def main() -> int:
                     "\n".join(
                         [
                             early_hdr,
-                            f"<b>Store:</b> {html.escape(st['store_name'])}",
+                            f"<b>Store:</b> {html.escape(st_alert['store_name'])}",
                             f"<b>Availability:</b> {html.escape(channel)}",
-                            f"<b>Model:</b> {html.escape(st['model'])}",
-                            f"<b>Price:</b> {st['price_egp']:,.0f} EGP (under 54,000 EGP)",
+                            f"<b>Model:</b> {html.escape(st_alert['model'])}",
+                            f"<b>Price:</b> {st_alert['price_egp']:,.0f} EGP (under 54,000 EGP)",
                             f"<b>If {bank_tag} adds 18M/24M:</b> {est_18:,.0f} EGP/mo (18M) or {est_24:,.0f} EGP/mo (24M)",
-                            f"<b>Product URL:</b> {st['url']}",
+                            f"<b>Product URL:</b> {st_alert['url']}",
                         ]
                     )
                 )
                 alert_summaries.append(
-                    f"Early stock at {st['store_name']} ({st['price_egp']:,.0f} EGP, waiting for {bank_tag} 18/24M)"
+                    f"Early stock at {st_alert['store_name']} ({st_alert['price_egp']:,.0f} EGP, waiting for {bank_tag} 18/24M)"
                 )
 
-        current_price = st["price_egp"]
+        current_price = st_alert["price_egp"]
         if (
-            st["valid_model"]
-            and st["in_stock"]
+            not skip_non_digital_alerts
+            and st_alert["valid_model"]
+            and st_alert["in_stock"]
             and current_price is not None
             and current_price >= 30000
         ):
@@ -8706,24 +8846,24 @@ def main() -> int:
                 drop_caption = "\n".join(
                     [
                         f"<b>BIG PRICE DROP ALERT (-{savings:,.0f} EGP)</b>",
-                        f"<b>Store:</b> {html.escape(st['store_name'])}",
+                        f"<b>Store:</b> {html.escape(st_alert['store_name'])}",
                         f"<b>Availability:</b> {html.escape(channel)}",
-                        f"<b>Model:</b> {html.escape(st['model'])}",
+                        f"<b>Model:</b> {html.escape(st_alert['model'])}",
                         f"<b>Previous Lowest:</b> {float(prev_lowest):,.0f} EGP",
                         f"<b>New Price:</b> {current_price:,.0f} EGP",
-                        f"<b>Product URL:</b> {st['url']}",
+                        f"<b>Product URL:</b> {st_alert['url']}",
                     ]
                 )
                 photo_alerts_to_send.append(
                     {
                         "store_key": store_key,
-                        "store_name": st["store_name"],
-                        "url": st.get("url") or "",
+                        "store_name": st_alert["store_name"],
+                        "url": st_alert.get("url") or "",
                         "caption": drop_caption,
                     }
                 )
                 alert_summaries.append(
-                    f"Price drop at {st['store_name']}: {current_price:,.0f} EGP (-{savings:,.0f} EGP)"
+                    f"Price drop at {st_alert['store_name']}: {current_price:,.0f} EGP (-{savings:,.0f} EGP)"
                 )
             new_lowest = min(float(prev_lowest), float(current_price)) if prev_lowest is not None else float(current_price)
         else:

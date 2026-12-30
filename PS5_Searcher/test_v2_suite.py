@@ -2034,7 +2034,41 @@ def main() -> None:
     for tok49 in ('"xprs"', '"shamy"', '"12"', "now_cairo.day >= 25"):
         assert tok49 in nbe_news_src, f"Missing {tok49!r} in check_nbe_news_announcements"
     print("[PASS] Case 49: Dynamic January 2027 NBE expiry & news rollover")
-    print("ALL 49 V4.8 VERIFICATION CASES PASSED.")
+
+    # Case 50: Out-of-stock NBE offer spam cap (max 3/day, >=5h gap) & pure digital-only focus + store expansion
+    seen_50: dict = {}
+    t_0900 = datetime(2026, 12, 30, 7, 0, 0, tzinfo=timezone.utc)   # 09:00 Cairo
+    t_1000 = datetime(2026, 12, 30, 8, 0, 0, tzinfo=timezone.utc)   # 10:00 Cairo (1h gap)
+    t_1405 = datetime(2026, 12, 30, 12, 5, 0, tzinfo=timezone.utc)  # 14:05 Cairo (5h+ gap)
+    t_1910 = datetime(2026, 12, 30, 17, 10, 0, tzinfo=timezone.utc) # 19:10 Cairo (5h+ gap)
+    t_2355 = datetime(2026, 12, 30, 21, 55, 0, tzinfo=timezone.utc) # 23:55 Cairo (cap=3)
+    t_next = datetime(2026, 12, 31, 7, 0, 0, tzinfo=timezone.utc)   # next day reset
+    k50 = "dubai_phone:2026-12-31:12"
+    assert monitor.should_send_oos_nbe_offer_alert(seen_50, k50, t_0900, "2026-12-30") == (True, 1)
+    assert monitor.should_send_oos_nbe_offer_alert(seen_50, k50, t_1000, "2026-12-30") == (False, 1)
+    assert monitor.should_send_oos_nbe_offer_alert(seen_50, k50, t_1405, "2026-12-30") == (True, 2)
+    assert monitor.should_send_oos_nbe_offer_alert(seen_50, k50, t_1910, "2026-12-30") == (True, 3)
+    assert monitor.should_send_oos_nbe_offer_alert(seen_50, k50, t_2355, "2026-12-30") == (False, 3)
+    assert monitor.should_send_oos_nbe_offer_alert(seen_50, k50, t_next, "2026-12-31") == (True, 1)
+
+    assert monitor.is_valid_ps5_slim_digital_825gb(
+        "Sony PlayStation 5 Slim Digital Edition - 2 Year Warranty", store_key="xprs"
+    ) is True
+    assert monitor.is_valid_ps5_slim_digital_825gb(
+        "Outlet PlayStation 5 Slim Digital 825GB", store_key="shamy_stores"
+    ) is False
+    assert monitor.is_valid_ps5_slim_digital_825gb(
+        "PlayStation 5 Slim Digital Edition 1TB", store_key="xprs"
+    ) is False
+    assert monitor.is_valid_ps5_slim_digital_825gb(
+        "PlayStation 5 Console 825GB Digital Edition", store_key="xprs"
+    ) is False
+    assert monitor.is_digital_only_focus() is True
+    assert "direct_digital_url" in monitor.TARGET_STORES["2b_egypt"]
+    assert monitor.resolve_nbe_merchant_key("Tradeline") == "xprs"
+    assert monitor.resolve_nbe_merchant_key("Shamy Stores") == "shamy_stores"
+    print("[PASS] Case 50: 3/day OOS NBE offer cap, pure digital-only focus & expanded store checks")
+    print("ALL 50 V4.8 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

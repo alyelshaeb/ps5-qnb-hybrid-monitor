@@ -1070,15 +1070,37 @@ def remove_mission(mission_id: str, path: Path | None = None, sync_remote: bool 
 
 def build_ps5_snapshot_from_state(state_dict: dict[str, Any], source: str = "laptop") -> dict[str, Any]:
     seen_stock = state_dict.get("seen_stock") if isinstance(state_dict.get("seen_stock"), dict) else {}
+    cfg_data = _read_json_safe(SEARCHER_DIR / "monitor_config.json")
+    digital_only = bool(cfg_data.get("digital_only_focus", False))
+    digital_eds = ("slim_digital_825gb", "slim_digital_825gb_2c")
     ineligible = {"el_hoda_tel"}
     listings: list[dict[str, Any]] = []
     for store_key, entry in seen_stock.items():
-        if store_key in ineligible:
+        if store_key in ineligible or not isinstance(entry, dict) or not entry.get("in_stock"):
             continue
-        if not isinstance(entry, dict) or not entry.get("in_stock") or entry.get("price_egp") is None:
-            continue
+        chosen_price: Any = None
+        chosen_ed = str(entry.get("edition") or "")
+        chosen_url = str(entry.get("url") or "")
+        if digital_only:
+            models_map = entry.get("models") if isinstance(entry.get("models"), dict) else {}
+            if chosen_ed in digital_eds and entry.get("price_egp") is not None:
+                chosen_price = entry.get("price_egp")
+            else:
+                for dk in digital_eds:
+                    cand = models_map.get(dk)
+                    if isinstance(cand, dict) and cand.get("in_stock") and cand.get("price_egp") is not None:
+                        chosen_price = cand.get("price_egp")
+                        chosen_ed = dk
+                        chosen_url = str(cand.get("url") or chosen_url)
+                        break
+            if chosen_price is None:
+                continue
+        else:
+            chosen_price = entry.get("price_egp")
+            if chosen_price is None:
+                continue
         try:
-            price = round(float(entry["price_egp"]))
+            price = round(float(chosen_price))
         except Exception:
             continue
         if price < 30000:
@@ -1086,19 +1108,20 @@ def build_ps5_snapshot_from_state(state_dict: dict[str, Any], source: str = "lap
         listings.append({
             "store_key": store_key,
             "store_name": store_display_name(store_key),
-            "title": str(entry.get("edition") or "PS5 Slim"),
+            "title": chosen_ed or "PS5 Slim Digital 825GB",
             "price_egp": price,
-            "url": str(entry.get("url") or ""),
+            "url": chosen_url,
         })
     listings.sort(key=lambda x: x["price_egp"])
     best = listings[0] if listings else None
 
     nbe_offers = (state_dict.get("seen_offers") or {}).get("nbe_dec_2026_18_24m") or []
     active_nbe_count = len(nbe_offers) if isinstance(nbe_offers, list) else 0
+    label_prefix = "Best Digital 825GB in stock" if digital_only else "Best in stock"
     summary = (
-        f"Best in stock: {best['store_name']} — {best['price_egp']:,} EGP"
+        f"{label_prefix}: {best['store_name']} — {best['price_egp']:,} EGP"
         if best
-        else "No verified PS5 Slim in stock right now"
+        else ("No verified PS5 Slim Digital 825GB in stock right now" if digital_only else "No verified PS5 Slim in stock right now")
     )
     if active_nbe_count > 0:
         summary += f" ({active_nbe_count} NBE offer(s) active)"
