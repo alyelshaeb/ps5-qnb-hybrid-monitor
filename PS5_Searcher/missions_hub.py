@@ -1332,7 +1332,7 @@ def _search_shopify_store(store_key: str, store_name: str, base_url: str, query:
     url = f"{base_url.rstrip('/')}/search/suggest.json?q={quote_plus(query)}&resources[type]=product&resources[limit]=10"
     results: list[dict[str, Any]] = []
     try:
-        resp = requests.get(url, headers=HEADERS, timeout=15)
+        resp = requests.get(url, headers=HEADERS, timeout=(8, 25))
         if not resp.ok:
             return results
         products = ((resp.json() or {}).get("resources") or {}).get("results", {}).get("products") or []
@@ -1359,7 +1359,7 @@ def _search_wc_store(store_key: str, store_name: str, base_url: str, query: str)
     url = f"{base_url.rstrip('/')}/wp-json/wc/store/v1/products?{urlencode({'search': query, 'per_page': 10})}"
     results: list[dict[str, Any]] = []
     try:
-        resp = requests.get(url, headers=HEADERS, timeout=15)
+        resp = requests.get(url, headers=HEADERS, timeout=(8, 25))
         if not resp.ok:
             return results
         items = resp.json()
@@ -1391,7 +1391,7 @@ def _search_opencart_store(store_key: str, store_name: str, base_url: str, query
     url = f"{base_url.rstrip('/')}/index.php?route=product/search&search={quote_plus(query)}"
     results: list[dict[str, Any]] = []
     try:
-        resp = requests.get(url, headers=HEADERS, timeout=15)
+        resp = requests.get(url, headers=HEADERS, timeout=(8, 25))
         if not resp.ok:
             return results
         soup = BeautifulSoup(resp.text, "html.parser")
@@ -1421,7 +1421,7 @@ def _search_opencart_store(store_key: str, store_name: str, base_url: str, query
 def _fetch_custom_url(url: str) -> list[dict[str, Any]]:
     results: list[dict[str, Any]] = []
     try:
-        resp = requests.get(url, headers=HEADERS, timeout=15)
+        resp = requests.get(url, headers=HEADERS, timeout=(8, 25))
         if not resp.ok:
             return results
         soup = BeautifulSoup(resp.text, "html.parser")
@@ -1532,7 +1532,7 @@ def parse_magento_cards(html_text: str, store_key: str, store_name: str, base_ur
 def _search_magento_store(store_key: str, store_name: str, base_url: str, query: str) -> list[dict[str, Any]]:
     url = f"{base_url.rstrip('/')}/en/catalogsearch/result/?q={quote_plus(query)}"
     try:
-        resp = requests.get(url, headers=HEADERS, timeout=15)
+        resp = requests.get(url, headers=HEADERS, timeout=(8, 25))
         return parse_magento_cards(resp.text, store_key, store_name, base_url) if resp.ok else []
     except Exception:
         return []
@@ -1572,7 +1572,7 @@ def parse_dubaiphone_cards(html_text: str, base_url: str = "https://www.dubaipho
 def _search_dubaiphone_store(query: str) -> list[dict[str, Any]]:
     url = f"https://www.dubaiphone.net/en/search?q={quote_plus(query)}"
     try:
-        resp = requests.get(url, headers=HEADERS, timeout=15)
+        resp = requests.get(url, headers=HEADERS, timeout=(8, 25))
         return parse_dubaiphone_cards(resp.text) if resp.ok else []
     except Exception:
         return []
@@ -1582,7 +1582,7 @@ def _search_amazon_eg(query: str) -> list[dict[str, Any]]:
     url = f"https://www.amazon.eg/s?k={quote_plus(query)}&language=en"
     results: list[dict[str, Any]] = []
     try:
-        resp = requests.get(url, headers=HEADERS, timeout=15)
+        resp = requests.get(url, headers=HEADERS, timeout=(8, 25))
         if not resp.ok:
             return results
         soup = BeautifulSoup(resp.text, "html.parser")

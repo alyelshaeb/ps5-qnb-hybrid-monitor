@@ -2751,7 +2751,7 @@ function parseXprsEasyPayHtml(htmlText) {
     const liMatches = nbeCardHtml.match(/<li[^>]*class=["'][^"']*xeo-plan[^"']*["'][^>]*>[\s\S]*?<\/li>/gi) || [nbeCardHtml];
     for (const liHtml of liMatches) {
       const rowText = stripHtmlCompact(liHtml);
-      const moMatch = rowText.match(/\b(\d{1,2})\s*(?:mo|months?|أشهر|شهر)\b/i);
+      const moMatch = rowText.match(/(?:^|[^0-9])(\d{1,2})\s*(?:mo|months?|أشهر|شهر)(?![a-z\u0600-\u06ff])/i);
       if (!moMatch) continue;
       const months = Number(moMatch[1]);
       if (!Number.isFinite(months) || months <= 0 || months > 60) continue;
@@ -2762,7 +2762,7 @@ function parseXprsEasyPayHtml(htmlText) {
       const isZeroFee =
         feePct === 0 &&
         !hasInterest &&
-        /(?:0%\s*(?:admin(?:istrative)?\s*)?fees?|0%-0%-0%|no\s*fee|بدون\s*مصاريف)/i.test(rowText);
+        /(?:0%\s*(?:admin(?:istrative)?\s*)?fees?|0%-0%-0%|no\s*fee|بدون\s*مصاريف|0%\s*مصاريف)/i.test(rowText);
       plans.push({ months, feePct, isZeroFee, text: rowText.slice(0, 140) });
       if (months >= 12 && isZeroFee) {
         zeroFee12PlusSet.add(months);
@@ -2968,7 +2968,7 @@ export default {
       return Response.json({
         ok: true,
         service: "ps5-qnb-monitor-worker",
-        version: "v3.4",
+        version: "v3.5",
         focus: "unified-shopping-missions+xprs-5m-sniper",
       });
     }

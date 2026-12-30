@@ -5740,7 +5740,7 @@ def parse_xprs_easypay_nbe(soup: BeautifulSoup | None, url: str) -> dict[str, An
         fee_pct = float(m_fee.group(1)) if m_fee else 0.0
         has_interest = bool(re.search(r"\bwith\s+interest\b|بفوائد", row_txt, re.IGNORECASE))
         has_zero_fee = bool(
-            re.search(r"0%\s*(?:admin(?:istrative)?\s*)?fees?|0%-0%-0%|no\s*fee|بدون\s*مصاريف", row_txt, re.IGNORECASE)
+            re.search(r"0%\s*(?:admin(?:istrative)?\s*)?fees?|0%-0%-0%|no\s*fee|بدون\s*مصاريف|0%\s*مصاريف", row_txt, re.IGNORECASE)
         )
         if months in (12, 18, 24) and fee_pct == 0.0 and not has_interest and has_zero_fee:
             qual_tenures.append(months)
