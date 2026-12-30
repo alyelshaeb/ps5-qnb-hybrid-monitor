@@ -2430,6 +2430,21 @@ async function handleWhatsAppMessage(env, rawText, ctx = null, replyToText = "")
     return;
   }
 
+  if (cmd === "xprs" || cmd === "/xprs" || cmd === "check xprs") {
+    const snap = await fetchXprsLiveSnapshot();
+    if (!snap.ok) {
+      await sendWhatsAppText(env, "I couldn't reach XPRS's bank offers page right now — please try again in a minute.");
+      return;
+    }
+    if (env.POWER_KV) {
+      try {
+        await env.POWER_KV.put(XPRS_SNIPER_KV_KEY, JSON.stringify(snap));
+      } catch {}
+    }
+    await sendWhatsAppText(env, formatXprsStatusWhatsApp(snap));
+    return;
+  }
+
   if (cmd === "history" || cmd === "/history" || cmd === "trends" || cmd === "price history") {
     const [listObj, histObj] = await Promise.all([getShoppingList(env), getPriceHistory(env)]);
     await sendWhatsAppText(env, formatPriceHistoryWhatsApp(listObj, histObj, null));
@@ -2665,6 +2680,218 @@ async function handleWhatsAppMessage(env, rawText, ctx = null, replyToText = "")
   await handleWhatsAppAiChat(env, text, ctx, replyToText);
 }
 
+const XPRS_SNIPER_KV_KEY = "xprs_nbe_sniper:v1";
+const XPRS_EASYPAY_URL = "https://myxprs.com/pages/easypayoffers";
+const XPRS_PS5_1YR_JS = "https://myxprs.com/products/sony-playstation-5-slim-digital-edition-1year-warranty.js";
+const XPRS_PS5_2YR_JS = "https://myxprs.com/products/sony-playstation-5-slim-digital-edition-2-year-warranty.js";
+
+function stripHtmlCompact(htmlStr) {
+  return String(htmlStr || "")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<span[^>]*class=["'][^"']*\bar\b[^"']*["'][^>]*>[\s\S]*?<\/span>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&ndash;/g, "–")
+    .replace(/&mdash;/g, "—")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function parseXprsEasyPayHtml(htmlText) {
+  const raw = String(htmlText || "");
+  if (!raw) {
+    return {
+      ok: false,
+      validity: "",
+      nbeCardText: "",
+      nbeMonths: [],
+      has12Plus: false,
+      hasZeroFee12Plus: false,
+      heroText: "",
+    };
+  }
+  const cleanAll = stripHtmlCompact(raw);
+  const validMatch =
+    cleanAll.match(/Valid\s+\d{1,2}\s*[–\-]\s*\d{1,2}\s+[A-Za-z]+\s*20\d{2}/i) ||
+    cleanAll.match(/January\s+2027|December\s+2026/i);
+  const validity = validMatch ? validMatch[0].trim() : "";
+
+  const heroMatch = raw.match(/<div[^>]*class=["'][^"']*xeo-hl[^"']*["'][^>]*>[\s\S]*?<\/div>\s*<\/div>/i);
+  const heroText = heroMatch ? stripHtmlCompact(heroMatch[0]).slice(0, 200) : "";
+
+  let nbeCardText = "";
+  const cards = raw.match(/<article[^>]*class=["'][^"']*xeo-card[^"']*["'][^>]*>[\s\S]*?<\/article>/gi) || [];
+  for (const card of cards) {
+    if (/alt=["']NBE["']|NBE_logo|NBE_f3d7/i.test(card)) {
+      nbeCardText = stripHtmlCompact(card).slice(0, 320);
+      break;
+    }
+  }
+  const nbeMonthsSet = new Set();
+  for (const m of nbeCardText.matchAll(/\b(\d{1,2})\s*(?:mo|months?|أشهر|شهر)\b/gi)) {
+    const val = Number(m[1]);
+    if (Number.isFinite(val) && val > 0 && val <= 60) {
+      nbeMonthsSet.add(val);
+    }
+  }
+  const nbeMonths = Array.from(nbeMonthsSet).sort((a, b) => a - b);
+  const has12Plus = nbeMonths.some((m) => m >= 12);
+  const hasZeroFee12Plus =
+    has12Plus && /(?:0%\s*(?:admin\s*)?fees?|0%-0%-0%|no\s*fee)/i.test(nbeCardText);
+
+  return {
+    ok: Boolean(nbeCardText || validity),
+    validity,
+    nbeCardText,
+    nbeMonths,
+    has12Plus,
+    hasZeroFee12Plus,
+    heroText,
+  };
+}
+
+async function fetchXprsProductJs(url, hdrs) {
+  try {
+    const resp = await fetch(url, { headers: hdrs });
+    if (!resp.ok) return { available: null, priceEgp: null };
+    const j = await resp.json();
+    const rawP = Number(j?.price);
+    const priceEgp = Number.isFinite(rawP) && rawP > 0 ? Math.round(rawP >= 100000 ? rawP / 100 : rawP) : null;
+    return { available: Boolean(j?.available), priceEgp };
+  } catch {
+    return { available: null, priceEgp: null };
+  }
+}
+
+async function fetchXprsLiveSnapshot() {
+  const hdrs = {
+    "User-Agent":
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Cache-Control": "no-cache",
+  };
+  let htmlText = "";
+  try {
+    const r = await fetch(XPRS_EASYPAY_URL, { headers: hdrs });
+    if (r.ok) {
+      htmlText = await r.text();
+    }
+  } catch {}
+  const parsed = parseXprsEasyPayHtml(htmlText);
+  const [p1, p2] = await Promise.all([
+    fetchXprsProductJs(XPRS_PS5_1YR_JS, hdrs),
+    fetchXprsProductJs(XPRS_PS5_2YR_JS, hdrs),
+  ]);
+  return {
+    ok: parsed.ok,
+    checkedUtc: new Date().toISOString(),
+    validity: parsed.validity,
+    nbeCardText: parsed.nbeCardText,
+    nbeMonths: parsed.nbeMonths,
+    has12Plus: parsed.has12Plus,
+    hasZeroFee12Plus: parsed.hasZeroFee12Plus,
+    heroText: parsed.heroText,
+    ps5_1yr: p1,
+    ps5_2yr: p2,
+  };
+}
+
+function formatXprsStatusWhatsApp(snap) {
+  const badge = snap.has12Plus
+    ? "🚨 *12+ MONTHS DETECTED!*"
+    : "⏳ Still showing 6 months — checking automatically every 5 minutes";
+  const fmtProd = (label, p) => {
+    if (!p || p.priceEgp == null) return `• ${label}: unavailable right now`;
+    return `• ${label}: *${p.priceEgp.toLocaleString("en-US")} EGP* (${p.available ? "In stock" : "Out of stock"})`;
+  };
+  return [
+    "*XPRS Live Bank Offer Check*",
+    badge,
+    "",
+    `Offer dates: *${snap.validity || "Unknown"}*`,
+    `National Bank of Egypt: ${snap.nbeCardText || "Not listed"}`,
+    "",
+    "*PS5 Slim Digital Stock:*",
+    fmtProd("1-Year Warranty", snap.ps5_1yr),
+    fmtProd("2-Year Warranty", snap.ps5_2yr),
+    "",
+    XPRS_EASYPAY_URL,
+  ].join("\n");
+}
+
+async function runXprsNbeSniper(env, { notifyOnChange = true } = {}) {
+  const snap = await fetchXprsLiveSnapshot();
+  if (!snap.ok) {
+    console.log(JSON.stringify({ event: "xprs_sniper_fetch_skip" }));
+    return { ok: false, changed: false, jackpot: false, snap };
+  }
+  let prev = null;
+  if (env.POWER_KV) {
+    try {
+      prev = await env.POWER_KV.get(XPRS_SNIPER_KV_KEY, "json");
+    } catch {}
+    try {
+      await env.POWER_KV.put(XPRS_SNIPER_KV_KEY, JSON.stringify(snap));
+    } catch {}
+  }
+  if (!prev) {
+    console.log(JSON.stringify({ event: "xprs_sniper_seeded", validity: snap.validity, nbeMonths: snap.nbeMonths }));
+    return { ok: true, seeded: true, changed: false, jackpot: false, snap };
+  }
+
+  const jackpot = Boolean(snap.has12Plus && !prev.has12Plus);
+  const pageChanged = Boolean(
+    (snap.validity && snap.validity !== prev.validity) ||
+      (snap.nbeCardText && snap.nbeCardText !== prev.nbeCardText)
+  );
+  const restocked1yr = Boolean(snap.ps5_1yr?.available && prev.ps5_1yr?.available === false);
+
+  if (notifyOnChange) {
+    if (jackpot) {
+      const msg = [
+        "🚨 *XPRS 12-MONTH BANK OFFER JUST WENT LIVE!*",
+        "",
+        `Offer dates: *${snap.validity || "Updated"}*`,
+        `National Bank of Egypt: *${snap.nbeCardText}*`,
+        "",
+        `• PS5 Digital 1-Year: ${snap.ps5_1yr?.priceEgp ? `${snap.ps5_1yr.priceEgp.toLocaleString("en-US")} EGP (${snap.ps5_1yr.available ? "In stock" : "Out of stock"})` : "Check page"}`,
+        `• PS5 Digital 2-Year: ${snap.ps5_2yr?.priceEgp ? `${snap.ps5_2yr.priceEgp.toLocaleString("en-US")} EGP (${snap.ps5_2yr.available ? "In stock" : "Out of stock"})` : "Check page"}`,
+        "",
+        "Call XPRS / Taher right now before he even checks his inbox!",
+        XPRS_EASYPAY_URL,
+      ].join("\n");
+      await Promise.all([
+        sendWhatsAppText(env, msg),
+        sendTelegram(env, `<b>🚨 XPRS 12-MONTH BANK OFFER JUST WENT LIVE!</b>\n${escapeHtml(snap.nbeCardText)}\n${XPRS_EASYPAY_URL}`).catch(() => {}),
+        dispatchGitHubWorkflow(env, { talkCall: true }).catch(() => {}),
+      ]);
+    } else if (pageChanged) {
+      const msg = [
+        "👀 *XPRS JUST UPDATED THEIR BANK OFFERS PAGE!*",
+        "",
+        `• Dates: ${prev.validity || "?"} → *${snap.validity || "?"}*`,
+        `• Before: ${prev.nbeCardText || "none"}`,
+        `• Now: *${snap.nbeCardText || "none"}*`,
+        "",
+        XPRS_EASYPAY_URL,
+      ].join("\n");
+      await sendWhatsAppText(env, msg);
+    } else if (restocked1yr) {
+      const priceTxt = snap.ps5_1yr?.priceEgp ? `${snap.ps5_1yr.priceEgp.toLocaleString("en-US")} EGP` : "check price";
+      await sendWhatsAppText(
+        env,
+        `📦 *XPRS PS5 Slim Digital (1-Year Warranty) JUST RESTOCKED!*\nPrice: *${priceTxt}*\n${XPRS_EASYPAY_URL}`
+      );
+    }
+  }
+
+  return { ok: true, seeded: false, changed: pageChanged || restocked1yr, jackpot, snap };
+}
+
 function evaluateStaleWatchdog(state, nowMs = Date.now()) {
   const iso = state?.last_run_timestamp;
   const lastMs = iso ? Date.parse(iso) : NaN;
@@ -2703,9 +2930,19 @@ export default {
       return Response.json({
         ok: true,
         service: "ps5-qnb-monitor-worker",
-        version: "v3.2",
-        focus: "unified-shopping-missions",
+        version: "v3.3",
+        focus: "unified-shopping-missions+xprs-5m-sniper",
       });
+    }
+
+    if (request.method === "GET" && url.pathname === "/xprs-sniper") {
+      const providedToken = url.searchParams.get("token") || request.headers.get("X-Jarvis-Token") || "";
+      const validS = await timingSafeSecretMatch(providedToken, env.CALL_TRIGGER_TOKEN || "");
+      if (!validS) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const res = await runXprsNbeSniper(env, { notifyOnChange: url.searchParams.get("notify") === "1" });
+      return Response.json(res, { status: res.ok ? 200 : 502, headers: { "Cache-Control": "no-store" } });
     }
 
     if (request.method === "POST" && url.pathname === "/wa-alert-log") {
@@ -3160,11 +3397,14 @@ export default {
   },
 
   async scheduled(controller, env, ctx) {
+    const schedDate = new Date(controller.scheduledTime || Date.now());
+    const schedMin = schedDate.getUTCMinutes();
     console.log(
       JSON.stringify({
         event: "cron_fired",
         cron: controller.cron,
         scheduledTime: controller.scheduledTime,
+        schedMin,
       })
     );
     try {
@@ -3174,33 +3414,53 @@ export default {
         return;
       }
     } catch {}
-    const res = await dispatchGitHubWorkflow(env, { force: false, notifyStatus: false });
-    if (!res.ok) {
-      console.log(JSON.stringify({ event: "cron_dispatch_failed", status: res.status }));
-      await sendTelegram(
-        env,
-        `<b>PS5 Watcher Health Alert</b>\nThe 30-minute online alarm clock could not start GitHub's backup check (code ${res.status}).`
-      );
-    } else {
-      console.log(JSON.stringify({ event: "cron_dispatch_ok", status: res.status }));
-    }
 
+    // Run 5-minute XPRS 12-month NBE sniper on every cron tick
     try {
-      const state = await fetchLiveState(env);
-      const watchdog = evaluateStaleWatchdog(state, Date.now());
+      const snRes = await runXprsNbeSniper(env, { notifyOnChange: true });
       console.log(
         JSON.stringify({
-          event: "watchdog_check",
-          ageMinutes: watchdog.ageMinutes,
-          isStale: watchdog.isStale,
-          shouldAlert: watchdog.shouldAlert,
+          event: "xprs_sniper_tick",
+          ok: snRes.ok,
+          changed: snRes.changed,
+          jackpot: snRes.jackpot,
+          nbeMonths: snRes.snap?.nbeMonths || [],
         })
       );
-      if (watchdog.shouldAlert && watchdog.message) {
-        await sendTelegram(env, watchdog.message);
-      }
     } catch (err) {
-      console.log(JSON.stringify({ event: "watchdog_error", error: String(err) }));
+      console.log(JSON.stringify({ event: "xprs_sniper_error", error: String(err) }));
+    }
+
+    // Keep GitHub backup & stale watchdog on the original 30-minute schedule (:20 and :50)
+    if (schedMin === 20 || schedMin === 50) {
+      const res = await dispatchGitHubWorkflow(env, { force: false, notifyStatus: false });
+      if (!res.ok) {
+        console.log(JSON.stringify({ event: "cron_dispatch_failed", status: res.status }));
+        await sendTelegram(
+          env,
+          `<b>PS5 Watcher Health Alert</b>\nThe 30-minute online alarm clock could not start GitHub's backup check (code ${res.status}).`
+        );
+      } else {
+        console.log(JSON.stringify({ event: "cron_dispatch_ok", status: res.status }));
+      }
+
+      try {
+        const state = await fetchLiveState(env);
+        const watchdog = evaluateStaleWatchdog(state, Date.now());
+        console.log(
+          JSON.stringify({
+            event: "watchdog_check",
+            ageMinutes: watchdog.ageMinutes,
+            isStale: watchdog.isStale,
+            shouldAlert: watchdog.shouldAlert,
+          })
+        );
+        if (watchdog.shouldAlert && watchdog.message) {
+          await sendTelegram(env, watchdog.message);
+        }
+      } catch (err) {
+        console.log(JSON.stringify({ event: "watchdog_error", error: String(err) }));
+      }
     }
   },
 };

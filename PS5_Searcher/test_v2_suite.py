@@ -868,7 +868,7 @@ def main() -> None:
     assert "--morning-briefing" in py_src and "check_store_live" in py_src and "mute_alerts_today" in py_src
     assert "check_store_live" in cs_src and "mute_alerts_today" in cs_src
     assert "morning_briefing" in wf_src and "--morning-briefing" in wf_src
-    assert '"/morning-briefing"' in wk_src and ('"v2.15"' in wk_src or '"v2.16"' in wk_src or '"v3.0"' in wk_src or '"v3.1"' in wk_src or '"v3.2"' in wk_src)
+    assert '"/morning-briefing"' in wk_src and ('"v2.15"' in wk_src or '"v2.16"' in wk_src or '"v3.0"' in wk_src or '"v3.1"' in wk_src or '"v3.2"' in wk_src or '"v3.3"' in wk_src)
     print("[PASS] Case 26: Wake-up morning briefing workflow, live store/mute tools & Worker route")
 
     # 27. V2.16 Anti-Interrupt VAD, Follow-Up Memory, Live Bank Check & Sports+Web Topic Dossier
@@ -1971,7 +1971,7 @@ def main() -> None:
         "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     ):
         assert token in wk_47, f"Missing {token!r} in worker.js"
-    for cfg_token in ("POWER_KV", '"AI"', "20,50 * * * *"):
+    for cfg_token in ("POWER_KV", '"AI"', "*/5 * * * *"):
         assert cfg_token in wr_47, f"Missing {cfg_token!r} in wrangler.jsonc"
     print("[PASS] Case 47: Two-way WhatsApp webhook, commands & AI chat wiring")
 
@@ -2068,7 +2068,20 @@ def main() -> None:
     assert monitor.resolve_nbe_merchant_key("Tradeline") == "xprs"
     assert monitor.resolve_nbe_merchant_key("Shamy Stores") == "shamy_stores"
     print("[PASS] Case 50: 3/day OOS NBE offer cap, pure digital-only focus & expanded store checks")
-    print("ALL 50 V4.8 VERIFICATION CASES PASSED.")
+
+    # Case 51: 5-minute XPRS 12-month NBE sniper on Cloudflare Worker & monitor.py EasyPay URL
+    for tok51 in (
+        "runXprsNbeSniper",
+        "XPRS_EASYPAY_URL",
+        "myxprs.com/pages/easypayoffers",
+        "xprs_nbe_sniper:v1",
+        "/xprs-sniper",
+        "schedMin === 20 || schedMin === 50",
+    ):
+        assert tok51 in wk_47, f"Missing {tok51!r} in worker.js"
+    assert monitor.STORE_NBE_OFFER_PAGES["xprs"]["url"] == "https://myxprs.com/pages/easypayoffers"
+    print("[PASS] Case 51: 5-minute XPRS 12-month NBE sniper wired & EasyPay URL updated")
+    print("ALL 51 V4.8 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

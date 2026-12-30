@@ -942,7 +942,7 @@ STORE_NBE_OFFER_PAGES = {
     },
     "xprs": {
         "name": "XPRS",
-        "url": "https://myxprs.com/",
+        "url": "https://myxprs.com/pages/easypayoffers",
     },
 }
 
