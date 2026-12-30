@@ -1,23 +1,6 @@
 {
-  "updated_at": "2026-12-30T02:58:43Z",
+  "updated_at": "2026-12-30T03:28:30Z",
   "missions": {
-    "ssd": {
-      "last_checked_utc": "2026-12-29T20:00:24Z",
-      "source": "laptop",
-      "best_price_egp": 9500,
-      "best_store": "Maximum Hardware",
-      "best_url": "https://maximumhardware.store/lexar-nm790-gen-4-0-nvme-1tb-with-heatsink-r-7400-w-6500?search=NM790",
-      "in_stock_count": 1,
-      "summary": "1TB: Maximum Hardware 9,500 EGP",
-      "top_listings": [
-        {
-          "store_name": "Maximum Hardware",
-          "title": "Lexar NM790 GEN 4.0 NVMe 1TB - WITH HEATSINK (R 7400 / W 6500)",
-          "price_egp": 9500,
-          "url": "https://maximumhardware.store/lexar-nm790-gen-4-0-nvme-1tb-with-heatsink-r-7400-w-6500?search=NM790"
-        }
-      ]
-    },
     "gta6": {
       "last_checked_utc": "2026-12-30T01:58:28Z",
       "source": "cloud",
@@ -59,8 +42,25 @@
         }
       ]
     },
+    "ssd": {
+      "last_checked_utc": "2026-12-29T20:00:24Z",
+      "source": "laptop",
+      "best_price_egp": 9500,
+      "best_store": "Maximum Hardware",
+      "best_url": "https://maximumhardware.store/lexar-nm790-gen-4-0-nvme-1tb-with-heatsink-r-7400-w-6500?search=NM790",
+      "in_stock_count": 1,
+      "summary": "1TB: Maximum Hardware 9,500 EGP",
+      "top_listings": [
+        {
+          "store_name": "Maximum Hardware",
+          "title": "Lexar NM790 GEN 4.0 NVMe 1TB - WITH HEATSINK (R 7400 / W 6500)",
+          "price_egp": 9500,
+          "url": "https://maximumhardware.store/lexar-nm790-gen-4-0-nvme-1tb-with-heatsink-r-7400-w-6500?search=NM790"
+        }
+      ]
+    },
     "ps5": {
-      "last_checked_utc": "2026-12-30T02:51:29Z",
+      "last_checked_utc": "2026-12-30T03:21:31Z",
       "source": "cloud",
       "best_price_egp": 49000,
       "best_store": "Al Sheikh Stores",
