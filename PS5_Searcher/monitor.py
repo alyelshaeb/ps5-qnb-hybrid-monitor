@@ -5411,8 +5411,36 @@ def parse_nbe_expiry(text: str) -> str:
         if 1 <= day_n <= 31:
             return f"{yr_n:04d}-{mo_n:02d}-{day_n:02d}"
 
-    if re.search(r"(?:until|valid)\s+(?:through\s+)?dec(?:ember)?\s+31\b", lower):
-        return "2026-12-31"
+    now_cairo = datetime.now(CAIRO_TZ).date()
+
+    def _infer_year(mo_n: int) -> int:
+        return now_cairo.year + 1 if mo_n < now_cairo.month else now_cairo.year
+
+    m_end_noyr = re.search(r"(?:until|to|valid\s+through)\s+(?:the\s+)?end\s+of\s+([a-z]+)\b", lower)
+    if m_end_noyr and m_end_noyr.group(1) in month_map:
+        mo_n = month_map[m_end_noyr.group(1)]
+        yr_n = _infer_year(mo_n)
+        day_n = calendar.monthrange(yr_n, mo_n)[1]
+        return f"{yr_n:04d}-{mo_n:02d}-{day_n:02d}"
+
+    m_mo_day_noyr = re.search(r"(?:until|to|valid\s+(?:through\s+)?)\s*([a-z]+)\s+(\d{1,2})\b", lower)
+    if m_mo_day_noyr and m_mo_day_noyr.group(1) in month_map:
+        mo_n = month_map[m_mo_day_noyr.group(1)]
+        yr_n = _infer_year(mo_n)
+        max_d = calendar.monthrange(yr_n, mo_n)[1]
+        day_n = min(int(m_mo_day_noyr.group(2)), max_d)
+        if day_n >= 1:
+            return f"{yr_n:04d}-{mo_n:02d}-{day_n:02d}"
+
+    m_day_mo_noyr = re.search(r"(?:until|to|valid\s+(?:through\s+)?)\s*(?:the\s+)?(\d{1,2})\s+([a-z]+)\b", lower)
+    if m_day_mo_noyr and m_day_mo_noyr.group(2) in month_map:
+        mo_n = month_map[m_day_mo_noyr.group(2)]
+        yr_n = _infer_year(mo_n)
+        max_d = calendar.monthrange(yr_n, mo_n)[1]
+        day_n = min(int(m_day_mo_noyr.group(1)), max_d)
+        if day_n >= 1:
+            return f"{yr_n:04d}-{mo_n:02d}-{day_n:02d}"
+
     return "unknown"
 
 
@@ -5707,15 +5735,49 @@ def detect_nbe_page_changes(
 
 
 def check_nbe_news_announcements(session: requests.Session) -> list[dict[str, str]]:
-    """Watch Google News RSS feeds for NBE Egypt December 2026 installment announcements."""
-    feeds = (
-        "https://news.google.com/rss/search?q=%22National+Bank+of+Egypt%22+OR+NBE+installment+0%25+December+2026&hl=en-EG&gl=EG&ceid=EG:en",
-        "https://news.google.com/rss/search?q=%D8%AA%D9%82%D8%B3%D9%8A%D8%B7+%22%D8%A7%D9%84%D8%A8%D9%86%D9%83+%D8%A7%D9%84%D8%A3%D9%87%D9%84%D9%8A%22+%D8%AF%D9%8A%D8%B3%D9%85%D8%A8%D8%B1+2026&hl=ar&gl=EG&ceid=EG:ar",
+    """Watch Google News RSS feeds for active & upcoming NBE Egypt installment announcements."""
+    now_cairo = datetime.now(CAIRO_TZ).date()
+    en_months = (
+        "", "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December",
     )
+    ar_months = (
+        "", "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+        "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر",
+    )
+    periods: list[tuple[int, int]] = [(now_cairo.year, now_cairo.month)]
+    if now_cairo.day >= 25:
+        next_y = now_cairo.year + 1 if now_cairo.month == 12 else now_cairo.year
+        next_m = 1 if now_cairo.month == 12 else now_cairo.month + 1
+        periods.append((next_y, next_m))
+
+    feeds: list[str] = []
+    period_tokens: set[str] = set()
+    active_years: set[str] = set()
+    for yr, mo in periods:
+        m_en = en_months[mo]
+        m_ar = ar_months[mo]
+        active_years.add(str(yr))
+        period_tokens.update({m_en.lower(), m_en[:3].lower(), m_ar})
+        q_en = urlencode({
+            "q": f'"National Bank of Egypt" OR NBE installment 0% {m_en} {yr}',
+            "hl": "en-EG",
+            "gl": "EG",
+            "ceid": "EG:en",
+        })
+        q_ar = urlencode({
+            "q": f'تقسيط "البنك الأهلي" {m_ar} {yr}',
+            "hl": "ar",
+            "gl": "EG",
+            "ceid": "EG:ar",
+        })
+        feeds.append(f"https://news.google.com/rss/search?{q_en}")
+        feeds.append(f"https://news.google.com/rss/search?{q_ar}")
+
     findings: list[dict[str, str]] = []
     seen_links: set[str] = set()
     installment_terms = ("installment", "تقسيط", "بدون فوائد", "triple zero", "ahly installments")
-    zero_or_tenure_terms = ("0%", "zero", "بدون فوائد", "بدون مصاريف", "18", "24")
+    zero_or_tenure_terms = ("0%", "zero", "بدون فوائد", "بدون مصاريف", "12", "18", "24")
     store_terms = (
         "vodafone",
         "dubai phone",
@@ -5736,6 +5798,12 @@ def check_nbe_news_announcements(session: requests.Session) -> list[dict[str, st
         "carrefour",
         "abdelaziz",
         "mobilaty",
+        "xprs",
+        "shamy",
+        "al sheikh",
+        "taha",
+        "kimo",
+        "ehab",
     )
 
     for feed_url in feeds:
@@ -5754,13 +5822,13 @@ def check_nbe_news_announcements(session: requests.Session) -> list[dict[str, st
             lower = title.lower()
             has_nbe = bool(re.search(r"\b(?:nbe|national bank of egypt)\b", lower)) or "الأهلي" in lower
             has_inst = any(t in lower for t in installment_terms)
-            has_dec = any(t in lower for t in ("december", "dec", "ديسمبر")) or (
-                "2026" in lower and has_inst
+            has_target_period = any(t in lower for t in period_tokens) or (
+                any(yr_s in lower for yr_s in active_years) and has_inst
             )
             has_zero_or_store = any(t in lower for t in zero_or_tenure_terms) or any(
                 t in lower for t in store_terms
             )
-            if has_nbe and has_dec and has_inst and has_zero_or_store and link and link not in seen_links:
+            if has_nbe and has_target_period and has_inst and has_zero_or_store and link and link not in seen_links:
                 seen_links.add(link)
                 findings.append({"title": title, "link": link, "pub_date": pub_date})
     return findings

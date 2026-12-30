@@ -2023,7 +2023,18 @@ def main() -> None:
     for tok48 in ("/wa-alert-log", "msg?.context?.id", "wa_alert:", 'url.searchParams.get("replace") === "1"'):
         assert tok48 in wk_47, f"Missing {tok48!r} in worker.js"
     print("[PASS] Case 48: Amazon Used/Resale Buy Box blocked & WhatsApp reply-context wired")
-    print("ALL 48 V4.8 VERIFICATION CASES PASSED.")
+
+    # Case 49: Dynamic January 2027 & future-month NBE expiry & news rollover
+    assert monitor.parse_nbe_expiry("Valid until end of January 2027") == "2027-01-31"
+    assert monitor.parse_nbe_expiry("Valid until January 31, 2027") == "2027-01-31"
+    assert monitor.parse_nbe_expiry("Valid until 31/01/2027") == "2027-01-31"
+    assert monitor.parse_nbe_expiry("Valid until January 31") == "2027-01-31"
+    nbe_news_src = inspect.getsource(monitor.check_nbe_news_announcements)
+    assert "December+2026" not in nbe_news_src
+    for tok49 in ('"xprs"', '"shamy"', '"12"', "now_cairo.day >= 25"):
+        assert tok49 in nbe_news_src, f"Missing {tok49!r} in check_nbe_news_announcements"
+    print("[PASS] Case 49: Dynamic January 2027 NBE expiry & news rollover")
+    print("ALL 49 V4.8 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

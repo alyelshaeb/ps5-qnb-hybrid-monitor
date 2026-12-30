@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updated_at": "2026-12-29T21:46:00Z",
-  "updated_by": "init",
+  "updated_at": "2026-12-30T08:52:00Z",
+  "updated_by": "plan_b_ready",
   "priority_rules": {
     "high": {
       "label": "High",
@@ -61,7 +61,7 @@
       ],
       "custom_urls": [],
       "blocked_domains": [],
-      "notes": "Confirmed XPRS Order #30280 for a BRAND-NEW SEALED PS5 Slim Digital 825GB at 50,675 EGP (1-yr warranty, NBE 12M 0%-0%-0%, rep Mahmoud Taher). Planned door split: 50,000 EGP NBE card + 675 EGP cash outside Thndr. Thndr Instant Cloud balance: 25,635 EGP (17.95% yearly return, covers PS5 top-ups + 8x 839 EGP bills); brother half owed: 9,737.50 EGP."
+      "notes": "XPRS Order #30280 (50,675 EGP, PS5 Slim Digital 825GB, 1-yr warranty, NBE 12M 0-0-0, rep Mahmoud Taher) is pending NBE offer confirmation before Dec 31 — DO NOT accept a 6-month downgrade. Plan B armed: (1) Wait for Jan 2027 NBE 12M/18M 0% offers (starts Jan 1-5; Dubai Phone, 2B, Raneen, B.TECH, Dream 2000, XPRS) while 25,635 EGP grows in Thndr at 17.95%/yr; (2) Backup in Alexandria: Shamy Stores 52,990 EGP ONLY if 12M NBE with ~5% fee applies to the 52,990 price; (3) Emergency no-wait: standard NBE 18M installment (20.83% fee) on Al Sheikh 49,000 or Shamy 52,990. Thndr covers PS5 top-ups + 8x 839 EGP bills (Feb-Sep 2027); brother splits PS5 half."
     },
     {
       "id": "gta6",
