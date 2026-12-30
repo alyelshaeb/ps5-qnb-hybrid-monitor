@@ -5421,6 +5421,17 @@ def parse_nbe_expiry(text: str) -> str:
         "december": 12,
     }
 
+    m_range = re.search(
+        r"(?:valid\s+)?\d{1,2}\s*[–\-]\s*(\d{1,2})\s+([a-z]+)\s*,?\s*(20\d{2})", lower
+    )
+    if m_range and m_range.group(2) in month_map:
+        mo_n = month_map[m_range.group(2)]
+        yr_n = int(m_range.group(3))
+        max_d = calendar.monthrange(yr_n, mo_n)[1]
+        day_n = min(int(m_range.group(1)), max_d)
+        if day_n >= 1:
+            return f"{yr_n:04d}-{mo_n:02d}-{day_n:02d}"
+
     m_end = re.search(r"(?:until|to)\s+(?:the\s+)?end\s+of\s+([a-z]+)\s*,?\s*(20\d{2})", lower)
     if m_end and m_end.group(1) in month_map:
         mo = month_map[m_end.group(1)]
@@ -5688,6 +5699,83 @@ def check_nbe_offers(
     }
 
 
+def parse_xprs_easypay_nbe(soup: BeautifulSoup | None, url: str) -> dict[str, Any] | None:
+    """Parse ONLY the NBE bank card (<article class='xeo-card'> with alt='NBE') on XPRS EasyPay."""
+    if soup is None:
+        return None
+    full_txt = soup.get_text(" ", strip=True)
+    expiry = parse_nbe_expiry(full_txt)
+    nbe_card = None
+    for card in soup.select("article.xeo-card"):
+        for img in card.find_all("img"):
+            blob = f"{img.get('alt') or ''} {img.get('src') or ''}".lower()
+            if re.search(r"\bnbe\b|national\s*bank|ahly|nbe_logo|nbe_f3d7|الأهلي", blob):
+                nbe_card = card
+                break
+        if nbe_card is not None:
+            break
+    if nbe_card is None:
+        return None
+
+    plan_nodes = nbe_card.select("li.xeo-plan") or [nbe_card]
+    qual_tenures: list[int] = []
+    all_tenures: list[int] = []
+    non_qual_tenures: list[int] = []
+    fee_tenures: list[int] = []
+    min_fee_rate = 0.0
+
+    for node in plan_nodes:
+        node_copy = BeautifulSoup(str(node), "html.parser")
+        for ar_span in node_copy.select("span.ar"):
+            ar_span.decompose()
+        row_txt = re.sub(r"\s+", " ", node_copy.get_text(" ", strip=True)).lower()
+        m_mo = re.search(r"\b(\d{1,2})\s*(?:mo|months?|أشهر|شهر)\b", row_txt, re.IGNORECASE)
+        if not m_mo:
+            continue
+        months = int(m_mo.group(1))
+        if months <= 0 or months > 60:
+            continue
+        all_tenures.append(months)
+        m_fee = re.search(r"([1-9]\d*(?:\.\d+)?)\s*%\s*(?:admin(?:istrative)?\s*)?fees?", row_txt, re.IGNORECASE)
+        fee_pct = float(m_fee.group(1)) if m_fee else 0.0
+        has_interest = bool(re.search(r"\bwith\s+interest\b|بفوائد", row_txt, re.IGNORECASE))
+        has_zero_fee = bool(
+            re.search(r"0%\s*(?:admin(?:istrative)?\s*)?fees?|0%-0%-0%|no\s*fee|بدون\s*مصاريف", row_txt, re.IGNORECASE)
+        )
+        if months in (12, 18, 24) and fee_pct == 0.0 and not has_interest and has_zero_fee:
+            qual_tenures.append(months)
+        elif months in (12, 18, 24, 30, 36) and fee_pct > 0.0:
+            fee_tenures.append(months)
+            rate = fee_pct / 100.0
+            if min_fee_rate == 0.0 or rate < min_fee_rate:
+                min_fee_rate = rate
+        else:
+            non_qual_tenures.append(months)
+
+    if not all_tenures:
+        return None
+    qual_sorted = sorted(set(qual_tenures))
+    return {
+        "merchant_key": "xprs",
+        "merchant_name": "XPRS",
+        "url": url,
+        "channel": "Online / Delivery to Alexandria",
+        "tenures": qual_sorted,
+        "all_tenures": sorted(set(all_tenures)),
+        "non_qualifying_tenures": sorted(set(non_qual_tenures)),
+        "has_zero_interest": True,
+        "has_zero_admin": bool(qual_sorted),
+        "has_zero_down": bool(qual_sorted),
+        "has_applied_fee": bool(fee_tenures),
+        "fee_rate": min_fee_rate,
+        "fee_tenures": sorted(set(fee_tenures)),
+        "strict_triple_zero": bool(qual_sorted),
+        "qualifies_18_24": bool(qual_sorted),
+        "expiry": expiry,
+        "activation": "XPRS EasyPay NBE Installments",
+    }
+
+
 def check_store_nbe_pages(
     session: requests.Session, browser: BrowserFetcher, now: datetime
 ) -> dict[str, Any]:
@@ -5701,14 +5789,19 @@ def check_store_nbe_pages(
 
     for store_key, cfg in STORE_NBE_OFFER_PAGES.items():
         url = cfg["url"]
-        text, _ = fetch_document(session, browser, url, http_cache=http_cache)
+        text, soup = fetch_document(session, browser, url, http_cache=http_cache)
         if not text:
             continue
         fetched_any = True
-        nbe_snippet = extract_nbe_context(text)
-        if not nbe_snippet:
-            continue
-        parsed = parse_nbe_offer_text(nbe_snippet, store_key, cfg["name"], url)
+        if store_key == "xprs":
+            parsed = parse_xprs_easypay_nbe(soup, url)
+            if parsed is None:
+                continue
+        else:
+            nbe_snippet = extract_nbe_context(text)
+            if not nbe_snippet:
+                continue
+            parsed = parse_nbe_offer_text(nbe_snippet, store_key, cfg["name"], url)
         expiry_date = None
         if parsed["expiry"] != "unknown":
             try:

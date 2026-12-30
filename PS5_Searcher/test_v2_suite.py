@@ -868,7 +868,7 @@ def main() -> None:
     assert "--morning-briefing" in py_src and "check_store_live" in py_src and "mute_alerts_today" in py_src
     assert "check_store_live" in cs_src and "mute_alerts_today" in cs_src
     assert "morning_briefing" in wf_src and "--morning-briefing" in wf_src
-    assert '"/morning-briefing"' in wk_src and ('"v2.15"' in wk_src or '"v2.16"' in wk_src or '"v3.0"' in wk_src or '"v3.1"' in wk_src or '"v3.2"' in wk_src or '"v3.3"' in wk_src)
+    assert '"/morning-briefing"' in wk_src and ('"v2.15"' in wk_src or '"v2.16"' in wk_src or '"v3.0"' in wk_src or '"v3.1"' in wk_src or '"v3.2"' in wk_src or '"v3.3"' in wk_src or '"v3.4"' in wk_src)
     print("[PASS] Case 26: Wake-up morning briefing workflow, live store/mute tools & Worker route")
 
     # 27. V2.16 Anti-Interrupt VAD, Follow-Up Memory, Live Bank Check & Sports+Web Topic Dossier
@@ -2081,7 +2081,60 @@ def main() -> None:
         assert tok51 in wk_47, f"Missing {tok51!r} in worker.js"
     assert monitor.STORE_NBE_OFFER_PAGES["xprs"]["url"] == "https://myxprs.com/pages/easypayoffers"
     print("[PASS] Case 51: 5-minute XPRS 12-month NBE sniper wired & EasyPay URL updated")
-    print("ALL 51 V4.8 VERIFICATION CASES PASSED.")
+
+    # Case 52: Isolated per-card & per-plan XPRS EasyPay parsing (blocks Forsa/Misr bleed & fee-plan false jackpots)
+    xprs_cur_html = """
+    <div>Valid 1 – 31 December 2026</div>
+    <article class="xeo-card"><img alt="Banque Misr"/>
+      <ul class="xeo-plans">
+        <li class="xeo-plan">6 mo <span class="ar">أشهر</span> 0% interest · 0% fees</li>
+        <li class="xeo-plan">18 mo <span class="ar">شهر</span> 0% interest · 16% fees</li>
+        <li class="xeo-plan">24 mo <span class="ar">شهر</span> 0% interest · 20% fees</li>
+      </ul>
+    </article>
+    <article class="xeo-card"><img alt="NBE"/>
+      <ul class="xeo-plans">
+        <li class="xeo-plan">6 mo <span class="ar">أشهر</span> 0% interest · 0% fees · 0% down</li>
+      </ul>
+    </article>
+    <article class="xeo-card"><img alt="Forsa"/>
+      <ul class="xeo-plans">
+        <li class="xeo-plan">12 mo 0% interest · 7% fees</li>
+        <li class="xeo-plan">18 mo 0% interest · 10% fees</li>
+      </ul>
+    </article>
+    """
+    p_cur = monitor.parse_xprs_easypay_nbe(BeautifulSoup(xprs_cur_html, "html.parser"), "https://myxprs.com/pages/easypayoffers")
+    assert p_cur is not None and p_cur["qualifies_18_24"] is False and p_cur["tenures"] == [] and p_cur["non_qualifying_tenures"] == [6]
+
+    xprs_trap_html = """
+    <div>Valid 1 – 31 January 2027</div>
+    <article class="xeo-card"><img alt="NBE"/>
+      <ul class="xeo-plans">
+        <li class="xeo-plan">6 mo 0% interest · 0% fees · 0% down</li>
+        <li class="xeo-plan">18 mo 0% interest · 16% fees</li>
+        <li class="xeo-plan">24 mo 0% interest · 20% fees</li>
+      </ul>
+    </article>
+    """
+    p_trap = monitor.parse_xprs_easypay_nbe(BeautifulSoup(xprs_trap_html, "html.parser"), "https://myxprs.com/pages/easypayoffers")
+    assert p_trap is not None and p_trap["qualifies_18_24"] is False and p_trap["fee_rate"] == 0.16 and 18 in p_trap["fee_tenures"]
+
+    xprs_jackpot_html = """
+    <div>Valid 1 – 31 January 2027</div>
+    <article class="xeo-card"><img alt="NBE"/>
+      <ul class="xeo-plans">
+        <li class="xeo-plan">6 mo 0% interest · 0% fees · 0% down</li>
+        <li class="xeo-plan">12 mo 0% interest · 0% fees · 0% down</li>
+      </ul>
+    </article>
+    """
+    p_win = monitor.parse_xprs_easypay_nbe(BeautifulSoup(xprs_jackpot_html, "html.parser"), "https://myxprs.com/pages/easypayoffers")
+    assert p_win is not None and p_win["qualifies_18_24"] is True and p_win["tenures"] == [12] and p_win["expiry"] == "2027-01-31"
+    for tok52 in ("zeroFee12PlusMonths", "hasZeroFee12Plus", "LIVE XPRS 5-MINUTE SNIPER:"):
+        assert tok52 in wk_47, f"Missing {tok52!r} in worker.js"
+    print("[PASS] Case 52: Isolated per-card & per-plan XPRS EasyPay parsing blocks both false alarms")
+    print("ALL 52 V4.8 VERIFICATION CASES PASSED.")
 
 
 if __name__ == "__main__":

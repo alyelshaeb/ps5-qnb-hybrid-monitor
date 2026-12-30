@@ -1987,11 +1987,12 @@ async function handleWhatsAppAiChat(env, userText, ctx = null, replyToText = "")
   } catch (err) {
     console.log(JSON.stringify({ event: "wa_ai_state_error", error: String(err) }));
   }
-  const [pwr, listObj, mState, priceHist] = await Promise.all([
+  const [pwr, listObj, mState, priceHist, xprsSnap] = await Promise.all([
     getSystemPowerState(env),
     getShoppingList(env),
     getMissionsState(env),
     getPriceHistory(env),
+    env.POWER_KV ? env.POWER_KV.get(XPRS_SNIPER_KV_KEY, "json").catch(() => null) : Promise.resolve(null),
   ]);
 
   let history = [];
@@ -2028,6 +2029,10 @@ async function handleWhatsAppAiChat(env, userText, ctx = null, replyToText = "")
     );
   }
 
+  const xprsLine = xprsSnap && xprsSnap.ok
+    ? `Dates: ${xprsSnap.validity || "Unknown"} | NBE box: ${xprsSnap.nbeCardText || "Unknown"} | 1-yr Digital (50,555): ${xprsSnap.ps5_1yr?.available ? "In stock" : "Out of stock"} | 2-yr Digital (52,555): ${xprsSnap.ps5_2yr?.available ? "In stock" : "Out of stock"}`
+    : "No snapshot yet.";
+
   const liveContext = buildWhatsAppAiContext(state, pwr, Date.now());
   const systemPrompt = [
     "You are Antigravity, Aly's personal shopping and watcher assistant replying directly on WhatsApp.",
@@ -2058,7 +2063,10 @@ async function handleWhatsAppAiChat(env, userText, ctx = null, replyToText = "")
     "Do NOT output [[ACTION:...]] when Aly is just asking a question or chatting.",
     "",
     "QUICK SHORTCUTS ALY CAN USE:",
-    "menu, list, history, priority, status, full, check, power, power on, power off, talk, testcall, reset.",
+    "menu, list, history, priority, xprs, status, full, check, power, power on, power off, talk, testcall, reset.",
+    "",
+    "LIVE XPRS 5-MINUTE SNIPER:",
+    xprsLine,
     "",
     "PRICE HISTORY & TRENDS (EXACT SAVED DATA):",
     histLines.length > 0 ? histLines.join("\n") : "- No older price history yet.",
@@ -2709,6 +2717,8 @@ function parseXprsEasyPayHtml(htmlText) {
       validity: "",
       nbeCardText: "",
       nbeMonths: [],
+      plans: [],
+      zeroFee12PlusMonths: [],
       has12Plus: false,
       hasZeroFee12Plus: false,
       heroText: "",
@@ -2723,31 +2733,55 @@ function parseXprsEasyPayHtml(htmlText) {
   const heroMatch = raw.match(/<div[^>]*class=["'][^"']*xeo-hl[^"']*["'][^>]*>[\s\S]*?<\/div>\s*<\/div>/i);
   const heroText = heroMatch ? stripHtmlCompact(heroMatch[0]).slice(0, 200) : "";
 
+  let nbeCardHtml = "";
   let nbeCardText = "";
   const cards = raw.match(/<article[^>]*class=["'][^"']*xeo-card[^"']*["'][^>]*>[\s\S]*?<\/article>/gi) || [];
   for (const card of cards) {
-    if (/alt=["']NBE["']|NBE_logo|NBE_f3d7/i.test(card)) {
+    if (/alt=["'][^"']*(?:nbe|national\s*bank|ahly|الأهلي)[^"']*["']|NBE_logo|NBE_f3d7/i.test(card)) {
+      nbeCardHtml = card;
       nbeCardText = stripHtmlCompact(card).slice(0, 320);
       break;
     }
   }
+
+  const plans = [];
   const nbeMonthsSet = new Set();
-  for (const m of nbeCardText.matchAll(/\b(\d{1,2})\s*(?:mo|months?|أشهر|شهر)\b/gi)) {
-    const val = Number(m[1]);
-    if (Number.isFinite(val) && val > 0 && val <= 60) {
-      nbeMonthsSet.add(val);
+  const zeroFee12PlusSet = new Set();
+  if (nbeCardHtml) {
+    const liMatches = nbeCardHtml.match(/<li[^>]*class=["'][^"']*xeo-plan[^"']*["'][^>]*>[\s\S]*?<\/li>/gi) || [nbeCardHtml];
+    for (const liHtml of liMatches) {
+      const rowText = stripHtmlCompact(liHtml);
+      const moMatch = rowText.match(/\b(\d{1,2})\s*(?:mo|months?|أشهر|شهر)\b/i);
+      if (!moMatch) continue;
+      const months = Number(moMatch[1]);
+      if (!Number.isFinite(months) || months <= 0 || months > 60) continue;
+      nbeMonthsSet.add(months);
+      const feeMatch = rowText.match(/([1-9]\d*(?:\.\d+)?)\s*%\s*(?:admin(?:istrative)?\s*)?fees?/i);
+      const hasInterest = /\bwith\s+interest\b|بفوائد/i.test(rowText);
+      const feePct = feeMatch ? Number(feeMatch[1]) : (hasInterest ? 99 : 0);
+      const isZeroFee =
+        feePct === 0 &&
+        !hasInterest &&
+        /(?:0%\s*(?:admin(?:istrative)?\s*)?fees?|0%-0%-0%|no\s*fee|بدون\s*مصاريف)/i.test(rowText);
+      plans.push({ months, feePct, isZeroFee, text: rowText.slice(0, 140) });
+      if (months >= 12 && isZeroFee) {
+        zeroFee12PlusSet.add(months);
+      }
     }
   }
+
   const nbeMonths = Array.from(nbeMonthsSet).sort((a, b) => a - b);
+  const zeroFee12PlusMonths = Array.from(zeroFee12PlusSet).sort((a, b) => a - b);
   const has12Plus = nbeMonths.some((m) => m >= 12);
-  const hasZeroFee12Plus =
-    has12Plus && /(?:0%\s*(?:admin\s*)?fees?|0%-0%-0%|no\s*fee)/i.test(nbeCardText);
+  const hasZeroFee12Plus = zeroFee12PlusMonths.length > 0;
 
   return {
     ok: Boolean(nbeCardText || validity),
     validity,
     nbeCardText,
     nbeMonths,
+    plans,
+    zeroFee12PlusMonths,
     has12Plus,
     hasZeroFee12Plus,
     heroText,
@@ -2792,6 +2826,8 @@ async function fetchXprsLiveSnapshot() {
     validity: parsed.validity,
     nbeCardText: parsed.nbeCardText,
     nbeMonths: parsed.nbeMonths,
+    plans: parsed.plans,
+    zeroFee12PlusMonths: parsed.zeroFee12PlusMonths,
     has12Plus: parsed.has12Plus,
     hasZeroFee12Plus: parsed.hasZeroFee12Plus,
     heroText: parsed.heroText,
@@ -2801,8 +2837,10 @@ async function fetchXprsLiveSnapshot() {
 }
 
 function formatXprsStatusWhatsApp(snap) {
-  const badge = snap.has12Plus
-    ? "🚨 *12+ MONTHS DETECTED!*"
+  const badge = snap.hasZeroFee12Plus
+    ? "🚨 *12+ MONTHS 0% DETECTED!*"
+    : snap.has12Plus
+    ? "⚠️ 12+ months listed WITH FEES — check exact details below"
     : "⏳ Still showing 6 months — checking automatically every 5 minutes";
   const fmtProd = (label, p) => {
     if (!p || p.priceEgp == null) return `• ${label}: unavailable right now`;
@@ -2843,7 +2881,7 @@ async function runXprsNbeSniper(env, { notifyOnChange = true } = {}) {
     return { ok: true, seeded: true, changed: false, jackpot: false, snap };
   }
 
-  const jackpot = Boolean(snap.has12Plus && !prev.has12Plus);
+  const jackpot = Boolean(snap.hasZeroFee12Plus && !prev.hasZeroFee12Plus);
   const pageChanged = Boolean(
     (snap.validity && snap.validity !== prev.validity) ||
       (snap.nbeCardText && snap.nbeCardText !== prev.nbeCardText)
@@ -2930,7 +2968,7 @@ export default {
       return Response.json({
         ok: true,
         service: "ps5-qnb-monitor-worker",
-        version: "v3.3",
+        version: "v3.4",
         focus: "unified-shopping-missions+xprs-5m-sniper",
       });
     }
