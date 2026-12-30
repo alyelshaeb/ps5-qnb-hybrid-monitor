@@ -1373,7 +1373,7 @@
     "raya": 0,
     "amazon_eg": 0,
     "noon_eg": 0,
-    "cairo_sales": 85,
+    "cairo_sales": 86,
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
@@ -1382,7 +1382,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 4,
+    "sharaf_dg": 5,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1392,38 +1392,36 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-30T20:51:09Z",
+  "previous_check_timestamp": "2026-12-30T21:21:21Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-30T21:28:04Z",
+    "audited_at_utc": "2026-12-30T21:55:34Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
       "btech",
       "el_hoda_tel",
       "games2egypt",
+      "noon_eg",
       "raneen",
       "shamy_stores",
       "taha_game_shop",
       "xprs"
     ],
-    "corrections_made": [
-      "Noon Egypt: prevented false flip on blocked/failed fetch (kept IN STOCK)"
-    ],
+    "corrections_made": [],
     "blocked_stores": [
       "cairo_sales",
       "games_world_eg",
-      "noon_eg",
       "sharaf_dg"
     ],
     "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-30T18:29:03Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-30T21:21:21Z",
+  "last_run_timestamp": "2026-12-30T21:48:31Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
