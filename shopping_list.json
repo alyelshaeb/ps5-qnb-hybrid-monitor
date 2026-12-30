@@ -7,6 +7,7 @@
       "label": "High",
       "emoji": "🔴",
       "interval_minutes": 60,
+      "short": "1h",
       "allow_voice_call": true,
       "rank": 1
     },
@@ -14,6 +15,7 @@
       "label": "Medium",
       "emoji": "🟡",
       "interval_minutes": 240,
+      "short": "4h",
       "allow_voice_call": false,
       "rank": 2
     },
@@ -21,6 +23,7 @@
       "label": "Low",
       "emoji": "🟢",
       "interval_minutes": 720,
+      "short": "12h",
       "allow_voice_call": false,
       "rank": 3
     }
@@ -32,7 +35,14 @@
       "engine": "ps5",
       "category": "gaming_consoles",
       "category_label": "Gaming & Consoles",
-      "stores": ["xprs", "shamy_stores", "taha_game_shop", "kimo_store", "miami_center", "2b_egypt"],
+      "stores": [
+        "xprs",
+        "shamy_stores",
+        "taha_game_shop",
+        "kimo_store",
+        "miami_center",
+        "2b_egypt"
+      ],
       "enabled": true,
       "priority": "high",
       "target_price_egp": 50000,
@@ -69,7 +79,12 @@
       "engine": "gta6",
       "category": "digital_games",
       "category_label": "Digital Games",
-      "stores": ["c4storeeg", "breakers", "shikogamestore", "playpack"],
+      "stores": [
+        "c4storeeg",
+        "breakers",
+        "shikogamestore",
+        "playpack"
+      ],
       "enabled": true,
       "priority": "medium",
       "target_price_egp": 2499,
@@ -107,7 +122,15 @@
       "engine": "ssd",
       "category": "laptops_pc",
       "category_label": "Laptops & PC",
-      "stores": ["compumarts", "elbadr", "elnekhely", "maximum", "2b_egypt", "xprs", "amazon_eg"],
+      "stores": [
+        "compumarts",
+        "elbadr",
+        "elnekhely",
+        "maximum",
+        "2b_egypt",
+        "xprs",
+        "amazon_eg"
+      ],
       "enabled": true,
       "priority": "low",
       "target_price_egp": 8500,
