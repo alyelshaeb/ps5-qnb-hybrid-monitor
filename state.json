@@ -431,7 +431,7 @@
     },
     "elaraby": {
       "model": "SONY PlayStation PS5™ - Slim Edition in White Color CFI-2016",
-      "edition": null,
+      "edition": "slim_disc_1tb",
       "models": {},
       "price_egp": 43499.0,
       "url": "https://www.elarabygroup.com/en/sony-playstation-ps5tm-slim-edition-white-color-cfi-2016",
@@ -1413,16 +1413,16 @@
     "raya": 0,
     "amazon_eg": 0,
     "noon_eg": 0,
-    "cairo_sales": 87,
+    "cairo_sales": 88,
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
-    "raneen": 0,
+    "raneen": 1,
     "miami_center": 0,
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 1,
+    "sharaf_dg": 2,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1432,39 +1432,38 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-30T21:52:18Z",
+  "previous_check_timestamp": "2026-12-30T23:21:11Z",
   "nbe_enabled": true,
-  "last_changes": [
-    "Miami Center: changed from IN STOCK to Out of stock (68,250 EGP)"
-  ],
-  "has_changes_from_previous": true,
+  "last_changes": [],
+  "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-30T23:26:15Z",
+    "audited_at_utc": "2026-12-30T23:59:27Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
       "btech",
       "el_hoda_tel",
       "games2egypt",
-      "miami_center",
       "noon_eg",
-      "raneen",
       "shamy_stores",
       "taha_game_shop",
       "xprs"
     ],
-    "corrections_made": [],
+    "corrections_made": [
+      "Raneen: prevented false flip on blocked/failed fetch (kept IN STOCK)"
+    ],
     "blocked_stores": [
       "cairo_sales",
       "games_world_eg",
+      "raneen",
       "sharaf_dg"
     ],
     "new_ads_found": []
   },
   "last_laptop_heartbeat": "2026-12-30T21:52:18Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-30T23:21:11Z",
+  "last_run_timestamp": "2026-12-30T23:51:38Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
