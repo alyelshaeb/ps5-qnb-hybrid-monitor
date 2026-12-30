@@ -1,13 +1,13 @@
 {
-  "updated_at": "2026-12-30T11:36:17Z",
+  "updated_at": "2026-12-30T12:58:42Z",
   "missions": {
     "ps5": {
-      "last_checked_utc": "2026-12-30T11:28:53Z",
-      "source": "laptop",
+      "last_checked_utc": "2026-12-30T12:51:19Z",
+      "source": "cloud",
       "best_price_egp": 49000,
       "best_store": "Al Sheikh Stores",
       "best_url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
-      "in_stock_count": 8,
+      "in_stock_count": 7,
       "active_nbe_offers": 1,
       "summary": "Best Digital 825GB in stock: Al Sheikh Stores — 49,000 EGP (1 NBE offer(s) active)",
       "top_listings": [
