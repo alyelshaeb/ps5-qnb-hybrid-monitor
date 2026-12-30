@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30T09:53:48Z",
+  "updated_at": "2026-12-30T10:43:34Z",
   "missions": {
     "ssd": {
       "daily": [
@@ -281,9 +281,9 @@
           "first_date": "2026-12-10",
           "first_egp": 46000,
           "last_date": "2026-12-30",
-          "last_egp": 49000,
+          "last_egp": 55000,
           "min_egp": 46000,
-          "max_egp": 51000
+          "max_egp": 55000
         },
         "shamy_stores": {
           "name": "Shamy Stores",
@@ -362,7 +362,7 @@
           "first_date": "2026-12-24",
           "first_egp": 50555,
           "last_date": "2026-12-30",
-          "last_egp": 58999,
+          "last_egp": 52555,
           "min_egp": 50555,
           "max_egp": 58999
         },
@@ -371,7 +371,7 @@
           "first_date": "2026-12-11",
           "first_egp": 59999,
           "last_date": "2026-12-30",
-          "last_egp": 56999,
+          "last_egp": 59999,
           "min_egp": 56999,
           "max_egp": 59999
         },
