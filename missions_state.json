@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30T20:01:10Z",
+  "updated_at": "2026-12-30T20:28:26Z",
   "missions": {
     "ssd": {
       "last_checked_utc": "2026-12-30T10:17:55Z",
@@ -19,7 +19,7 @@
       ]
     },
     "ps5": {
-      "last_checked_utc": "2026-12-30T19:53:41Z",
+      "last_checked_utc": "2026-12-30T20:21:19Z",
       "source": "cloud",
       "best_price_egp": 49000,
       "best_store": "Al Sheikh Stores",
