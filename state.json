@@ -1351,7 +1351,7 @@
     "raya": 0,
     "amazon_eg": 0,
     "noon_eg": 0,
-    "cairo_sales": 65,
+    "cairo_sales": 66,
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
@@ -1360,7 +1360,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 21,
+    "sharaf_dg": 22,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1370,13 +1370,13 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-30T07:37:52Z",
+  "previous_check_timestamp": "2026-12-30T07:51:16Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-30T07:58:07Z",
+    "audited_at_utc": "2026-12-30T08:29:32Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1400,7 +1400,7 @@
   },
   "last_laptop_heartbeat": "2026-12-29T21:29:07Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-30T07:51:16Z",
+  "last_run_timestamp": "2026-12-30T08:22:35Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
