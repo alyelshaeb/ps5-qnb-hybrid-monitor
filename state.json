@@ -1,7 +1,7 @@
 {
   "last_daily_ping_date": "2026-12-31",
   "consecutive_degraded_runs": 0,
-  "last_health_alert_date": "2026-12-31",
+  "last_health_alert_date": "2026-12-29",
   "telegram_last_update_id": 976413512,
   "pending_github_alert": true,
   "last_github_alert_summary": "New Dec 2026 NBE offer at Dubai Phone (12M)",
@@ -1425,7 +1425,7 @@
     "raya": 0,
     "amazon_eg": 0,
     "noon_eg": 0,
-    "cairo_sales": 110,
+    "cairo_sales": 114,
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
@@ -1440,17 +1440,19 @@
     "cairo_cart": 0,
     "ehab_center": 0,
     "shamy_stores": 0,
-    "taha_game_shop": 0,
+    "taha_game_shop": 1,
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-31T09:55:57Z",
+  "previous_check_timestamp": "2026-12-31T12:51:34Z",
   "nbe_enabled": true,
-  "last_changes": [],
-  "has_changes_from_previous": false,
+  "last_changes": [
+    "Miami Center: back IN STOCK — 68,250 EGP"
+  ],
+  "has_changes_from_previous": true,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-31T13:12:15Z",
+    "audited_at_utc": "2026-12-31T13:12:48Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1461,18 +1463,20 @@
       "noon_eg",
       "raneen",
       "shamy_stores",
-      "taha_game_shop",
       "xprs"
     ],
-    "corrections_made": [],
+    "corrections_made": [
+      "Taha Game Shop: prevented false flip on blocked/failed fetch (kept IN STOCK)"
+    ],
     "blocked_stores": [
-      "cairo_sales"
+      "cairo_sales",
+      "taha_game_shop"
     ],
     "new_ads_found": []
   },
-  "last_laptop_heartbeat": "2026-12-31T13:05:24Z",
+  "last_laptop_heartbeat": "2026-12-31T13:05:59Z",
   "last_run_source": "laptop",
-  "last_run_timestamp": "2026-12-31T13:05:24Z",
+  "last_run_timestamp": "2026-12-31T13:05:59Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",
@@ -1483,8 +1487,8 @@
     "carrefour_eg": "2026-12-02",
     "sharaf_dg": "2026-12-31",
     "cairo_cart": "2026-12-04",
-    "2b_egypt": "2026-12-10",
-    "raneen": "2026-12-10",
+    "2b_egypt": "2026-12-31",
+    "raneen": "2026-12-31",
     "cairo_sales": "2026-12-31"
   }
 }
