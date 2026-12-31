@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updated_at": "2026-12-31T13:48:46Z",
-  "updated_by": "ps5_purchased_paused",
+  "updated_at": "2026-12-31T19:45:02Z",
+  "updated_by": "all_watchers_paused_after_ps5_and_gta6",
   "priority_rules": {
     "high": {
       "label": "High",
@@ -85,7 +85,7 @@
         "shikogamestore",
         "playpack"
       ],
-      "enabled": true,
+      "enabled": false,
       "priority": "medium",
       "target_price_egp": 2499,
       "secondary_target_egp": 1999,
@@ -114,7 +114,7 @@
         "pigamer.com",
         "s7sstore.com"
       ],
-      "notes": "Chosen store: GameHost (2,700 EGP Ultimate Primary + 2-yr warranty; +470 EGP home download). Never buy secondary accounts. Blacklist: S7S Store, PiGamer, Roar Store, Console Gaming Store, Legend Store, CRAB STORE, Game Station."
+      "notes": "COMPLETED Dec 31, 2026! Bought GTA 6 Ultimate Primary from GameHost (2,700 EGP, 2-yr written warranty; +470 EGP home download = 3,170 EGP total) and downloading on new PS5. GTA 6 watcher paused. Blacklist: S7S Store, PiGamer, Roar Store, Console Gaming Store, Legend Store, CRAB STORE, Game Station."
     },
     {
       "id": "ssd",
@@ -131,7 +131,7 @@
         "xprs",
         "amazon_eg"
       ],
-      "enabled": true,
+      "enabled": false,
       "priority": "low",
       "target_price_egp": 8500,
       "secondary_target_egp": 9999,
