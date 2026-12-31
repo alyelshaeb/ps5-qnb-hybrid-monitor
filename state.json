@@ -208,7 +208,7 @@
     },
     "amazon_eg": {
       "model": "Sony PlayStation 5 Slim Console Disc, 1 TB Storage Capacity, White | 1 Year Warranty",
-      "edition": "slim_disc_1tb",
+      "edition": null,
       "models": {},
       "price_egp": null,
       "url": "https://www.amazon.eg/-/en/PlayStation-Console-Storage-Capacity-Warranty/dp/B0CWH9WCWT/ref=sr_1_2?dib=eyJ2IjoiMSJ9.jnyr7cj-19OuW2TZryH6vr5nX2W8EcQKPvh9d8J09KS8O-xwG0FaRycnOYIuaoUvTipT4QyMk_xDJCtYuIfybfvIquUXRxFuklmhVjoW5p4.YwFZEoZKE8D32aiRyq9Cpk2c1AFSxRXJFLdhZaisLr4&dib_tag=se&keywords=PlayStation+5+Slim+Disc+1TB&qid=1798597647&sr=8-2",
@@ -1413,7 +1413,7 @@
     "raya": 0,
     "amazon_eg": 0,
     "noon_eg": 0,
-    "cairo_sales": 104,
+    "cairo_sales": 105,
     "games2egypt": 0,
     "games_world_eg": 0,
     "elghazawy": 0,
@@ -1422,7 +1422,7 @@
     "carrefour_eg": 0,
     "el_hoda_tel": 0,
     "rizkalla": 0,
-    "sharaf_dg": 18,
+    "sharaf_dg": 19,
     "al_sheikh": 0,
     "elaraby": 0,
     "cairo_cart": 0,
@@ -1432,13 +1432,13 @@
     "xprs": 0,
     "kimo_store": 0
   },
-  "previous_check_timestamp": "2026-12-31T06:51:28Z",
+  "previous_check_timestamp": "2026-12-31T07:21:21Z",
   "nbe_enabled": true,
   "last_changes": [],
   "has_changes_from_previous": false,
   "last_audit": {
     "phase2_passed": true,
-    "audited_at_utc": "2026-12-31T07:28:30Z",
+    "audited_at_utc": "2026-12-31T07:58:21Z",
     "stores_rechecked": [
       "2b_egypt",
       "al_sheikh",
@@ -1461,7 +1461,7 @@
   },
   "last_laptop_heartbeat": "2026-12-30T21:52:18Z",
   "last_run_source": "github",
-  "last_run_timestamp": "2026-12-31T07:21:21Z",
+  "last_run_timestamp": "2026-12-31T07:51:19Z",
   "qnb_enabled": false,
   "store_failure_alerted_date": {
     "amazon_eg": "2026-12-02",

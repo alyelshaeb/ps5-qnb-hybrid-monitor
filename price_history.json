@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-31T07:28:32Z",
+  "updated_at": "2026-12-31T07:58:21Z",
   "missions": {
     "gta6": {
       "daily": [
@@ -35,15 +35,6 @@
           "min_egp": 2850,
           "max_egp": 3100
         },
-        "breakers": {
-          "name": "Breakers' Store",
-          "first_date": "2026-12-29",
-          "first_egp": 3920,
-          "last_date": "2026-12-31",
-          "last_egp": 3920,
-          "min_egp": 3920,
-          "max_egp": 3920
-        },
         "shikogamestore": {
           "name": "Shiko Game Store",
           "first_date": "2026-12-29",
@@ -52,6 +43,15 @@
           "last_egp": 5000,
           "min_egp": 5000,
           "max_egp": 5000
+        },
+        "breakers": {
+          "name": "Breakers' Store",
+          "first_date": "2026-12-29",
+          "first_egp": 3920,
+          "last_date": "2026-12-31",
+          "last_egp": 3920,
+          "min_egp": 3920,
+          "max_egp": 3920
         }
       },
       "started_date": "2026-12-29",
@@ -63,6 +63,44 @@
       "highest_ever_egp": 3100,
       "highest_ever_date": "2026-12-29",
       "highest_ever_store": "C4 Store"
+    },
+    "ssd": {
+      "daily": [
+        {
+          "date": "2026-12-29",
+          "best_egp": 9500,
+          "store": "Maximum Hardware",
+          "median_egp": 9500,
+          "store_count": 1
+        },
+        {
+          "date": "2026-12-30",
+          "best_egp": 9500,
+          "store": "Maximum Hardware",
+          "median_egp": 9500,
+          "store_count": 1
+        }
+      ],
+      "by_store": {
+        "maximum": {
+          "name": "Maximum Hardware",
+          "first_date": "2026-12-29",
+          "first_egp": 9500,
+          "last_date": "2026-12-30",
+          "last_egp": 9500,
+          "min_egp": 9500,
+          "max_egp": 9500
+        }
+      },
+      "started_date": "2026-12-29",
+      "started_price_egp": 9500,
+      "started_store": "Maximum Hardware",
+      "lowest_ever_egp": 9500,
+      "lowest_ever_date": "2026-12-29",
+      "lowest_ever_store": "Maximum Hardware",
+      "highest_ever_egp": 9500,
+      "highest_ever_date": "2026-12-29",
+      "highest_ever_store": "Maximum Hardware"
     },
     "ps5": {
       "daily": [
@@ -243,32 +281,14 @@
         }
       ],
       "by_store": {
-        "shamy_stores": {
-          "name": "Shamy Stores",
-          "first_date": "2026-12-14",
-          "first_egp": 50990,
+        "xprs": {
+          "name": "XPRS",
+          "first_date": "2026-12-24",
+          "first_egp": 50555,
           "last_date": "2026-12-31",
-          "last_egp": 51990,
-          "min_egp": 50990,
-          "max_egp": 52990
-        },
-        "taha_game_shop": {
-          "name": "Taha Game Shop",
-          "first_date": "2026-12-14",
-          "first_egp": 47000,
-          "last_date": "2026-12-31",
-          "last_egp": 51500,
-          "min_egp": 47000,
-          "max_egp": 51500
-        },
-        "al_sheikh": {
-          "name": "Al Sheikh Stores",
-          "first_date": "2026-12-10",
-          "first_egp": 46000,
-          "last_date": "2026-12-31",
-          "last_egp": 49000,
-          "min_egp": 46000,
-          "max_egp": 55000
+          "last_egp": 52555,
+          "min_egp": 50555,
+          "max_egp": 58999
         },
         "games_world_eg": {
           "name": "Games World Egypt",
@@ -279,51 +299,6 @@
           "min_egp": 52499,
           "max_egp": 52499
         },
-        "btech": {
-          "name": "B.TECH",
-          "first_date": "2026-12-02",
-          "first_egp": 49510,
-          "last_date": "2026-12-31",
-          "last_egp": 57499,
-          "min_egp": 43775,
-          "max_egp": 61999
-        },
-        "dubai_phone": {
-          "name": "Dubai Phone",
-          "first_date": "2026-12-02",
-          "first_egp": 51999,
-          "last_date": "2026-12-02",
-          "last_egp": 51999,
-          "min_egp": 51999,
-          "max_egp": 51999
-        },
-        "miami_center": {
-          "name": "Miami Center",
-          "first_date": "2026-12-28",
-          "first_egp": 68250,
-          "last_date": "2026-12-30",
-          "last_egp": 68250,
-          "min_egp": 68250,
-          "max_egp": 68250
-        },
-        "noon_eg": {
-          "name": "Noon Egypt",
-          "first_date": "2026-12-02",
-          "first_egp": 48500,
-          "last_date": "2026-12-31",
-          "last_egp": 59999,
-          "min_egp": 48500,
-          "max_egp": 59999
-        },
-        "amazon_eg": {
-          "name": "Amazon Egypt",
-          "first_date": "2026-12-02",
-          "first_egp": 51000,
-          "last_date": "2026-12-12",
-          "last_egp": 54000,
-          "min_egp": 45300,
-          "max_egp": 54000
-        },
         "vodafone_egypt": {
           "name": "Vodafone Egypt",
           "first_date": "2026-12-23",
@@ -332,15 +307,6 @@
           "last_egp": 49999,
           "min_egp": 49999,
           "max_egp": 49999
-        },
-        "raneen": {
-          "name": "Raneen",
-          "first_date": "2026-12-08",
-          "first_egp": 55014,
-          "last_date": "2026-12-31",
-          "last_egp": 54014,
-          "min_egp": 54014,
-          "max_egp": 55014
         },
         "2b_egypt": {
           "name": "2B Egypt",
@@ -351,14 +317,23 @@
           "min_egp": 56999,
           "max_egp": 59999
         },
-        "xprs": {
-          "name": "XPRS",
-          "first_date": "2026-12-24",
-          "first_egp": 50555,
+        "miami_center": {
+          "name": "Miami Center",
+          "first_date": "2026-12-28",
+          "first_egp": 68250,
+          "last_date": "2026-12-30",
+          "last_egp": 68250,
+          "min_egp": 68250,
+          "max_egp": 68250
+        },
+        "al_sheikh": {
+          "name": "Al Sheikh Stores",
+          "first_date": "2026-12-10",
+          "first_egp": 46000,
           "last_date": "2026-12-31",
-          "last_egp": 52555,
-          "min_egp": 50555,
-          "max_egp": 58999
+          "last_egp": 49000,
+          "min_egp": 46000,
+          "max_egp": 55000
         },
         "games2egypt": {
           "name": "Games2Egypt",
@@ -368,6 +343,69 @@
           "last_egp": 54899,
           "min_egp": 47899,
           "max_egp": 54899
+        },
+        "taha_game_shop": {
+          "name": "Taha Game Shop",
+          "first_date": "2026-12-14",
+          "first_egp": 47000,
+          "last_date": "2026-12-31",
+          "last_egp": 51500,
+          "min_egp": 47000,
+          "max_egp": 51500
+        },
+        "amazon_eg": {
+          "name": "Amazon Egypt",
+          "first_date": "2026-12-02",
+          "first_egp": 51000,
+          "last_date": "2026-12-12",
+          "last_egp": 54000,
+          "min_egp": 45300,
+          "max_egp": 54000
+        },
+        "dubai_phone": {
+          "name": "Dubai Phone",
+          "first_date": "2026-12-02",
+          "first_egp": 51999,
+          "last_date": "2026-12-02",
+          "last_egp": 51999,
+          "min_egp": 51999,
+          "max_egp": 51999
+        },
+        "noon_eg": {
+          "name": "Noon Egypt",
+          "first_date": "2026-12-02",
+          "first_egp": 48500,
+          "last_date": "2026-12-31",
+          "last_egp": 59999,
+          "min_egp": 48500,
+          "max_egp": 59999
+        },
+        "raneen": {
+          "name": "Raneen",
+          "first_date": "2026-12-08",
+          "first_egp": 55014,
+          "last_date": "2026-12-31",
+          "last_egp": 54014,
+          "min_egp": 54014,
+          "max_egp": 55014
+        },
+        "shamy_stores": {
+          "name": "Shamy Stores",
+          "first_date": "2026-12-14",
+          "first_egp": 50990,
+          "last_date": "2026-12-31",
+          "last_egp": 51990,
+          "min_egp": 50990,
+          "max_egp": 52990
+        },
+        "btech": {
+          "name": "B.TECH",
+          "first_date": "2026-12-02",
+          "first_egp": 49510,
+          "last_date": "2026-12-31",
+          "last_egp": 57499,
+          "min_egp": 43775,
+          "max_egp": 61999
         }
       },
       "started_date": "2026-12-02",
@@ -379,44 +417,6 @@
       "highest_ever_egp": 52888,
       "highest_ever_date": "2026-12-09",
       "highest_ever_store": "Noon Egypt"
-    },
-    "ssd": {
-      "daily": [
-        {
-          "date": "2026-12-29",
-          "best_egp": 9500,
-          "store": "Maximum Hardware",
-          "median_egp": 9500,
-          "store_count": 1
-        },
-        {
-          "date": "2026-12-30",
-          "best_egp": 9500,
-          "store": "Maximum Hardware",
-          "median_egp": 9500,
-          "store_count": 1
-        }
-      ],
-      "by_store": {
-        "maximum": {
-          "name": "Maximum Hardware",
-          "first_date": "2026-12-29",
-          "first_egp": 9500,
-          "last_date": "2026-12-30",
-          "last_egp": 9500,
-          "min_egp": 9500,
-          "max_egp": 9500
-        }
-      },
-      "started_date": "2026-12-29",
-      "started_price_egp": 9500,
-      "started_store": "Maximum Hardware",
-      "lowest_ever_egp": 9500,
-      "lowest_ever_date": "2026-12-29",
-      "lowest_ever_store": "Maximum Hardware",
-      "highest_ever_egp": 9500,
-      "highest_ever_date": "2026-12-29",
-      "highest_ever_store": "Maximum Hardware"
     }
   }
 }
