@@ -2968,7 +2968,7 @@ export default {
       return Response.json({
         ok: true,
         service: "ps5-qnb-monitor-worker",
-        version: "v3.5",
+        version: "v3.6",
         focus: "unified-shopping-missions+xprs-5m-sniper",
       });
     }
@@ -3453,20 +3453,33 @@ export default {
       }
     } catch {}
 
-    // Run 5-minute XPRS 12-month NBE sniper on every cron tick
+    let ps5Enabled = true;
     try {
-      const snRes = await runXprsNbeSniper(env, { notifyOnChange: true });
-      console.log(
-        JSON.stringify({
-          event: "xprs_sniper_tick",
-          ok: snRes.ok,
-          changed: snRes.changed,
-          jackpot: snRes.jackpot,
-          nbeMonths: snRes.snap?.nbeMonths || [],
-        })
-      );
-    } catch (err) {
-      console.log(JSON.stringify({ event: "xprs_sniper_error", error: String(err) }));
+      const shoppingList = await getShoppingList(env);
+      const ps5Mission = findMissionWa(shoppingList?.missions, "ps5");
+      if (ps5Mission && ps5Mission.enabled === false) {
+        ps5Enabled = false;
+      }
+    } catch {}
+
+    // Run 5-minute XPRS 12-month NBE sniper on every cron tick (only when PS5 mission is active)
+    if (ps5Enabled) {
+      try {
+        const snRes = await runXprsNbeSniper(env, { notifyOnChange: true });
+        console.log(
+          JSON.stringify({
+            event: "xprs_sniper_tick",
+            ok: snRes.ok,
+            changed: snRes.changed,
+            jackpot: snRes.jackpot,
+            nbeMonths: snRes.snap?.nbeMonths || [],
+          })
+        );
+      } catch (err) {
+        console.log(JSON.stringify({ event: "xprs_sniper_error", error: String(err) }));
+      }
+    } else {
+      console.log(JSON.stringify({ event: "xprs_sniper_skipped_ps5_paused" }));
     }
 
     // Keep GitHub backup & stale watchdog on the original 30-minute schedule (:20 and :50)
@@ -3482,22 +3495,26 @@ export default {
         console.log(JSON.stringify({ event: "cron_dispatch_ok", status: res.status }));
       }
 
-      try {
-        const state = await fetchLiveState(env);
-        const watchdog = evaluateStaleWatchdog(state, Date.now());
-        console.log(
-          JSON.stringify({
-            event: "watchdog_check",
-            ageMinutes: watchdog.ageMinutes,
-            isStale: watchdog.isStale,
-            shouldAlert: watchdog.shouldAlert,
-          })
-        );
-        if (watchdog.shouldAlert && watchdog.message) {
-          await sendTelegram(env, watchdog.message);
+      if (ps5Enabled) {
+        try {
+          const state = await fetchLiveState(env);
+          const watchdog = evaluateStaleWatchdog(state, Date.now());
+          console.log(
+            JSON.stringify({
+              event: "watchdog_check",
+              ageMinutes: watchdog.ageMinutes,
+              isStale: watchdog.isStale,
+              shouldAlert: watchdog.shouldAlert,
+            })
+          );
+          if (watchdog.shouldAlert && watchdog.message) {
+            await sendTelegram(env, watchdog.message);
+          }
+        } catch (err) {
+          console.log(JSON.stringify({ event: "watchdog_error", error: String(err) }));
         }
-      } catch (err) {
-        console.log(JSON.stringify({ event: "watchdog_error", error: String(err) }));
+      } else {
+        console.log(JSON.stringify({ event: "watchdog_skipped_ps5_paused" }));
       }
     }
   },

@@ -26,14 +26,17 @@ def main() -> None:
     assert len(missions) == 3, f"Expected 3 initial missions, got {len(missions)}"
     by_id = {m["id"]: m for m in missions}
     assert set(by_id.keys()) == {"ps5", "gta6", "ssd"}
-    assert by_id["ps5"]["priority"] == "high" and by_id["ps5"]["enabled"] is True and by_id["ps5"]["target_price_egp"] == 50000
-    assert by_id["gta6"]["priority"] == "medium" and by_id["gta6"]["enabled"] is True and by_id["gta6"]["target_price_egp"] == 2499
-    assert by_id["ssd"]["priority"] == "low" and by_id["ssd"]["enabled"] is True and by_id["ssd"]["target_price_egp"] == 8500
+    assert by_id["ps5"]["priority"] == "high" and isinstance(by_id["ps5"]["enabled"], bool) and by_id["ps5"]["target_price_egp"] == 50000
+    assert by_id["gta6"]["priority"] == "medium" and isinstance(by_id["gta6"]["enabled"], bool) and by_id["gta6"]["target_price_egp"] == 2499
+    assert by_id["ssd"]["priority"] == "low" and isinstance(by_id["ssd"]["enabled"], bool) and by_id["ssd"]["target_price_egp"] == 8500
     assert "pigamer.com" in by_id["gta6"]["blocked_domains"] and "s7sstore.com" in by_id["gta6"]["blocked_domains"]
     print("[PASS] Case 1: Canonical shopping_list.json keeps exact 3 items & priorities")
 
     # 2. Priority sorting and due-interval scheduler (60m / 240m / 720m / disabled / force)
-    sorted_m = missions_hub.sort_missions([by_id["ssd"], by_id["ps5"], by_id["gta6"]])
+    active_ps5 = dict(by_id["ps5"], enabled=True)
+    active_gta6 = dict(by_id["gta6"], enabled=True)
+    active_ssd = dict(by_id["ssd"], enabled=True)
+    sorted_m = missions_hub.sort_missions([active_ssd, active_ps5, active_gta6])
     assert [m["id"] for m in sorted_m] == ["ps5", "gta6", "ssd"]
 
     now = datetime(2026, 12, 29, 20, 0, tzinfo=timezone.utc)
@@ -44,10 +47,10 @@ def main() -> None:
             "ssd": {"last_checked_utc": (now - timedelta(minutes=719)).strftime("%Y-%m-%dT%H:%M:%SZ")},
         }
     }
-    assert missions_hub.is_mission_due(by_id["ps5"], st, now_utc=now) is True
-    assert missions_hub.is_mission_due(by_id["gta6"], st, now_utc=now) is False
-    assert missions_hub.is_mission_due(by_id["ssd"], st, now_utc=now) is False
-    assert missions_hub.is_mission_due(by_id["gta6"], st, now_utc=now, force=True) is True
+    assert missions_hub.is_mission_due(active_ps5, st, now_utc=now) is True
+    assert missions_hub.is_mission_due(active_gta6, st, now_utc=now) is False
+    assert missions_hub.is_mission_due(active_ssd, st, now_utc=now) is False
+    assert missions_hub.is_mission_due(active_gta6, st, now_utc=now, force=True) is True
     paused_ps5 = dict(by_id["ps5"], enabled=False)
     assert missions_hub.is_mission_due(paused_ps5, st, now_utc=now, force=True) is False
     print("[PASS] Case 2: Priority sorting & due-interval scheduling (1h / 4h / 12h)")

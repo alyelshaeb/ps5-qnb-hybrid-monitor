@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updated_at": "2026-12-30T09:56:00Z",
-  "updated_by": "digital_only_plan_b",
+  "updated_at": "2026-12-31T13:48:46Z",
+  "updated_by": "ps5_purchased_paused",
   "priority_rules": {
     "high": {
       "label": "High",
@@ -43,7 +43,7 @@
         "miami_center",
         "2b_egypt"
       ],
-      "enabled": true,
+      "enabled": false,
       "priority": "high",
       "target_price_egp": 50000,
       "min_price_egp": 30000,
@@ -71,7 +71,7 @@
       ],
       "custom_urls": [],
       "blocked_domains": [],
-      "notes": "XPRS Order #30280 (50,675 EGP, PS5 Slim Digital 825GB, 1-yr warranty, NBE 12M 0-0-0). Customer Service confirmed Dec 30: waiting for NBE 12M contract renewal (likely to go through; worst case 6M which we DECLINE; call again Sunday/Monday Jan 3-4 if Taher gives no update). Bonus: XPRS also has 2-yr warranty Slim Digital in stock at 52,555 EGP. Watcher is now STRICTLY DIGITAL-ONLY (newer PS5 Slim Digital 825GB), watches all 26 stores + Jan 2027 NBE offers, and caps out-of-stock offer reminders at max 3/day (5h+ apart). Thndr balance: 25,635 EGP (covers PS5 top-ups + 8x 839 EGP bills Feb-Sep 2027). Plan B backups: Jan 2027 NBE 12M/18M 0% offers; Shamy Stores 52,990 EGP inquiry sent on Messenger Dec 30 at 11:06 AM."
+      "notes": "COMPLETED Dec 31, 2026! PS5 Slim Digital 825GB (CFI-2116 B01Y, made 06.2026, updated CFI-ZCT2W controller, serial S01F56601EG211661744) delivered by XPRS (Order #30280, Invoice Online/2026/2904) for 50,675 EGP (50,000 EGP NBE 12M 0% + 675 EGP cash). PS5 watcher paused."
     },
     {
       "id": "gta6",
