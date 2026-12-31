@@ -1,53 +1,6 @@
 {
-  "updated_at": "2026-12-31T02:58:36Z",
+  "updated_at": "2026-12-31T03:28:36Z",
   "missions": {
-    "ps5": {
-      "last_checked_utc": "2026-12-31T02:51:15Z",
-      "source": "cloud",
-      "best_price_egp": 49000,
-      "best_store": "Al Sheikh Stores",
-      "best_url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
-      "in_stock_count": 7,
-      "active_nbe_offers": 1,
-      "summary": "Best Digital 825GB in stock: Al Sheikh Stores — 49,000 EGP (1 NBE offer(s) active)",
-      "top_listings": [
-        {
-          "store_key": "al_sheikh",
-          "store_name": "Al Sheikh Stores",
-          "title": "slim_digital_825gb",
-          "price_egp": 49000,
-          "url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition"
-        },
-        {
-          "store_key": "taha_game_shop",
-          "store_name": "Taha Game Shop",
-          "title": "slim_digital_825gb",
-          "price_egp": 51500,
-          "url": "https://tahagame.com/product/playstation-5-slim-console-digital-edition-825gb-3-months-warranty/"
-        },
-        {
-          "store_key": "shamy_stores",
-          "store_name": "Shamy Stores",
-          "title": "slim_digital_825gb",
-          "price_egp": 51990,
-          "url": "https://shamystores.com/products/ps5-slim-digital-825gb"
-        },
-        {
-          "store_key": "xprs",
-          "store_name": "XPRS",
-          "title": "slim_digital_825gb",
-          "price_egp": 52555,
-          "url": "https://myxprs.com/products/sony-playstation-5-slim-digital-edition-2-year-warranty"
-        },
-        {
-          "store_key": "games2egypt",
-          "store_name": "Games2Egypt",
-          "title": "slim_digital_825gb",
-          "price_egp": 54899,
-          "url": "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty"
-        }
-      ]
-    },
     "gta6": {
       "last_checked_utc": "2026-12-31T01:58:20Z",
       "source": "cloud",
@@ -103,6 +56,53 @@
           "title": "Lexar NM790 GEN 4.0 NVMe 1TB - WITH HEATSINK (R 7400 / W 6500)",
           "price_egp": 9500,
           "url": "https://maximumhardware.store/lexar-nm790-gen-4-0-nvme-1tb-with-heatsink-r-7400-w-6500?search=NM790"
+        }
+      ]
+    },
+    "ps5": {
+      "last_checked_utc": "2026-12-31T03:21:23Z",
+      "source": "cloud",
+      "best_price_egp": 49000,
+      "best_store": "Al Sheikh Stores",
+      "best_url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition",
+      "in_stock_count": 7,
+      "active_nbe_offers": 1,
+      "summary": "Best Digital 825GB in stock: Al Sheikh Stores — 49,000 EGP (1 NBE offer(s) active)",
+      "top_listings": [
+        {
+          "store_key": "al_sheikh",
+          "store_name": "Al Sheikh Stores",
+          "title": "slim_digital_825gb",
+          "price_egp": 49000,
+          "url": "https://alsheikhstores.com/products/sony-playstation-5-slim-digital-edition"
+        },
+        {
+          "store_key": "taha_game_shop",
+          "store_name": "Taha Game Shop",
+          "title": "slim_digital_825gb",
+          "price_egp": 51500,
+          "url": "https://tahagame.com/product/playstation-5-slim-console-digital-edition-825gb-3-months-warranty/"
+        },
+        {
+          "store_key": "shamy_stores",
+          "store_name": "Shamy Stores",
+          "title": "slim_digital_825gb",
+          "price_egp": 51990,
+          "url": "https://shamystores.com/products/ps5-slim-digital-825gb"
+        },
+        {
+          "store_key": "xprs",
+          "store_name": "XPRS",
+          "title": "slim_digital_825gb",
+          "price_egp": 52555,
+          "url": "https://myxprs.com/products/sony-playstation-5-slim-digital-edition-2-year-warranty"
+        },
+        {
+          "store_key": "games2egypt",
+          "store_name": "Games2Egypt",
+          "title": "slim_digital_825gb",
+          "price_egp": 54899,
+          "url": "https://www.games2egypt.com/Product/44282/sony-playstation-5-slim-console-digital-edition-825-gb-1y-warranty"
         }
       ]
     }
